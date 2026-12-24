@@ -45,10 +45,11 @@ export class Tile {
       const r = rng(bi * 31 + this.tx * 977 + this.ty * 131), kind = b[1], n = (b.length - 2) / 2, P: THREE.Vector2[] = []; let lo = 1e9, hi = -1e9;
       for (let i = 0; i < n; i++) { const x = b[2 + i * 2] / 10, y = b[3 + i * 2] / 10; P.push(new THREE.Vector2(x, y)); const h = this.local(x, y) - 600; lo = Math.min(lo, h); hi = Math.max(hi, h); }
       const ox = this.tx * TS, oy = this.ty * TS; if (Tile.foul && P.some((p, i) => { const e = P[(i + 1) % n]; return Tile.foul!(p.x + ox, -(p.y + oy), e.x + ox, -(e.y + oy)); })) return; this.polys.push(P);
-      const y0 = lo - .5, h = b[0] / 10, y1 = Math.max(hi, lo + 1) + h, style = kind === 1 ? 3 : h > 32 ? (r() > .5 ? 2 : 1) : r() > .5 ? 0 : 1, w = W[style], col = WALLS[kind === 1 ? 9 : (r() * WALLS.length) | 0].clone().multiplyScalar(.85 + r() * .25);
+      const hut = kind !== 1 && (() => { const A = Math.abs(THREE.ShapeUtils.area(P)), per = P.reduce((l, p, i) => l + p.distanceTo(P[(i + 1) % n]), 0); return A < 80 || (A < 260 && A / per < 1.9); })(), y0 = lo - .5, h = hut ? Math.min(3.6, b[0] / 10) : b[0] / 10, y1 = Math.max(hi, lo + 1) + h, style = kind === 1 ? 3 : h > 32 ? (r() > .5 ? 2 : 1) : r() > .5 ? 0 : 1, w = W[style], col = WALLS[kind === 1 ? 9 : (r() * WALLS.length) | 0].clone().multiplyScalar(.85 + r() * .25);
       let u = 0;
       for (let i = 0; i < n; i++) {
         const a = P[i], e = P[(i + 1) % n], L = a.distanceTo(e); if (L < .05) continue; const bays = Math.max(1, Math.round(L / 3)) / 4, nx = (e.y - a.y) / L, nz = (e.x - a.x) / L, v1 = Math.max(.25, Math.round((y1 - y0) / 3) / 4), u1 = u + bays;
+        if (hut) { R.p.push(a.x, y0, -a.y, e.x, y0, -e.y, e.x, y1, -e.y, a.x, y0, -a.y, e.x, y1, -e.y, a.x, y1, -a.y); for (let k = 0; k < 6; k++) { R.n.push(nx, 0, nz); const s = k === 0 || k === 1 || k === 3 ? .5 : .72; R.c.push(s, s * .95, s * .84); } continue; } // sheds and lineside huts: plain render
         w.p.push(a.x, y0, -a.y, e.x, y0, -e.y, e.x, y1, -e.y, a.x, y0, -a.y, e.x, y1, -e.y, a.x, y1, -a.y); w.u.push(u, 0, u1, 0, u1, v1, u, 0, u1, v1, u, v1);
         for (let k = 0; k < 6; k++) { w.n.push(nx, 0, nz); const s = k === 0 || k === 1 || k === 3 ? .62 : 1; w.c.push(col.r * s, col.g * s, col.b * s); } u = u1;
       }
