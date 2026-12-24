@@ -18,9 +18,9 @@ function cavern(e: Env, a: [number, number], o: HallOpt): Hall {
 }
 const arcC = (n: number, lo: number, hi: number, pw = 1): [number, number][] => Array.from({ length: n + 1 }, (_, i) => [i / n, lo + (hi - lo) * Math.sin(Math.PI * i / n) ** pw]);
 /** Names, advertising and way-out signs on the wall behind side platforms. */
-function wallDecor(e: Env, y: number, ads = true) {
+function wallDecor(e: Env, y: number, ads = true, bay?: [number, number]) {
   for (const p of e.plats) { if (p.island || p.a1 - p.a0 < 60) continue; const f = p.f, dir = f < 0 ? 'L' : 'R', W = (a: number) => (f < 0 ? p.R(a) : p.L(a)) + f * .2; let k = 0;
-    for (let a = p.a0 + 9; a < p.a1 - 6; a += 8, k++) { e.wall.push({ p, a, w: k % 3 === 0 ? 4.2 : k % 3 === 1 ? 1.4 : 2 }); if (k % 3 === 0) nameBoard(e.b, p, W(a), y, a, 1, false); else if (ads && k % 3 === 1) signBox(e.b, W(a), y - .55, a, 1.25, 2.1, dir, ad(k), { mat: 'ads', lit: 1.15, frame: C.steel, t: .36 }); else signBox(e.b, W(a), y, a, 2, .45, dir, U.exit, { lit: 1 }); } }
+    for (let a = bay ? bay[0] + Math.ceil((p.a0 + 6 - bay[0]) / bay[1]) * bay[1] : p.a0 + 9; a < p.a1 - 6; a += bay ? bay[1] : 8, k++) { e.wall.push({ p, a, w: k % 3 === 0 ? 4.2 : k % 3 === 1 ? 1.4 : 2 }); if (k % 3 === 0) nameBoard(e.b, p, W(a), y, a, 1, false); else if (ads && k % 3 === 1) signBox(e.b, W(a), y - .55, a, 1.25, 2.1, dir, ad(k), { mat: 'ads', lit: 1.15, frame: C.steel, t: .36 }); else signBox(e.b, W(a), y, a, 2, .45, dir, U.exit, { lit: 1 }); } }
 }
 const capital = latheT([[1, 0], [1, .02], [1.15, .5], [1.9, .92], [2, 1]], 16);
 /** Transverse concrete beam with haunches at both supports. */
@@ -31,7 +31,7 @@ function haunch(e: Env, a: number, d0: number, d1: number, top: number, end: num
 /** Station building carried over the tracks, with stairs and lifts to each platform. */
 export function overBuilding(e: Env, x: Bldg & { stair: number }) {
   const { b, tf } = e, [a0, a1] = tf.ra(x.a), [d0, d1] = tf.rd(x.d), y0 = x.y0!, s = (x.stair * tf.s) as 1 | -1, P = e.plats.filter(p => p.a0 < a1 + 14 && p.a1 > a0 - 14 && p.w > 2.8 && p.mid((a0 + a1) / 2) > d0 && p.mid((a0 + a1) / 2) < d1), T = e.tr((a0 + a1) / 2), was = b.inside, in0 = was;
-  for (const p of P) b.addLamp({ d: p.mid((a0 + a1) / 2), y: y0 - .5, a0, a1, i: 3 }); b.ambient = .3; b.inside = (a, y) => (a > a0 && a < a1 && y < y0 - .02) || !!in0?.(a, y);
+  for (const p of P) b.addLamp({ d: p.mid((a0 + a1) / 2), y: y0 - .5, a0: a0 - 4, a1: a1 + 4, i: 3 }); b.ambient = .3; b.inside = (a, y) => (a > a0 && a < a1 && y < y0 - .02) || !!in0?.(a, y);
   b.sweep('conc', a => { void a; const n = Math.ceil((d1 - d0) / 3); return Array.from({ length: n + 1 }, (_, i) => [d1 - ((d1 - d0) * i) / n, y0]); }, a0, a1, { col: rgb(0xd6d3ca) });
   for (let a = a0 + 3; a < a1; a += 6) { b.box('conc', (d0 + d1) / 2, y0 - .42, a, d1 - d0, .42, .45, { col: rgb(0xcac7bd), us: .25 }); }
   const cols: number[] = [...P.map(p => p.line((a0 + a1) / 2)), d0 + .5, d1 - .5].filter(d => T.every(t => Math.abs(t - d) > 2.1));
@@ -39,7 +39,7 @@ export function overBuilding(e: Env, x: Bldg & { stair: number }) {
   for (const p of P) for (let a = a0 + 2; a < a1; a += 4) b.box('paint', p.mid(a), y0 - .5, a, .16, .07, 1.5, { col: [1, 1, .97], lit: 2.6 });
   building(b, { ...x, a: [a0, a1], d: [d0, d1] });
   const edge = s > 0 ? a1 : a0; for (const p of P) { const top = y0 + .1, run = (top - p.h) * 1.75, foot = edge + s * run, m = Math.max(p.a0 + 1, Math.min(p.a1 - 1, foot)); if (Math.abs(m - foot) > .1) continue; const d = p.island ? p.mid(foot) : p.line(foot) + p.f * .75; stairs(b, d, foot, s > 0 ? -1 : 1, p.h, top, p.w > 4.6 ? 2.2 : 1.7, { glass: true }); p.busy.push({ a0: Math.min(edge, foot) - .6, a1: Math.max(edge, foot) + .6, d0: d - 1.2, d1: d + 1.2 }); const l = edge - s * 2.2; lift(b, d, l, p.h, y0 - .02, s > 0 ? 'F' : 'B', C.steel, 1.8, 1.9); p.busy.push({ a0: l - 1.4, a1: l + 1.4, d0: d - 1.1, d1: d + 1.1 }); }
-  e.solid.push({ a0, a1, d0, d1 });
+  e.solid.push({ a0, a1, d0, d1, over: true });
 }
 /** Road bridge across the station. */
 export function roadBridge(e: Env, a: number, w: number) {
@@ -155,7 +155,7 @@ function pasillo(e: Env, r: [number, number], lo: boolean, hi: boolean) {
   for (const p of e.plats) { const x0 = Math.max(a0, p.a0), x1 = Math.min(a1, p.a1); lightLine(b, a => p.mid(a), 4.55, x0, x1, .24, 2.7, [2.4, .9]); e.covers.push({ p, a0: x0, a1: x1, y: 4.6 }); }
   cavern(e, r, { bands: [{ y0: 3.5, y1: y, m: 'conc', col: rgb(0xb9b6ac) }, { y0: 3.05, y1: 3.5, m: 'paint', col: C.green }, { y0: 0, y1: 3.05, m: 'tile', col: rgb(0xeee7d6), vs: .5 }, { y0: -.5, y1: 0, m: 'conc', col: C.grey }], ceil: [[0, y], [1, y]], ceilMat: 'conc', ceilCol: rgb(0xaeaba2), portal: [lo, hi] });
   const B = bounds(e); for (let a = a0 + 3; a < a1; a += 6) { b.box('conc', (B.wl(a) + B.wr(a)) / 2, y - .65, a, B.wr(a) - B.wl(a), .65, .5, { col: rgb(0xb3b0a6), us: .25 }); for (const p of e.plats) if (a > p.a0 && a < p.a1) { const d = p.f < 0 ? p.R(a) - .14 : p.L(a) + .14; b.box('conc', d, p.h, a, .28, y - .65 - p.h, .5, { col: rgb(0xc6c2b7), us: .25 }); } }
-  if (e.ug) { trays(e); wallDecor(e, 2.4); }
+  if (e.ug) { trays(e); wallDecor(e, 2.4, true, [a0 + 6, 12]); }
 }
 function obelisk(e: Env, a: number, d: number) { e.b.beam('stone', [d, -.6, a], [d, 24, a], 2.2, 2.2, { col: rgb(0xd8d2c4) }); e.b.add('stone', latheT([[1.56, 0], [0, 3]], 4), d, 24, a, { ry: Math.PI / 4, col: rgb(0xd8d2c4) }); }
 function shedRibs(e: Env, x: { a: [number, number]; d: [number, number] }, h: number, rise: number) { const n = e.q < 1 ? 8 : 16, m = (x.d[0] + x.d[1]) / 2, w = (x.d[1] - x.d[0]) / 2 + .55; for (let a = x.a[0]; a <= x.a[1] + .1; a += e.q < 1 ? 30 : 15) for (let i = 0; i < n; i++) { const f = (k: number): P3 => { const t = Math.PI * k / n; return [m - Math.cos(t) * w, h + Math.sin(t) * (rise + .15), a]; }; e.b.beam('paint', f(i), f(i + 1), .3, .3, { col: C.iron }); } }

@@ -10,7 +10,7 @@ export interface Cover { p: Plat; a0: number; a1: number; y: number }
 export interface Env {
   b: Builder; c: StationCtx; cfg: Cfg; tf: Tf; plats: Plat[]; tr(a: number): number[]; q: number; r(): number; ug: boolean; ground(d: number, a: number): number;
   /** Roofed stretches with the height things can hang from. */
-  covers: Cover[]; clear: [number, number, number, number][]; solid: Hole[]; shell: [number, number] | null; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
+  covers: Cover[]; clear: [number, number, number, number][]; solid: (Hole & { over?: boolean })[]; shell: [number, number] | null; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
 }
 const FAR = (q: number) => (q > 1 ? 42 : q ? 34 : 26);
 const wAt = (p: Plat, a: number) => p.R(a) - p.L(a);
@@ -30,7 +30,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
     if (!core && i % 3) continue;
     switch (wAt(p, a) < 2.9 ? 9 : e.ug && low(a) && ![0, 1, 3, 6].includes(i % 9) ? (i % 2 ? 1 : 0) : i % 9) {
       case 9: break;
-      case 0: case 3: case 6: if (p.island) { put('bench', a, 0, Math.PI / 2, .8, 2); if (p.w > 5) put('bench', a, -.62, -Math.PI / 2, .8, 2); } else put('bench', a, .3, ry, .8, 2); break;
+      case 0: case 3: case 6: if (p.island) { put('bench', a, 0, Math.PI / 2, .8, 2); if (wAt(p, a) > 5.4) put('bench', a, -.62, -Math.PI / 2, .8, 2); } else put('bench', a, .3, ry, .8, 2); break;
       case 1: put(q > 1 && i % 2 ? 'bins' : 'bin', a, .15, ry, .6, .8); if (q) put('ext', a + 1.4, .1, ry, .3, .3); break;
       case 2: case 7: { if (e.ug && !p.island) { put('bench', a, .3, ry, .8, 2); break; } const d = back(a) + f * .1; b.box('paint', d, h, a - .72, .07, 2.1, .07, { col: C.steel }); b.box('paint', d, h, a + .72, .07, 2.1, .07, { col: C.steel }); signBox(b, d, h + 1.25, a, 1.02, 1.72, f < 0 ? 'L' : 'R', ad(i + idx * 3), { mat: 'ads', back: p.island ? ad(i + 5) : undefined, lit: .8, t: .16, frame: C.steel }); shadow(e, d, h, a, .7, 1.9); p.busy.push({ a0: a - .8, a1: a + .8, d0: d - .15, d1: d + .15 }); break; }
       case 4: { const d = back(a) + f * .1; for (const z of [-.66, .66]) { b.box('paint', d, h, a + z, .06, 2.15, .06, { col: C.dark }); signBox(b, d, h + 1.4, a + z, .82, 1.25, f < 0 ? 'L' : 'R', z < 0 ? U.poster : U.zone, { back: p.island ? U.zone : undefined, lit: .7 }); } p.busy.push({ a0: a - 1.2, a1: a + 1.2, d0: d - .1, d1: d + .1 }); break; }
@@ -51,7 +51,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
       if ((q || !i) && fit(ze) && wAt(p, ze) > 2.6) { const m = md(ze), w = Math.min(1.7, wAt(p, ze) - 1.4); signBox(b, m, y - .1, ze, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, ze, y + .1, top, w); }
       if (q && fit(zv)) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { if (wAt(p, zv) <= (j ? 5 : 2)) return; const d = s < 0 ? p.L(zv) + 1.1 : p.R(zv) - 1.1, z = Z(zv, d); signBox(b, d, y + .1, z, .56, .5, 'B', via(s, z), { back: via(s, z), lit: .8 }); hang(e, d, z, y + .35, top, .5); }); }
       if (q) { const m = md(a); b.add('paint', K.cctv, m, top, a + 13 * k, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 6 * k, { ry: i % 2 ? Math.PI : 0 }); }
-      const nb = a + 4 * k; if ((!e.ug || p.island) && L > 12 && wAt(p, nb) > 1.8 && !(p.island && p.w < 4.4 && occupied(p, nb, .5))) { const d = p.island ? p.mid(nb) : p.line(nb) + f * .25, yn = Math.min(top - .4, h + 2.75); nameBoard(b, p, d, yn, nb, .86); hang(e, d, nb, yn + .28, top, 2.6, true); }
+      const nb = [4, 5.2, 2.8, 6.2, 1.8].map(o => a + o * k).find(x => { const d = p.island ? p.mid(x) : p.line(x) + f * .25; return !poles.some(o => o.a1 - o.a0 < 1.3 && Math.abs((o.a0 + o.a1) / 2 - x) < 1.5 && Math.abs((o.d0 + o.d1) / 2 - d) < .45) && ![-5, -2.5, 0, 2.5, 5].some(o => low(x + o)); }) ?? NaN; if (nb === nb && (!e.ug || p.island) && L > 12 && wAt(p, nb) > 1.8 && !(p.island && p.w < 4.4 && occupied(p, nb, .5))) { const d = p.island ? p.mid(nb) : p.line(nb) + f * .25, yn = Math.min(top - .4, h + 2.75); nameBoard(b, p, d, yn, nb, .86); hang(e, d, nb, yn + .28, top, 2.6, true); }
     }
   }
   // name boards on posts beyond the canopies, square to the driver at both ends
@@ -72,7 +72,15 @@ function fence(e: Env, p: Plat) {
   for (const [open, at, s] of [[p.openL, p.L, -1], [p.openR, p.R, 1]] as [boolean, (a: number) => number, number][]) {
     if (!open || e.ug) continue; const st = q < 1 ? 6 : 3;
     for (let a = p.a0; a < p.a1 - .1; a += st) {
-      const z = Math.min(p.a1, a + st), m = (a + z) / 2, d0 = at(a) - s * .12, d1 = at(z) - s * .12; if (e.solid.some(o => m > o.a0 - .5 && m < o.a1 + .5 && d0 > o.d0 - 3.4 && d0 < o.d1 + 3.4)) continue;
+      const z = Math.min(p.a1, a + st), m = (a + z) / 2, d0 = at(a) - s * .12, d1 = at(z) - s * .12; const near = e.solid.find(o => !o.over && m > o.a0 - .5 && m < o.a1 + .5 && d0 > o.d0 - 3.4 && d0 < o.d1 + 3.4);
+      if (near) { // paving carried on to the building wall
+        const x0 = at(a), x1 = at(z), w = s > 0 ? near.d0 : near.d1, g = s * (w - x0); if (g > .1 && s * (w - x1) > .1 && !e.tr(m).some(t => s * (t - x0) > -1 && s * (t - w) < 1.7)) {
+          const u = 1 / 2.4, A: [number, number, number] = [x0, h - .004, a], B: [number, number, number] = [x1, h - .004, z], D: [number, number, number] = [w, h - .004, a], E: [number, number, number] = [w, h - .004, z], pv = { col: cfg.pave ?? ([.78, .76, .72] as RGB), uv: [0, a * u, g * u, z * u] as [number, number, number, number] };
+          if (s > 0) b.quad('pave', A, D, E, B, pv); else b.quad('pave', D, A, B, E, { ...pv, uv: [-g * u, a * u, 0, z * u] });
+          const cap = (y: number, dir: number) => { const l = Math.min(at(y), w), r = Math.max(at(y), w), o = { col: C.grey, uv: [0, 0, g * .25, .3] as [number, number, number, number] }; if (dir < 0) b.quad('conc', [l, -.6, y], [r, -.6, y], [r, h, y], [l, h, y], o); else b.quad('conc', [r, -.6, y], [l, -.6, y], [l, h, y], [r, h, y], o); };
+          if (a - st < near.a0 - .5) cap(a, -1); if (z + .01 > near.a1 - 1 || z >= p.a1 - .1) cap(z, 1);
+        } continue;
+      }
       if (e.shell && m > e.shell[0] && m < e.shell[1]) continue;
       b.box('paint', d0, h, a, .07, 1.95, .07, { col });
       if (kind === 'wall') { b.beam('conc', [d0, h + .5, a], [d1, h + .5, z], .14, 1, { col: C.grey }); b.quad('mesh', [d0, h + 1, a], [d1, h + 1, z], [d1, h + 1.9, z], [d0, h + 1.9, a], { col: C.steel, uv: [0, 0, st, 1] }); }
@@ -103,7 +111,7 @@ export function crowdSpots(e: Env): Spot[] {
   }
   const put = (p: Plat, d: number, a: number, ry: number) => {
     if (a < p.a0 + 1.5 || a > p.a1 - 1.5 || out.length >= n) return false; const eg = wAt(p, a) > 4 ? 1.7 : 1.4, lo = p.L(a) + (p.snapL ? eg : .55), hi = p.R(a) - (p.snapR ? eg : .55);
-    if (d < lo || d > hi || out.some(u => Math.hypot(u.d - d, u.a - a) < .62) || p.holes.concat(p.busy).some(o => a > o.a0 - .35 && a < o.a1 + .35 && d > o.d0 - .35 && d < o.d1 + .35)) return false;
+    if (d < lo || d > hi || e.tr(a).some(t => Math.abs(t - d) < 1.65 + eg) || out.filter(u => Math.abs(u.a - a) < 5).length > 5 || out.some(u => Math.hypot(u.d - d, u.a - a) < .62) || p.holes.concat(p.busy).some(o => a > o.a0 - .35 && a < o.a1 + .35 && d > o.d0 - .35 && d < o.d1 + .35)) return false;
     const mainL = Math.abs(p.L(a) - 1.65) < .5, mainR = Math.abs(p.R(a) + 1.65) < .5; out.push({ d, y: p.h, a, ry, lit: Math.min(1.15, b.light(d, p.h + 1.2, a, 0, 1) * .85), edge: mainL ? p.L(a) : mainR ? p.R(a) : undefined }); return true;
   };
   for (let i = 0; i < n * 12 && out.length < n; i++) {

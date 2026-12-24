@@ -30,7 +30,7 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   if (!ug) b.ambient = .16; if (cfg.bespoke) BESPOKE[cfg.bespoke](e); if (!ug) b.ambient = .16;
   for (const x of cfg.canopies ?? []) { const [a0, a1] = tf.ra(x.a), p = near(tf.d(x.d), (a0 + a1) / 2); if (!p) continue; const s = CANOPY[x.s], up = (v: [number, number, number][]) => v.map(k => [k[0], k[1] + (x.lift ?? 0), k[2] + (x.lift ?? 0)] as [number, number, number]), z = x.lift ? { ...s, prof: up(s.prof), side: s.side && up(s.side) } : s; canopy(b, p, a0, a1, z, q); const lo = Math.min(...(p.island || !z.side ? z.prof : z.side).map(k => k[2])); e.covers.push({ p, a0: Math.max(a0, p.a0 + 1), a1: Math.min(a1, p.a1 - 1), y: lo + h - .68 }); }
   for (const x of cfg.over ?? []) { overBuilding(e, x); b.ambient = .16; }
-  for (const x of cfg.bldgs ?? []) { const a = tf.ra(x.a), d = tf.rd(x.d); building(b, { ...x, a, d }); e.solid.push({ a0: a[0], a1: a[1], d0: d[0], d1: d[1] }); }
+  for (const x of cfg.bldgs ?? []) { const a = tf.ra(x.a), d = tf.rd(x.d); building(b, { ...x, a, d }); e.solid.push({ a0: a[0], a1: a[1], d0: d[0], d1: d[1] }); if (x.sign) { const m = (a[0] + a[1]) / 2, side = d[0] + d[1] > 0 ? d[0] : d[1]; for (const p of plats) if (Math.min(Math.abs(p.L(m) - side), Math.abs(p.R(m) - side)) < 5) e.wall.push({ p, a: m, w: 6.4 }); } }
   for (const x of cfg.road ?? []) roadBridge(e, tf.a(x.a), x.w);
   for (const x of cfg.bridge ?? []) {
     const a = tf.a(x.a), T = tr(a), L = plats.filter(p => a > p.a0 + 4 && a < p.a1 - 4 && p.w > 2).map(p => { const f = p.f, inn = p.island || p.w > 3.7; return { p, h: p.h, d: p.island ? p.mid(a) : inn ? p.line(a) + f * .62 : p.line(a) - f * 1.6 }; }); if (!L.length) continue;
