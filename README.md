@@ -1,1 +1,29 @@
-# Demusic
+# Cabina Madrid
+
+A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Príncipe Pío) and C-10 (Villalba – Chamartín), and Metro line 2, driven from the cab. Made for a phone held sideways; works on a computer too.
+
+## Run it
+
+    npm install
+    npm run dev      # opens a local server
+    npm run build    # static files in dist/
+
+`dist/` works from any folder of any static web server.
+
+## Controls
+
+- Lever on the left: power up, brake down. Everything in the cab can also be tapped, and the sliders button opens a panel with every system.
+- Drag to look around, pinch to zoom. The camera button changes between cab, outside, trackside and passenger views.
+
+## What is real and what is estimated
+
+- Real: track positions, platforms, tunnels, buildings, streets and heights (OpenStreetMap, Overture Maps, Terrarium), stations and timetables (Renfe and Metro open data).
+- Estimated: speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
+- Trains are modelled in code from public dimensions and photographs.
+
+## Private model and sound packs
+
+The game looks for optional packs in `public/private/`, which git ignores. They belong to their authors, so they are never committed. Without them the game uses its own models and generated sounds.
+
+- `private/civia/`: detailed Civia (`civia.bin`, `civia-rgb.webp`, `civia-a.webp`, `credits.json`).
+- `private/s446-sound/` and `private/civia465-sound/`: the pack's `.sms` scripts, its sound files and an `index.json`. The scripts are played as written: which recording, at what speed, how loud.

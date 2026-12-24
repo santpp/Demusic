@@ -40,6 +40,11 @@ export class CabKit {
   cap(pose: THREE.Matrix4, x: number, y: number, w: number, h: number, t: string, action: CabAction, kind: number, color: number) {
     this.o.rbox(x, y, .006, w + .014, h + .014, .012, .004, st(0x0c0d0e, .5, 0, E.cab), 1); this.o.rbox(x, y, .014, w, h, .014, .004, lampSty(kind, color), 2); this.legend(t, x, y - h / 2 - .017, w * 1.5, .016); this.hit(pose, x, y - .01, .02, Math.max(w * 1.5, .08), Math.max(h + .04, .08), .05, action);
   }
+  /** Round illuminated push button in a pale ring, with its legend engraved beside it. */
+  ring(pose: THREE.Matrix4, x: number, y: number, r: number, t: string, action: CabAction, kind: number | null, color: number, ly = -1) {
+    const n = this.q === 'high' ? 28 : 14; this.o.cyl(x, y, .003, r * 1.42, .006, 'z', C.darkSteel, n); this.o.cyl(x, y, .009, r * 1.3, .012, 'z', st(0xd9d8d2, .4, 0, E.cab), n, r * 1.2); this.o.cyl(x, y, .014, r, .012, 'z', kind === null ? st(color, .4, 0, E.cab) : lampSty(kind, color), n, r * .9);
+    if (t) this.legend(t, x, y + ly * (r * 1.42 + (t.includes('\n') ? .0125 : .008)), Math.min(.078, .012 + .0085 * Math.max(...t.split('\n').map(l => l.length))), t.includes('\n') ? .023 : .013, '#eceae2', '#3a4045', E.dial, .0015); this.hit(pose, x, y, .02, .078, .078, .05, action);
+  }
   /** Plain indicator lamp. */
   round(x: number, y: number, r: number, kind: number, color: number, h = .012) { this.o.cyl(x, y, .004, r * 1.3, .008, 'z', C.darkSteel, 16); this.o.cyl(x, y, h / 2 + .006, r, h, 'z', lampSty(kind, color), 16, r * .85); }
   /** Rotary selector whose grip turns to the marked position. */
