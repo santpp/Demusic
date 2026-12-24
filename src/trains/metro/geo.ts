@@ -15,6 +15,8 @@ export class Geo {
   lat: number[] | null = null;
   /** Baked light level by position and normal, in local coordinates (before xf). */
   bake: Bake | null = null;
+  /** Scales the side count of round parts, for the lighter quality levels. */
+  round = 1;
   /** Final placement of a local point and normal, e.g. along a curve. */
   xf: ((p: THREE.Vector3, n: THREE.Vector3) => void) | null = null;
   private stack: { m: THREE.Matrix4; nm: THREE.Matrix3; flip: boolean }[] = [];
@@ -54,7 +56,7 @@ export class Geo {
   }
   cbox(x: number, y: number, z: number, w: number, h: number, d: number, k: RGB, f?: string) { return this.box(x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, k, f); }
   /** Cylinder or cone from a to b. */
-  cyl(a: V3, b: V3, r: number, seg: number, k: RGB, caps = true, r2 = r) {
+  cyl(a: V3, b: V3, r: number, seg: number, k: RGB, caps = true, r2 = r) { seg = Math.max(4, Math.round(seg * this.round));
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(Math.abs(d.y) > .9 ? 1 : 0, Math.abs(d.y) > .9 ? 0 : 1, 0).cross(d).normalize(), w = new THREE.Vector3().crossVectors(d, u);
     const pt = (c: V3, q: number, rr: number): [V3, V3] => { const x = Math.cos(q), y = Math.sin(q), nx = u.x * x + w.x * y, ny = u.y * x + w.y * y, nz = u.z * x + w.z * y; return [[c[0] + nx * rr, c[1] + ny * rr, c[2] + nz * rr], [nx, ny, nz]]; };
     for (let i = 0; i < seg; i++) {
@@ -64,7 +66,7 @@ export class Geo {
     } return this;
   }
   /** Continuous tube along a polyline. */
-  tube(pts: V3[], r: number, seg: number, k: RGB) {
+  tube(pts: V3[], r: number, seg: number, k: RGB) { seg = Math.max(4, Math.round(seg * this.round));
     const v = pts.map(p => new THREE.Vector3(...p)), rings: [V3, V3][][] = [], u = new THREE.Vector3(), w = new THREE.Vector3(), d = new THREE.Vector3();
     v.forEach((p, i) => {
       d.copy(v[Math.min(v.length - 1, i + 1)]).sub(v[Math.max(0, i - 1)]).normalize(); if (!i) u.set(Math.abs(d.y) > .9 ? 1 : 0, Math.abs(d.y) > .9 ? 0 : 1, 0); u.addScaledVector(d, -u.dot(d)).normalize(); w.crossVectors(d, u);
