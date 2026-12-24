@@ -69,6 +69,13 @@ export function furnish(e: Env, p: Plat, idx: number) {
     if (t > p.a1 - 1 || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
     b.box('paint', d, h, t + .075, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.box('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
   }
+  // passengers stop at a barrier at each end; relay cabinets stand behind it
+  if (!e.ug) for (const s of [-1, 1]) {
+    const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
+    const n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) b.box('paint', l + (w * i) / n, h, a, .06, 1.1, .06, { col: C.steel }); for (const y of [.14, 1.08]) b.beam('paint', [l, h + y, a], [R, h + y, a], .05, .05, { col: C.steel });
+    b.panel('mesh', m, h + .6, a, w, .92, 'B', { col: C.steel, uv: [0, 0, w, 1] }); b.box('paint', m, h, a, .06, 1.95, .06, { col: C.steel }); signBox(b, m, h + 1.72, a, .46, .49, 'B', U.nocross, { back: U.nocross, lit: .5, t: .04 });
+  }
+  if (!e.ug && q && !p.island) { const a = p.f * (idx % 2 ? 1 : -1) > 0 ? p.a1 - 8 : p.a0 + 8, d = p.line(a); if (!occupied(p, a, 1.6)) { for (const z of [-.62, .62]) { b.box('paint', d, h, a + z, .5, 1.45, 1.1, { col: rgb(0x9ea5a4) }); b.box('paint', d, h + 1.45, a + z, .6, .06, 1.2, { col: rgb(0x7f8685) }); b.box('paint', d + f * .256, h + .12, a + z, .01, 1.2, .02, { col: C.dark }); } p.busy.push({ a0: a - 1.3, a1: a + 1.3, d0: d - .3, d1: d + .3 }); } }
   fence(e, p); void dark;
 }
 function fence(e: Env, p: Plat) {

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Quality } from '../types';
 import { type BrandRow, Brands } from './brands';
 import { carColor, CityKit, type Lane, Streets } from './city';
+import { GROUND_HEAD, GROUND_MAP, layers, noField, noiseTex, Paint, paintMat, streetField } from './ground';
 import { canvas, facadeTex, foliageTex, grassTex, rng } from './textures';
 
 interface TileJson { h: string; b: number[][]; r: number[][]; a: number[][]; t: number[]; /** Furniture: kind, x, y, angle. */ f?: number[]; /** Crossings: x, y, angle, road width. */ x?: number[]; /** Shops: x, y, angle of the wall, width, trade, name. */ s?: [number, number, number, number, number, string][]; /** Chain stores. */ g?: BrandRow[]; /** Walls, fences and hedges. */ w?: number[][] }
@@ -43,18 +44,18 @@ export class Tile {
   /** Do one step of building the tile; true once it is complete. */
   step() { return !!this.work.next().done; }
   private *make(g: THREE.BufferGeometry, m: TerrainMaterials, q: Quality): Generator<void, void> {
-    const { d, lite } = this; yield; const tex = this.paint(d, lite ? 256 : q === 'high' ? 1024 : 512), mat = m.ground(tex), mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; this.group.add(mesh); this.own.push(g, tex, mat); this.floor = mat;
+    const { d, lite } = this; yield; const tex = this.paint(d, lite ? 256 : q === 'high' ? 1024 : 512), field = m.fancy && !lite ? streetField(d.r, TS, q === 'high' ? 1024 : 512, c => (c < 9 ? [ROADW[c] / 2 + (PARK.has(c) ? 2.05 : 0), (ROADW[c] + (c > 1 && c < 8 ? 9 : 3.4)) / 2] : [0, ROADW[c] / 2])) : null, mat = m.ground(tex, field), mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; this.group.add(mesh); this.own.push(g, tex, mat); if (field) this.own.push(field); this.floor = mat; if (field) { yield; this.lines(d, m); }
     yield; this.buildings(d, m); yield; if (d.g) m.brands.build(d.g.map(g => (g[5] === 2 || this.onWall(g) ? g : this.rehang(g))).filter(g => g !== null), (x, y) => this.local(x, y) - 600, m.city.plain, m.city.front, (g, k) => { const x = new THREE.Mesh(g, k); x.castShadow = k === m.city.plain && !lite; x.receiveShadow = true; this.group.add(x); this.own.push(g); }); this.trees(d, m, q); if (!lite) { yield; this.lamps(d, m); this.pools(); yield* this.street(d, m, q); }
   }
   /** Height at tile-local east/north. */
   local(x: number, y: number) { const u = THREE.MathUtils.clamp(x / CELL, 0, NV - 1.001), v = THREE.MathUtils.clamp(y / CELL, 0, NV - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, H = this.H, k = j * NV + i; return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + NV] * (1 - a) + H[k + NV + 1] * a) * b) / 20 + 500; }
   private paint(d: TileJson, N: number) {
-    const r = rng(this.tx * 7919 + this.ty * 104729), S = N / TS;
+    const r = rng(this.tx * 7919 + this.ty * 104729), S = N / TS, bare = !this.lite && TerrainMaterials.fancy;
     const t = canvas(N, N, c => {
       c.fillStyle = '#a79a78'; c.fillRect(0, 0, N, N); const path = (p: number[]) => { c.beginPath(); for (let i = 1; i < p.length; i += 2) c.lineTo(p[i] / 10 * S, N - p[i + 1] / 10 * S); };
       for (const a of d.a) { path(a); c.closePath(); c.fillStyle = LAND[a[0]] ?? LAND[1]; c.fill(); }
       for (let i = 0; i < 2600; i++) { const s = (2 + r() * 16) * S; c.fillStyle = r() > .5 ? 'rgba(60,54,30,.07)' : 'rgba(230,216,170,.07)'; c.beginPath(); c.ellipse(r() * N, r() * N, s, s * .6, r() * 3, 0, 7); c.fill(); }
-      c.lineCap = c.lineJoin = 'round'; const rd = [...d.r].sort((a, b) => b[0] - a[0]);
+      if (bare) return; c.lineCap = c.lineJoin = 'round'; const rd = [...d.r].sort((a, b) => b[0] - a[0]);
       for (const q of rd) if (q[0] < 9) { path(q); c.strokeStyle = '#b3aea4'; c.lineWidth = (ROADW[q[0]] + (q[0] > 1 && q[0] < 8 ? 9 : 3.4)) * S; c.stroke(); }
       if (!this.lite) for (const q of rd) if (PARK.has(q[0])) { path(q); c.strokeStyle = '#8a867e'; c.lineWidth = (ROADW[q[0]] + 4.6) * S; c.stroke(); path(q); c.strokeStyle = '#646260'; c.lineWidth = (ROADW[q[0]] + 4.1) * S; c.stroke(); }
       for (const q of rd) { path(q); c.strokeStyle = q[0] < 9 ? '#5c5b5a' : q[0] === 10 ? '#b8a680' : '#b5ada0'; c.lineWidth = ROADW[q[0]] * S; c.stroke(); }
@@ -62,6 +63,16 @@ export class Tile {
         const X = d.x ?? []; c.fillStyle = 'rgba(240,238,230,.9)'; for (let i = 0; i < X.length; i += 4) { c.save(); c.translate(X[i] / 10 * S, N - X[i + 1] / 10 * S); c.rotate(-X[i + 2] * Math.PI / 180); const w = X[i + 3] / 10; for (let z = -w / 2 + .3; z < w / 2; z += 1) c.fillRect(-1.6 * S, z * S, 3.2 * S, .5 * S); c.restore(); } c.lineCap = 'round'; }
       c.setLineDash([4 * S, 6 * S]); for (const q of rd) if (q[0] < 5) { path(q); c.strokeStyle = 'rgba(240,238,230,.8)'; c.lineWidth = Math.max(.8, .22 * S); c.stroke(); }
     }, { repeat: false, aniso: 8 }); return t;
+  }
+  /** Height on the drawn triangles, for things that lie flat on the ground. */
+  private flat(x: number, y: number) { const u = THREE.MathUtils.clamp(x / CELL, 0, NV - 1.001), v = THREE.MathUtils.clamp(y / CELL, 0, NV - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, H = this.H, k = j * NV + i, A = H[k], B = H[k + 1], C = H[k + NV], E = H[k + NV + 1]; return ((i + j) % 2 ? (a > b ? A + (B - A) * a + (E - B) * b : A + (C - A) * b + (E - C) * a) : a + b < 1 ? A + (B - A) * a + (C - A) * b : E + (C - E) * (1 - a) + (B - E) * (1 - b)) / 20 - 100; }
+  /** Lane dashes, crossings and parking bays. */
+  private lines(d: TileJson, m: TerrainMaterials) {
+    const P = new Paint((x, y) => this.flat(x, y)), ins = (x: number, y: number) => x > 0 && x < TS && y > 0 && y < TS, X = d.x ?? [], near = (x: number, y: number) => { for (let i = 0; i < X.length; i += 4) if (Math.abs(X[i] / 10 - x) < 3.5 && Math.abs(X[i + 1] / 10 - y) < 3.5) return true; return false; };
+    for (const q of d.r) { if (q[0] > 5) continue; let s = 0; const w = ROADW[q[0]], one = q[0] < 4 ? [-w / 2 + .35, w / 2 - .35] : [], off = w > 11 ? [-w / 6, w / 6] : [0]; for (let i = 1; i + 3 < q.length; i += 2) { const ax = q[i] / 10, ay = q[i + 1] / 10, bx = q[i + 2] / 10, by = q[i + 3] / 10, L = Math.hypot(bx - ax, by - ay); if (L < .1) continue; const ux = (bx - ax) / L, uy = (by - ay) / L, seg = (a: number, b: number, o: number, t: number) => { const x0 = ax + ux * a - uy * o, y0 = ay + uy * a + ux * o, x1 = ax + ux * b - uy * o, y1 = ay + uy * b + ux * o; if (ins(x0, y0) && ins(x1, y1) && !near((x0 + x1) / 2, (y0 + y1) / 2)) P.line(x0, y0, x1, y1, t); }; for (let k = Math.floor(s / 7.5); k * 7.5 < s + L; k++) { const a = Math.max(0, k * 7.5 - s), b = Math.min(L, k * 7.5 + 3 - s); if (b > a) for (const o of off) seg(a, b, o, .11); } if (q[0] < 3) for (const o of one) for (let a = 0; a < L; a += 12) seg(a, Math.min(L, a + 12), o, .11); s += L; } }
+    for (let i = 0; i < X.length; i += 4) { const x = X[i] / 10, y = X[i + 1] / 10, a = X[i + 2] * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), w = X[i + 3] / 10; if (ins(x, y)) for (let z = -w / 2 + .5; z < w / 2 - .2; z += 1) P.line(x - ux * 1.6 + uy * z, y - uy * 1.6 - ux * z, x + ux * 1.6 + uy * z, y + uy * 1.6 - ux * z, .5, .78); }
+    for (const [x, y, a, n] of parking(d)) { const ux = Math.cos(a), uy = Math.sin(a); for (let i = 0; i <= n; i++) { const x0 = x + ux * i * 2.5, y0 = y + uy * i * 2.5; P.line(x0, y0, x0 - uy * 5, y0 + ux * 5, .1); } }
+    const g = P.build(); if (g) { const k = new THREE.Mesh(g, m.paint); k.receiveShadow = true; this.group.add(k); this.own.push(g); }
   }
   private buildings(d: TileJson, m: TerrainMaterials) {
     const W: { p: number[]; n: number[]; u: number[]; c: number[] }[] = [0, 1, 2, 3].map(() => ({ p: [], n: [], u: [], c: [] })), R = { p: [] as number[], n: [] as number[], c: [] as number[] };
@@ -201,13 +212,17 @@ export class TerrainMaterials {
     this.lampGeo = mergeGeometries([vc(post, .4, .1), vc(arm, .4, .1), vc(head, .9, .9)])!;
     this.lampMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .3, emissive: 0xffffff, emissiveIntensity: 0, emissiveMap: canvas(8, 1, c => { c.fillStyle = '#000'; c.fillRect(0, 0, 4, 1); c.fillStyle = '#ffcf90'; c.fillRect(4, 0, 4, 1); }) });
   }
-  ground(map: THREE.Texture) {
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 1, color: 0xb8b4aa });
+  /** Layered ground; not used at low quality. */
+  static fancy = false; fancy: { lay: THREE.Texture[]; noise: THREE.Texture; none: THREE.Texture } | null = null; readonly paint = paintMat();
+  init(q: Quality) { TerrainMaterials.fancy = q !== 'low'; if (q !== 'low') this.fancy = { lay: layers(q === 'high' ? 1024 : 512), noise: noiseTex(), none: noField() }; }
+  ground(map: THREE.Texture, field: THREE.Texture | null = null) {
+    const F = this.fancy, m = new THREE.MeshStandardMaterial({ map, roughness: 1, color: 0xb8b4aa });
     m.onBeforeCompile = s => {
       s.uniforms.uCut = this.cuts; s.uniforms.uHall = this.hall; s.uniforms.uDir = this.cutDir; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vG;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vG=position.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vG;float gH(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1,0)),f.x),mix(gH(i+vec2(0,1)),gH(i+vec2(1,1)),f.x),f.y);}uniform vec4 uCut[4];uniform vec4 uDir[4];uniform vec4 uHall;').replace('#include <clipping_planes_fragment>', 'if(uHall.w>.5){vec3 d=vW-uHall.xyz;float a=d.x*.77014-d.z*.63787,b=-d.x*.63787-d.z*.77014;if(a>-30.&&a<70.&&b>-175.&&b<330.&&d.y<9.)discard;}for(int i=0;i<4;i++){vec3 d=vW-uCut[i].xyz;float a=dot(d.xz,uDir[i].xy),l=dot(d.xz,vec2(-uDir[i].y,uDir[i].x));if(a>-1.&&a<45.&&l>uDir[i].z&&l<uDir[i].w&&d.y<uCut[i].w)discard;}\n#include <clipping_planes_fragment>')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{float n=gN(vG*2.3)*.5+gN(vG*7.1)*.3+gN(vG*.31)*.2;float f=1.-smoothstep(25.,140.,length(vViewPosition));diffuseColor.rgb*=1.+(n-.5)*.75*f;}');
-    }; m.customProgramCacheKey = () => 'ground'; return m;
+      if (F) { Object.assign(s.uniforms, { uField: { value: field ?? F.none }, uNz: { value: F.noise }, uLay: { value: F.lay[0] }, uLan: { value: F.lay[1] } }); const f = s.fragmentShader, a = f.indexOf('{float n=gN('), b = f.indexOf('*f;}', a) + 4; s.fragmentShader = (f.slice(0, a) + GROUND_MAP + f.slice(b)).replace('#include <map_fragment>', '').replace('#include <common>', `#include <common>\n${GROUND_HEAD}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(gNor,0.)).xyz*.9);'); }
+    }; m.customProgramCacheKey = () => (F ? 'ground+' : 'ground'); return m;
   }
   dark = 0; readonly city = new CityKit(); readonly brands = new Brands(); night(n: number) { this.city.setNight(n); this.dark = n; this.brands.night(n); for (const w of this.walls) w.emissiveIntensity = n * .4; this.lampMat.emissiveIntensity = n * 7; }
 }
@@ -215,7 +230,7 @@ export class TerrainMaterials {
 export class Terrain {
   readonly group = new THREE.Group(); readonly mat = new TerrainMaterials(); private tiles = new Map<string, Tile | null>(); private avail = new Set<string>(); private ready: { k: string; tx: number; ty: number; d: TileJson }[] = []; far!: THREE.Mesh; private skyline!: THREE.Mesh; private origin = new THREE.Vector3(); private gen = 0;
   constructor(private q: Quality, readonly w: WorldJson) {
-    this.streets = new Streets(this.mat.city, q, ROADW, (x, z) => this.height(x, z));
+    this.mat.init(q); this.streets = new Streets(this.mat.city, q, ROADW, (x, z) => this.height(x, z));
     for (const [x, y] of w.tiles) this.avail.add(`${x}_${y}`);
     const f = w.far, h = u16(f.h), p: number[] = [], c: number[] = [], ix: number[] = [], C = new THREE.Color(), near = new Set(this.avail);
     for (let j = 0; j < f.ny; j++) for (let i = 0; i < f.nx; i++) { const x = f.x0 + i * f.step, y = f.y0 + j * f.step, z = h[j * f.nx + i], t = near.has(`${Math.floor(x / TS)}_${Math.floor(y / TS)}`); p.push(x, z - (t ? 26 : 9), -y); const n = Math.sin(i * 12.9 + j * 78.2) * .5 + .5; C.set(z > 1700 ? '#8b8a83' : z > 1050 ? '#56603f' : z > 800 ? '#7c7b50' : n > .6 ? '#a5976d' : '#989066').multiplyScalar(.85 + n * .2); c.push(C.r, C.g, C.b); }

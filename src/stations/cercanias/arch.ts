@@ -15,6 +15,8 @@ const run = (b: Builder, u0: number, u1: number, f: (u: number, v: number) => vo
 const Rq = (b: Builder, m: string, at: At, u0: number, y0: number, u1: number, y1: number, o: number, col: RGB, us = 0, lit?: number) => run(b, u0, u1, (u, v) => b.quad(m, at(u, y0, o), at(v, y0, o), at(v, y1, o), at(u, y1, o), { col, lit, uv: us ? [u * us, 1 - y1 * us, v * us, 1 - y0 * us] : undefined }));
 /** Window glass: darker towards the sill, picking up the sky above. */
 const pane = (b: Builder, at: At, u0: number, y0: number, u1: number, y1: number, o: number, k: number, lit: number) => { const lo: RGB = [.05 * k, .075 * k, .09 * k], hi: RGB = [.17 * k, .27 * k, .34 * k]; b.quad('win', at(u0, y0, o), at(u1, y0, o), at(u1, y1, o), at(u0, y1, o), { cols: [lo, lo, hi, hi], lit }); };
+/** Glazing with a lit room behind it: floor and ceiling are heights above the rail. */
+const vista = (b: Builder, at: At, u0: number, y0: number, u1: number, y1: number, o: number, floor: number, ceil: number, sh = 0) => { const s = ((ceil - floor) / 10) ** (1 / 2.4) * 1.055 - .055; b.quad('room', at(u0, y0, o), at(u1, y0, o), at(u1, y1, o), at(u0, y1, o), { col: [.5, s, .5], uv: [u0 + sh, y1 - floor, u1 + sh, y0 - floor] }); };
 /** Projecting surround with reveals, so that openings read as recessed. */
 const surround = (b: Builder, at: At, u0: number, y0: number, u1: number, y1: number, t: number, dep: number, col: RGB, sides = 'LRTB') => {
   const dk: RGB = [col[0] * .62, col[1] * .62, col[2] * .62], q = (p: P3, r: P3, s: P3, v: P3, c: RGB) => b.quad('paint', p, r, s, v, { col: c }), T = sides.includes('T') ? t : 0;
@@ -30,9 +32,9 @@ export function building(b: Builder, x: Bldg) {
     const cor = (y: number, t: number, o: number) => run(b, 0, len, (u, v) => { const U = u ? u : -o, V = v < len ? v : len + o; b.quad('paint', at(U, y, o), at(V, y, o), at(V, y + t, o), at(U, y + t, o), { col: trim }); b.quad('paint', at(U, y + t, o), at(V, y + t, o), at(v, y + t, 0), at(u, y + t, 0), { col: trim }); b.quad('paint', at(u, y, 0), at(v, y, 0), at(V, y, o), at(U, y, o), { col: [trim[0] * .7, trim[1] * .7, trim[2] * .7] }); });
     if (win !== 'none' && win !== 'curtain') { cor(h - .35, .35, .22); for (let f = 1; f < fl; f++) cor(g + ((h - g) * f) / fl - .1, .16, .1); }
     if (x.quoin) for (const e of [0, len - .5]) Rq(b, 'stone', at, e, y0, e + .5, h, .05, trim, .7);
-    const fh = (h - g) / fl;
+    const fh = (h - g) / fl, sh = k.charCodeAt(0) * 3.7;
     if (win === 'curtain' || win === 'band') {
-      for (let f = 0; f < fl; f++) { const lo = g + f * fh + (win === 'band' ? 1.1 : .25), hi = g + (f + 1) * fh - .55, n = Math.max(1, Math.round((len - .8) / (low ? 3 : 1.6))); for (let i = 0; i < n; i++) { const u = .4 + ((len - .8) * i) / n, v = .4 + ((len - .8) * (i + 1)) / n; pane(b, at, u + .03, lo, v - .03, hi, .075, .8 + r() * .5, .35 + r() * .9); if (!low) surround(b, at, u + .035, lo, v - .035, hi, .035, .14, C.steel, 'LR'); } Rq(b, 'paint', at, .4, lo - .1, len - .4, hi + .1, .035, C.dark); if (!low) surround(b, at, .4, lo, len - .4, hi, .12, .2, trim); if (win === 'curtain') { const z = lo + (hi - lo) * .7; Rq(b, 'paint', at, .4, z - .035, len - .4, z + .035, .13, C.steel); } }
+      for (let f = 0; f < fl; f++) { const lo = g + f * fh + (win === 'band' ? 1.1 : .25), hi = g + (f + 1) * fh - .55, n = Math.max(1, Math.round((len - .8) / (low ? 3 : 1.6))); for (let i = 0; i < n; i++) { const u = .4 + ((len - .8) * i) / n, v = .4 + ((len - .8) * (i + 1)) / n; vista(b, at, u + .03, lo, v - .03, hi, .075, g + f * fh, g + f * fh + Math.min(fh, 4.2), sh + f * 23); if (!low) surround(b, at, u + .035, lo, v - .035, hi, .035, .14, C.steel, 'LR'); } Rq(b, 'paint', at, .4, lo - .1, len - .4, hi + .1, .035, C.dark); if (!low) surround(b, at, .4, lo, len - .4, hi, .12, .2, trim); if (win === 'curtain') { const z = lo + (hi - lo) * .7; Rq(b, 'paint', at, .4, z - .035, len - .4, z + .035, .13, C.steel); } }
     } else if (win !== 'none') {
       const n = Math.max(1, Math.round((len - 1) / (x.bay ?? 3.4))), bw = (len - 1) / n, ww = Math.min(1.35, bw * .45);
       for (let f = 0; f < fl; f++) for (let i = 0; i < n; i++) {

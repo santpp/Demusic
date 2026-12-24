@@ -41,7 +41,7 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   for (const x of cfg.shelters ?? []) { const p = near(tf.d(x.d), tf.a(x.a)); if (p) shelter(b, p, tf.a(x.a), 4.2, cfg.accent); }
   if (st.name.startsWith('Alcalá') && tf.s < 0) b.add('paint', K.buffer, 0, 0, 56, {});
   for (const p of plats) lampPosts(e, p);
-  for (const p of plats) buildSlab(b, p, { pave: ug ? 'gran' : 'pave', tint: cfg.pave ?? [.78, .76, .72] }, e.ground);
+  for (const p of plats) buildSlab(b, p, { ramp: !ug, pave: ug ? 'gran' : 'pave', tint: cfg.pave ?? [.755, .72, .655] }, e.ground);
   plats.forEach((p, i) => furnish(e, p, i)); const spots = [...crowdSpots(e), ...seated(e, q > 1 ? 11 : q ? 7 : 3)];
   const u: Uniforms = { uNight: { value: 0 }, uTime: { value: 0 } }, atlas = signAtlas(c, cfg.lines, q > 1 ? 2 : q ? 1 : .5), own = [...tr(0)].sort((x, y) => x - y), board = new Board(c, q > 1 ? 1.5 : 1, String(viaNo(own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0), own, tf.s, e.via))), mats = makeMaterials(u, atlas, board.tex, q > 1), group = new THREE.Group(); group.name = st.name;
   const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran']); for (const m of b.meshes(k => mats.get(k), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
