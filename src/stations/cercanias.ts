@@ -1,3 +1,4 @@
+import { codeOf, platOf } from '../world/screens';
 import * as THREE from 'three';
 import type { PlatformRect, StationCtx, StationModel } from '../types';
 import { Builder, Space, rng } from './cercanias/geo';
@@ -7,7 +8,7 @@ import { cachedTracks, buildSlab, layout, type Plat } from './cercanias/platform
 import { Tf, cfgFor } from './cercanias/config';
 import { CANOPY, K, canopy, footbridge, shelter, subway } from './cercanias/kit';
 import { building } from './cercanias/arch';
-import { type Env, crowdSpots, furnish, lampPosts, seated } from './cercanias/furnish';
+import { viaNo, type Env, crowdSpots, furnish, lampPosts, seated } from './cercanias/furnish';
 import { BESPOKE, overBuilding, roadBridge } from './cercanias/bespoke';
 import { Crowd } from './cercanias/people';
 
@@ -24,7 +25,7 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   const rects = st.plats.map(p => [p[0] - S, p[1] - S, p[2], p[3]] as PlatformRect), add = (a: [number, number], d: [number, number]) => { const m = (d[0] + d[1]) / 2; if (Math.abs(m) < 64 && !rects.some(p => Math.min(p[1], a[1]) - Math.max(p[0], a[0]) > 20 && m > p[2] - 1.2 && m < p[3] + 1.2)) rects.push([a[0], a[1], d[0], d[1]]); };
   for (const x of cfg.extra ?? []) add(tf.ra([x[0], x[1]]), tf.rd([x[2], x[3]]));
   if (cfg.infer) { const T = tr(0), [lo, hi] = tf.rd(cfg.infer), m = st.plats[0]; for (let i = 0; i + 1 < T.length; i++) { const g = T[i + 1] - T[i]; if (g > 9 && g < 17 && T[i] > lo - 1 && T[i + 1] < hi + 1) add([m[0] - S, m[1] - S], [T[i] + 1.65, T[i + 1] - 1.65]); } }
-  const plats = layout(rects, tr, h), e: Env = { b, c, cfg, tf, plats, tr, q, r, ug, ground: (d, a) => { const g = c.groundAt(S + a, d); return Number.isFinite(g) ? Math.max(-7, g) : -.9; }, covers: [], clear: [], solid: [], shell: null, benches: [], wall: [] };
+  const plats = layout(rects, tr, h), e: Env = { b, c, cfg, tf, plats, tr, q, r, ug, ground: (d, a) => { const g = c.groundAt(S + a, d); return Number.isFinite(g) ? Math.max(-7, g) : -.9; }, covers: [], clear: [], solid: [], shell: null, via: Number(platOf(codeOf(c.route, c.index), c.line.replace('-', ''), codeOf(c.route, c.index + 1))) || 0, benches: [], wall: [] };
   b.indoor = ug; const near = (d: number, a: number, tol = 2.6): Plat | undefined => { let best: Plat | undefined, bd = tol; for (const p of plats) { if (a < p.a0 - 2 || a > p.a1 + 2) continue; const x = Math.max(p.L(a) - d, d - p.R(a), 0); if (x < bd) { bd = x; best = p; } } return best; };
   // structure first, so that its lamps light everything built later
   if (!ug) b.ambient = .16; if (cfg.bespoke) BESPOKE[cfg.bespoke](e); if (!ug) b.ambient = .16;
@@ -42,7 +43,7 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   for (const p of plats) lampPosts(e, p);
   for (const p of plats) buildSlab(b, p, { pave: ug ? 'gran' : 'pave', tint: cfg.pave ?? [.78, .76, .72] }, e.ground);
   plats.forEach((p, i) => furnish(e, p, i)); const spots = [...crowdSpots(e), ...seated(e, q > 1 ? 11 : q ? 7 : 3)];
-  const u: Uniforms = { uNight: { value: 0 }, uTime: { value: 0 } }, atlas = signAtlas(c, cfg.lines, q > 1 ? 2 : q ? 1 : .5), board = new Board(c), mats = makeMaterials(u, atlas, board.tex, q > 1), group = new THREE.Group(); group.name = st.name;
+  const u: Uniforms = { uNight: { value: 0 }, uTime: { value: 0 } }, atlas = signAtlas(c, cfg.lines, q > 1 ? 2 : q ? 1 : .5), own = [...tr(0)].sort((x, y) => x - y), board = new Board(c, q > 1 ? 1.5 : 1, String(viaNo(own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0), own, tf.s, e.via))), mats = makeMaterials(u, atlas, board.tex, q > 1), group = new THREE.Group(); group.name = st.name;
   const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran']); for (const m of b.meshes(k => mats.get(k), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
   const crowd = new Crowd(sp, spots, u, r, q, ug); group.add(...crowd.meshes, ...crowd.blobs); if (ug) crowd.meshes.forEach(m => (m.castShadow = false));
   group.userData.clear = cercaniasClear(st.name, c.route, S); group.userData.stats = { tris: b.tris(), people: spots.length };

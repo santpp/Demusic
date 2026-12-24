@@ -20,6 +20,8 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 
 - Real: track positions, platforms, tunnels, buildings, streets and heights (OpenStreetMap, Overture Maps, Terrarium), stations and timetables (Renfe and Metro open data).
 - Estimated: speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
+- Station screens follow the design of Adif's own passenger monitors and use Renfe's timetable for one weekday (`tools/map/boards.py`). Atocha's afternoon Ouigo and iryo departures, and the platforms on boards where none was known, are made up or left blank.
+- Shops, chains, building outlines and many heights come from Overture Maps; other building heights, parked cars, street trees and lamps are filled in.
 - Trains are modelled in code from public dimensions and photographs.
 
 ## Private model and sound packs
@@ -28,3 +30,8 @@ The game looks for optional packs in `public/private/`, which git ignores. They 
 
 - `private/civia/`: detailed Civia (`civia.bin`, `civia-rgb.webp`, `civia-a.webp`, `credits.json`).
 - `private/s446-sound/` and `private/civia465-sound/`: the pack's `.sms` scripts, its sound files and an `index.json`. The scripts are played as written: which recording, at what speed, how loud.
+- `private/brand/`: Adif's typeface and logo, line and train-product logos, and sheets with company logos (`signs.webp`, `ads.webp`, `adsm.webp`). Without them signs and screens use plain lettering.
+
+## Map data
+
+`tools/map/` holds the scripts that built `public/data/`. They are one-off scripts run by hand in order: fetch (`fetch*.py`, `dem.py`), city and shops (`city.py`, `brands.py`), Atocha's high-speed tracks (`ave.py`, `ave2.py`), tiles (`tiles2.py`, `pack.py`), routes (`routejson.py`, `export.py`) and timetable (`boards.py`).

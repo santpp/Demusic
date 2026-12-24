@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { StationCtx } from '../../types';
 import { canvasTex } from './tex';
 import { type UV, rng } from './geo';
+import { codeOf, type Dep, departures, dial, hhmm, idle, list, nameOf, platform, type Row } from '../../world/screens';
 
 /** Official line colours, from the public Cercanías timetable feed. */
 export const LINE_COL: Record<string, string> = { 'C-1': '#75b6e0', 'C-2': '#00943d', 'C-3': '#952585', 'C-4': '#2c2a86', 'C-5': '#fecb00', 'C-7': '#e5202a', 'C-8': '#868584', 'C-10': '#bccf00' };
@@ -53,18 +54,20 @@ function pict(g: G, k: 'lift' | 'stairs', x: number, y: number, s: number, h = s
   else { g.strokeRect(14, 24, 52, 46); for (const X of [28, 40, 52]) { g.beginPath(); g.arc(X, 36, 4.5, 0, 7); g.fill(); g.fillRect(X - 5, 42, 10, 22); } g.beginPath(); g.moveTo(30, 16); g.lineTo(37, 6); g.lineTo(44, 16); g.fill(); g.beginPath(); g.moveTo(46, 7); g.lineTo(60, 7); g.lineTo(53, 17); g.fill(); }
   g.restore();
 }
-/** Next-train board and clock, one canvas per station. */
-export const LU = { board: [0, 0, 1, .6] as UV, clock: [.004, .614, .19, .996] as UV, info: [.4, .61, 1, 1] as UV };
+/** Station monitors on one canvas: own platform, three other platforms, departures list and clock. */
+const LC = (x: number, y: number, w: number, h: number): UV => [(x + 1) / 1024, (y + 1) / 1024, (x + w - 1) / 1024, (y + h - 1) / 1024];
+export const LU = { board: [LC(0, 0, 512, 288), LC(512, 0, 512, 288), LC(0, 288, 512, 288), LC(512, 288, 512, 288)], list: LC(0, 576, 322, 448), clock: LC(330, 576, 200, 200) };
 export class Board {
-  readonly tex: THREE.CanvasTexture; private g!: G; private last = ''; private static now = '08:30';
-  constructor(private c: StationCtx) { this.tex = canvasTex(1024, 512, g => { g.scale(2, 2); this.g = g; }, { repeat: false }); this.set(Board.now, ''); }
+  readonly tex: THREE.CanvasTexture; private g!: G; private last = ''; private static now = '08:30'; private code: string; private all: Dep[];
+  constructor(private c: StationCtx, k: number, private mine: string) { this.code = codeOf(c.route, c.index); this.all = departures(this.code); this.tex = canvasTex(1024 * k, 1024 * k, g => { g.scale(k, k); this.g = g; }, { repeat: false, aniso: 16 }); this.set(Board.now, ''); }
   set(clock: string, eta: string) {
-    const k = clock + '|' + eta; if (k === this.last) return; this.last = k; Board.now = clock; const g = this.g, N = this.c.stationNames, dest = this.c.index === this.c.count - 1 ? 'Fin de trayecto' : N[N.length - 1];
-    g.fillStyle = '#07090b'; g.fillRect(0, 0, 512, 256); g.textBaseline = 'middle'; g.fillStyle = '#ffb02e'; g.font = '700 23px "Courier New",monospace'; g.textAlign = 'left'; g.fillText('LÍNEA  DESTINO', 12, 20); g.textAlign = 'right'; g.fillText(clock, 500, 20);
-    badge(g, this.c.line, 12, 42, 74, 42); g.fillStyle = '#ffc75a'; g.textAlign = 'left'; g.font = '700 33px Arial,sans-serif'; g.fillText(dest, 98, 65, 270); g.textAlign = 'right'; g.fillText(eta || '', 500, 65, 124);
-    g.fillStyle = '#ffb02e'; g.font = '21px Arial,sans-serif'; g.textAlign = 'left'; const nx = N.slice(this.c.index + 1, this.c.index + 4).join(' · '); g.fillText(nx ? `Próximas: ${nx}` : 'Gracias por viajar en tren', 12, 108, 488); g.fillStyle = '#d98f1a'; g.fillText('No cruce las vías. Utilice los pasos habilitados', 12, 136, 488);
-    g.fillStyle = '#f4f5f2'; g.fillRect(0, 156, 100, 100); g.save(); g.translate(50, 206); g.fillStyle = '#fff'; g.strokeStyle = '#15181b'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.stroke(); for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.fillStyle = '#15181b'; g.fillRect(-1.5, -43, 3, i % 3 === 2 ? 12 : 7); }
-    const [h, m] = clock.split(':').map(Number); if (h >= 0) for (const [a, l, w] of [[(h % 12 + m / 60) / 12, 24, 5], [m / 60, 36, 3.4]]) { g.save(); g.rotate(a * Math.PI * 2); g.fillRect(-w / 2, -l, w, l + 6); g.restore(); } g.restore();
-    g.fillStyle = '#12304a'; g.fillRect(206, 156, 306, 100); roundel(g, 250, 206, 28); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 26px Arial,sans-serif'; g.fillText('Información', 290, 192); g.font = '20px Arial,sans-serif'; g.fillText('Atención al viajero', 290, 222); this.tex.needsUpdate = true;
+    const k = clock + '|' + eta; if (k === this.last) return; this.last = k; Board.now = clock; const g = this.g, c = this.c, [h, m] = clock.split(':').map(Number), now = h * 60 + m, C = Array.from({ length: c.count }, (_, i) => codeOf(c.route, i)), end = C[c.count - 1], line = c.line.replace('-', ''), until = (d: Dep) => (d.min - now + 1440) % 1440, when = (d: Dep) => { const w = until(d); return w <= 15 ? `${w} min` : hhmm(d.min); }, pr = 'CERCANIAS';
+    // the driver's own train; other trains come from the timetable
+    const next = C[c.index + 1], prev = C[c.index - 1], own = this.all.find(d => d.line === line && d.stops[0][1] === next), due = c.due?.(c.index) ?? 0, here = eta && eta !== '--' && c.index < c.count - 1;
+    if (here) platform(g, 0, 0, 512, 288, { when: eta === 'Entra' ? '0 min' : eta, line, dest: end, product: pr, num: own?.num ?? '', stops: C.slice(c.index + 1).map((x, i): [string, string] => [hhmm((c.due?.(c.index + 1 + i) ?? 0) / 60), x]) }); else idle(g, 0, 0, 512, 288, clock);
+    const soon = this.all.filter(d => until(d) < 90).sort((a, b) => until(a) - until(b)), seen = new Set([next]), pick: Dep[] = []; const back = soon.find(d => d.stops[0][1] === prev); if (back) { pick.push(back); seen.add(prev); } for (const d of soon) if (pick.length < 3 && !seen.has(d.stops[0][1])) { seen.add(d.stops[0][1]); pick.push(d); }
+    for (let i = 0; i < 3; i++) { const d = pick[i], x = i % 2 ? 0 : 512, y = i ? 288 : 0; if (d) platform(g, x, y, 512, 288, { when: when(d), line: d.line, dest: d.dest, product: pr, num: d.num, stops: d.stops.map(([t, s]): [string, string] => [hhmm(t), s]) }); else idle(g, x, y, 512, 288, clock); }
+    const rows: Row[] = soon.filter(d => !(here && d.line === line && d.stops[0][1] === next && Math.abs(until(d) - (due / 60 - now)) < 4)).map(d => ({ when: when(d), line: d.line, dest: d.dest, via: d.stops.slice(0, -1).map(s => s[1]), product: pr, num: d.num, plat: until(d) < 12 ? d.plat : '', at: until(d) })).concat(here ? [{ when: eta === 'Entra' ? '0 min' : eta, line, dest: end, via: C.slice(c.index + 1, -1), product: pr, num: own?.num ?? '', plat: this.mine, at: Math.max(0, due / 60 - now) }] : []).sort((a, b) => a.at - b.at);
+    list(g, 0, 576, 322, 448, 1500, ['Estación de', nameOf(this.code) || c.station.name], clock, rows); dial(g, 330, 576, 200, clock); this.tex.needsUpdate = true;
   }
 }

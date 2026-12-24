@@ -131,4 +131,4 @@ export function shelter(b: Builder, p: Plat, a: number, len: number, col: RGB) {
   b.panel('glass', d, h + 1.3, a, len - .2, 2, f < 0 ? 'L' : 'R', { col: C.glass }); b.add('paint', K[b.q < 1 ? 'benchLow' : 'bench'], d + f * .42, h, a - len * .18, { ry: face(f) }); b.panel('ads', d + f * .05, h + 1.25, a + len * .3, .9, 1.7, f < 0 ? 'L' : 'R', { uv: ad(Math.abs(Math.round(a)) % 8), lit: .7 });
   b.addLamp({ d: (d + F) / 2, y: h + 2.45, a0: a - len / 2, a1: a + len / 2, i: 1.2 }); b.box('paint', (d + F) / 2, h + 2.46, a, .12, .06, len * .6, { col: [1, 1, 1], lit: 2.4 }); p.busy.push({ a0: a - len / 2, a1: a + len / 2, d0: Math.min(d, F), d1: Math.max(d, F) });
 }
-export function led(b: Builder, d: number, y: number, a: number, w = 1.9, two = true) { signBox(b, d, y, a, w, w * .3, 'B', LU.board as UV, { back: two ? (LU.board as UV) : undefined, mat: 'led', lit: 1.5, t: .16 }); }
+export function led(b: Builder, d: number, y: number, a: number, w = 1.7, k = 0) { signBox(b, d, y, a, w, w * .5625, 'B', LU.board[k], { back: LU.board[k], mat: 'led', lit: 1.5, t: .16 }); }

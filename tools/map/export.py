@@ -8,12 +8,19 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 OUT='/home/user/Demusic/public/data'; os.makedirs(OUT+'/tiles',exist_ok=True)
 R=pickle.load(open('routes.pkl','rb'))
+# The open terrain model includes roofs and trees, so it reads high in town. Corrections (m) at stations whose altitude is published by the railway.
+BIAS={'Alcalá de Henares':-3.9,'La Garena':-.5,'Torrejón de Ardoz':-.3,'Coslada':-2,'Santa Eugenia':.1,'Vallecas':-2.6,'El Pozo':-3.5,'Atocha-Cercanías':0,'Méndez Álvaro':-1.7,'Pitis':-3,'Las Rozas':-4,'Pozuelo':-2.9,'Villalba de Guadarrama':-1.8,'Torrelodones':-.1,'Las Matas':-5.7}
+SXY={k:np.array(v) for k,v in json.load(open('stations_xy.json')).items()};_bp=np.array([SXY[k] for k in BIAS]);_bv=np.array(list(BIAS.values()))
+def bias(x,y):
+    n=np.zeros(x.shape);w0=np.full(x.shape,1e-3)
+    for (a,b),v in zip(_bp,_bv): w=np.exp(-np.hypot(x-a,y-b)/900);n+=w*v;w0+=w
+    return n/w0
 def dem(fn,sm):
     d=np.load(fn);A=gaussian_filter(d['A'],sm);x0,y0,z=int(d['x0']),int(d['y0']),int(d['z']);n=2**z
     def f(x,y):
         lon=np.asarray(x)/KX+LON0;lat=np.asarray(y)/KY+LAT0
         px=((lon+180)/360*n-x0)*256-.5;py=((1-np.arcsinh(np.tan(np.radians(lat)))/np.pi)/2*n-y0)*256-.5
-        return map_coordinates(A,[py,px],order=1,mode='nearest')
+        h=map_coordinates(A,[py,px],order=1,mode='nearest');return h+bias(np.asarray(x),np.asarray(y))
     return f
 D=dem('dem13.npz',1.2);D10=dem('dem10.npz',.7)
 STEP=10
@@ -53,11 +60,30 @@ for k in('C10F','C10R','C7F','C7R','L2F','L2R'):
     for ap,az in anchors[kind]:
         dd,jj=cKDTree(ap).query(P);m=dd<22;t[m]=az[jj[m]];wt[m]=8
     N=len(P);D2=diags([1,-2,1],[0,1,2],shape=(N-2,N));lam=4000 if kind=='rail' else 400
-    z=spsolve((diags(wt)+lam*D2.T@D2).tocsc(),wt*t)
-    G=(.024 if kind=='rail' else .045)*STEP;up=z.copy();lo=z.copy()
-    for i in range(1,N): up[i]=min(up[i],up[i-1]+G);lo[i]=max(lo[i],lo[i-1]-G)
-    for i in range(N-2,-1,-1): up[i]=min(up[i],up[i+1]+G);lo[i]=max(lo[i],lo[i+1]-G)
-    z=gf((up+lo)/2,5 if kind=='rail' else 3,mode='nearest')
+    lev=np.zeros(N-1) # platforms are close to level
+    if kind=='rail':
+        for nm,(a,b) in SXY.items():
+            dd=np.hypot(P[:,0]-a,P[:,1]-b);i=int(dd.argmin())
+            if dd[i]<60: lev[max(0,i-12):i+12]=2500
+            if nm=='Asamblea de Madrid-Entrevías' and dd[i]<60: t[i-8:i+9]=617;wt[i-8:i+9]=2
+    else:
+        for (p,_) in q: i=int(np.hypot(P[:,0]-p[0],P[:,1]-p[1]).argmin());lev[max(0,i-6):i+6]=600
+    D1=diags([-1,1],[0,1],shape=(N-1,N))
+    z=spsolve((diags(wt)+lam*D2.T@D2+D1.T@diags(lev)@D1).tocsc(),wt*t)
+    G=(.024 if kind=='rail' else .045)*STEP;win=[]
+    if kind=='rail':
+        for nm,(a,b) in SXY.items():
+            dd=np.hypot(P[:,0]-a,P[:,1]-b);i=int(dd.argmin())
+            if dd[i]<60: win.append((max(0,i-13),min(N,i+14)))
+    else: win=[(max(0,i-6),min(N,i+7)) for i in (int(np.hypot(P[:,0]-p[0],P[:,1]-p[1]).argmin()) for (p,_) in q)]
+    for it in range(60): # keep every platform near level and every ramp within the limit at the same time
+        z=gf(z,2.2,mode='nearest')
+        for a,b in win: z[a:b]=z[a:b]*.25+.75*z[a:b].mean()
+        up=z.copy();lo=z.copy()
+        for i in range(1,N): up[i]=min(up[i],up[i-1]+G);lo[i]=max(lo[i],lo[i-1]-G)
+        for i in range(N-2,-1,-1): up[i]=min(up[i],up[i+1]+G);lo[i]=max(lo[i],lo[i+1]-G)
+        z=(up+lo)/2
+    z=gf(z,2.5,mode='nearest')
     gr=np.diff(z)/STEP
     anchors[kind].append((P,z))
     # speed

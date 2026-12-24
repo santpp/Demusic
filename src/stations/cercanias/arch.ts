@@ -73,7 +73,7 @@ export function hall(b: Builder, h: Hall) {
   const fine: [number, number][] = []; for (let i = 0; i + 1 < h.ceil.length; i++) { const n = b.q < 1 ? 2 : Math.max(1, Math.round(((h.ceil[i + 1][0] - h.ceil[i][0]) * (h.wr(0) - h.wl(0))) / 1.6)); for (let k = 0; k < n; k++) { const f = k / n; fine.push([h.ceil[i][0] + (h.ceil[i + 1][0] - h.ceil[i][0]) * f, h.ceil[i][1] + (h.ceil[i + 1][1] - h.ceil[i][1]) * f]); } } fine.push(h.ceil[h.ceil.length - 1]);
   if (h.ceilMat) b.sweep(h.ceilMat, a => [...fine].reverse().map(c => [W(a, c[0]), c[1]]), h.a0, h.a1, { col: h.ceilCol, vs: h.ceilVs ?? .4, smooth: h.smooth });
   for (const [bs, R] of [[h.bands, false], [h.bandsR ?? h.bands, true]] as [Band[], boolean][]) { if (R ? h.openRight : h.openLeft) continue; for (const q of bs) b.sweep(q.m, a => { const d = R ? h.wr(a) : h.wl(a), s = Math.max(1, Math.round((q.y1 - q.y0) / 1.3)), P: Prof = Array.from({ length: s + 1 }, (_, i) => { const y = q.y1 + ((q.y0 - q.y1) * i) / s; return [d, y]; }); return R ? P.reverse() : P; }, h.a0, h.a1, { wall: true, col: q.col, vs: q.vs ?? .4, lit: q.lit }); }
-  b.sweep('paint', a => [[W(a, 0), -.5], [W(a, 1), -.5]], h.a0, h.a1, { col: [.16, .15, .14], step: 20 });
+  b.sweep('conc', a => [[W(a, 0), -.5], [W(a, 1), -.5]], h.a0, h.a1, { col: [.46, .43, .39], step: 20 });
   const pc = h.portalCol ?? rgb(0x8d8a83);
   for (const e of [0, 1]) {
     if (h.portal && !h.portal[e]) continue; const a = e ? h.a1 : h.a0, L = h.wl(a), Rr = h.wr(a), T = h.tracks(a).filter(t => t > L + .5 && t < Rr - .5), cl: number[][] = []; for (const t of T) { const c = cl[cl.length - 1]; if (c && t - c[c.length - 1] < 6.6) c.push(t); else cl.push([t]); }

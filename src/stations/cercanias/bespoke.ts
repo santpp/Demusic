@@ -57,7 +57,9 @@ export const BESPOKE: Record<string, Fn> = {
     for (let i = 0; i + 1 < sup.length; i++) if (sup[i + 1] - sup[i] > 6) b.addLamp({ d: (sup[i] + sup[i + 1]) / 2, y: top - .4, a0, a1, i: 3 }); for (const p of P) lightLine(b, a => p.mid(a), 5.55, Math.max(a0, p.a0), Math.min(a1, p.a1), .14, 1.9, [1.6, 2.9]);
     const [m0, m1] = tf.ra([70, 104]), mz = 6.62; for (const p of P) for (const z of [-.25, .25]) b.addLamp({ d: p.mid(0) + z * p.w, y: mz - .2, a0: m0, a1: m1, i: 1.6 });
     const wall = [{ y0: 7.4, y1: top, m: 'conc', col: conc }, { y0: -.5, y1: 7.4, m: 'brick', col: [.74, .66, .6] as RGB, vs: .5 }];
-    cavern(e, A, { wl: () => w0, wr: () => w1, bands: wall, ceil: [[0, top], [1, top]], ceilMat: 'conc', ceilCol: conc, ceilVs: .25, portal: [false, true], portalMat: 'conc', portalCol: rgb(0xb7b2a6) });
+    const ave = tf.s > 0 ? w0 : w1, sd = tf.s > 0 ? -1 : 1; // the side facing the AVE platforms is open between its columns, so the high-speed trains can be seen
+    for (const [y0, y1] of [[-.5, .95], [7.4, top]]) b.box('conc', ave + sd * .25, y0, (a0 + a1) / 2, .5, y1 - y0, a1 - a0, { col: conc, us: .25 }); for (let a = a0 + .5; a < a1; a += 9) b.box('conc', ave + sd * .25, .95, a, .5, 6.45, .8, { col: conc, us: .25 });
+    cavern(e, A, { wl: () => w0, wr: () => w1, openLeft: tf.s > 0, openRight: tf.s < 0, bands: wall, ceil: [[0, top], [1, top]], ceilMat: 'conc', ceilCol: conc, ceilVs: .25, portal: [false, true], portalMat: 'conc', portalCol: rgb(0xb7b2a6) });
     const n = Math.floor((a1 - a0) / step);
     for (let i = 0; i <= n; i++) {
       const a = a0 + (a1 - a0 - n * step) / 2 + i * step; for (let k = 0; k + 1 < sup.length; k++) haunch(e, a, sup[k], sup[k + 1], top, 1.55, .62, .5, conc);

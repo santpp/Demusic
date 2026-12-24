@@ -94,6 +94,8 @@ export interface StationCtx {
   station: StationData; line: 'C-7' | 'C-10' | 'Línea 2'; route: RouteId;
   index: number; count: number; stationNames: string[]; // in running order
   frame(s: number): Frame;
+  /** Seconds of the day at which the player's train is due at a station, by index. */
+  due?(i: number): number;
   /** Lateral offsets of every track (incl. player's 0) at s, right positive. */
   tracksAt(s: number): number[];
   /** Ground height relative to rail top at (s, d). Not meaningful underground. */

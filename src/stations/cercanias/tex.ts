@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rng } from './geo';
+import { brandImage } from '../../world/screens';
 
 type Ctx = CanvasRenderingContext2D;
 const cache = new Map<string, THREE.CanvasTexture>(); let RES = 1, cur = 1;
@@ -50,6 +51,7 @@ export const T = {
 };
 /** Eight invented posters (4 x 2, portrait 256 x 512). */
 function drawAds(g: Ctx) {
+  const real = brandImage('ads'); if (real) { g.drawImage(real, 0, 0, 1024, 1024); return; }
   const A: [string, string, string, string, string][] = [['#0f4c81', '#ffd166', 'Sierra', 'EN TREN', 'Senderos a una hora de casa'], ['#f4f1ea', '#c1121f', 'Teatro', 'LA CORRALA', 'Temporada de invierno'], ['#1b4332', '#d8f3dc', 'Huerta', 'DE LA VEGA', 'Verdura fresca cada día'], ['#ffb703', '#023047', 'Idiomas', 'APRENDE YA', 'Clases de mañana y tarde'], ['#3d1e6d', '#ff9ebb', 'Noche', 'DE MUSEOS', 'Entrada libre'], ['#e9ecef', '#2b2d42', 'Relojes', 'MERIDIANO', 'A la hora en punto'], ['#7f1d1d', '#fde68a', 'Café', 'DEL ANDÉN', 'Recién tostado'], ['#0a9396', '#ffffff', 'Piscina', 'MUNICIPAL', 'Abonos de temporada']];
   A.forEach(([bg, fg, t, s, l], i) => {
     const x = (i % 4) * 256, y = (i >> 2) * 512, r = rng(40 + i); g.save(); g.beginPath(); g.rect(x, y, 256, 512); g.clip(); const d = g.createLinearGradient(x, y, x + 60, y + 512); d.addColorStop(0, bg); d.addColorStop(1, new THREE.Color(bg).lerp(new THREE.Color(0x000000), .35).getStyle()); g.fillStyle = d; g.fillRect(x, y, 256, 512);
