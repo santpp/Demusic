@@ -19,7 +19,8 @@ def('ext', () => merge([{ t: B(.3, .7, .2), c: C.red }, { t: L([[.07, 0], [.08, 
 def('help', () => merge([{ t: B(.28, 1.75, .16), c: C.red }, { t: B(.2, .3, .02), y: 1.25, z: -.09, c: C.white }, { t: L([[.0, 0], [.03, .001], [.0, .02]], 8), y: 1.2, z: -.1, rx: -Q, c: C.blue }]));
 def('post', () => merge([{ t: L([[.14, 0], [.14, .12], [.075, .16], [.045, 5.6]], 8), c: C.steel }, { t: B(.05, .05, 1.1), y: 5.5, z: -.5, c: C.steel }, { t: B(.26, .09, .62), y: 5.46, z: -1.0, c: C.dark }]));
 def('post2', () => merge([{ t: L([[.14, 0], [.14, .12], [.075, .16], [.045, 5.6]], 8), c: C.steel }, ...[-1, 1].flatMap(s => [{ t: B(.05, .05, 1), y: 5.5, z: s * .5, c: C.steel }, { t: B(.26, .09, .62), y: 5.46, z: s * 1.0, c: C.dark }])]));
-def('fernando', () => merge([{ t: L([[.2, 0], [.2, .15], [.12, .3], [.1, .9], [.06, 1], [.05, 3.1], [.09, 3.2], [.04, 3.3]], 8), c: C.iron }, { t: L([[.09, 0], [.19, .42], [.22, .44], [.08, .62], [0, .74]], 6), y: 3.25, c: rgb(0xd9d2b8) }, { t: B(.7, .04, .04), y: 2.9, c: C.iron }]));
+def('fernando', () => merge([{ t: L([[.2, 0], [.2, .15], [.12, .3], [.1, .9], [.06, 1], [.05, 3.1], [.09, 3.2], [.04, 3.3]], 8), c: C.iron }, { t: L([[.23, .43], [.24, .46], [.09, .64], [.03, .72], [0, .82]], 6), y: 3.25, c: C.iron }, { t: B(.7, .04, .04), y: 2.9, c: C.iron }]));
+def('globe', () => L([[.09, 0], [.19, .42]], 6));
 def('stairDoor', () => merge([{ t: B(1.1, 2.1, .06), c: rgb(0xaeb6ba) }, { t: B(.02, 2.05, .08), c: C.dark }]));
 def('gate', () => merge([{ t: B(.28, 1.02, 1.5), c: rgb(0xc3c9cc) }, { t: B(.3, .05, 1.52), y: 1.02, c: C.dark }, { t: B(.5, .7, .03), x: .38, y: .3, c: rgb(0xc55) }, { t: B(.12, .02, .16), y: 1.08, z: -.5, c: C.yellow }]));
 def('buffer', () => merge([{ t: B(2.3, .35, .3), y: .85, c: C.red }, ...[-.75, .75].flatMap(x => [{ t: B(.16, 1.1, .2), x, c: C.dark }, { t: B(.14, .14, 1.5), x, y: .35, z: .7, rx: .6, c: C.dark }, { t: L([[.17, 0], [.17, .3]], 8), x: x * 1.16, y: 1.02, rx: -Q, c: C.black }])]));
@@ -30,7 +31,7 @@ export const signBox = (b: Builder, d: number, y: number, a: number, w: number, 
   const t = o.t ?? .08, lr = dir === 'L' || dir === 'R'; b.box('paint', d, y - h / 2 - .025, a, lr ? t : w + .05, h + .05, lr ? w + .05 : t, { col: o.frame ?? C.dark });
   const m = o.mat ?? 'sign'; if (o.back) b.both(m, d, y, a, w, h, dir, { uv, lit: o.lit }, t + .012); else { const g = t / 2 + .006, s = dir === 'R' ? [1, 0] : dir === 'L' ? [-1, 0] : dir === 'F' ? [0, 1] : [0, -1]; b.panel(m, d + s[0] * g, y, a + s[1] * g, w, h, dir, { uv, lit: o.lit }); }
 };
-export const nameBoard = (b: Builder, p: Plat, d: number, y: number, a: number, k = 1, two = p.island) => signBox(b, d, y, a, 4.1 * k, .6 * k, p.f < 0 ? 'L' : 'R', U.name, { back: two ? U.name : undefined, lit: .75 });
+export const nameBoard = (b: Builder, p: Plat, d: number, y: number, a: number, k = 1, two = true) => signBox(b, d, y, a, 4.1 * k, .6 * k, p.f < 0 ? 'L' : 'R', U.name, { back: two ? U.name : undefined, lit: .75 });
 export const ad = (i: number): UV => { const x = (i % 4) / 4, y = ((i >> 2) % 2) / 2; return [x + .003, y + .003, x + .247, y + .497]; };
 
 export interface CanopyStyle { prof: [t: number, top: number, bot: number][]; side?: [number, number, number][]; col?: 'round' | 'h' | 'iron' | 'conc' | 'tube'; pitch: number; paint: RGB; soffit: RGB; top: string; bot: string; roof?: RGB; valance?: boolean; twin?: boolean; ends?: boolean }
@@ -50,7 +51,7 @@ export function canopy(b: Builder, p: Plat, a0: number, a1: number, s: CanopySty
   const pr = !p.island && s.side ? s.side : s.prof, flip = !p.island && p.f > 0, xl = (a: number) => (p.snapL ? p.L(a) + .22 : Math.max(p.L(a) - .1, p.R(a) - 9)), xr = (a: number) => (p.snapR ? p.R(a) - .22 : Math.min(p.R(a) + .1, p.L(a) + 9)), D = (t: number, a: number) => { const k = flip ? 1 - t : t; return xl(a) + (xr(a) - xl(a)) * k; }, y0 = p.h - .68;
   const P = flip ? [...pr].reverse() : pr, roof = s.roof ?? C.grey, smooth = pr.length > 6, tw = s.twin && p.island && p.w > 7;
   const yb = (t: number) => { for (let i = 0; i + 1 < pr.length; i++) if (t <= pr[i + 1][0]) { const u = pr[i], v = pr[i + 1]; return u[2] + ((v[2] - u[2]) * (t - u[0])) / (v[0] - u[0]) + y0; } return pr[pr.length - 1][2] + y0; };
-  const lt = p.island ? (p.w > 6 ? [.24, .76] : [.3]) : [.42]; for (const t of lt) b.addLamp({ d: D(t, (a0 + a1) / 2), y: yb(t) - .12, a0, a1, i: 1.5 });
+  const lt = p.island ? (p.w > 6 ? [.24, .76] : [.3]) : [.42]; for (const t of lt) b.addLamp({ d: D(t, (a0 + a1) / 2), y: yb(t) - .12, a0, a1, i: 1.05 });
   if (s.top === 'glass') { b.sweep('glass', a => P.map(x => [D(x[0], a), x[1] + y0]), a0, a1, { col: roof }); for (const t of [0, .5, 1]) b.sweep('paint', a => { const x = P.reduce((m, z) => (Math.abs(z[0] - t) < Math.abs(m[0] - t) ? z : m)), d = D(x[0], a), y = x[2] + y0; return [[d - .06, y], [d - .06, y + .12], [d + .06, y + .12], [d + .06, y], [d - .06, y]]; }, a0, a1, { col: s.paint }); }
   else {
     b.sweep(s.top, a => P.map(x => [D(x[0], a), x[1] + y0, undefined, 1]), a0, a1, { col: roof, vs: s.top === 'corr' ? 1 : .25, smooth });
@@ -70,7 +71,7 @@ export function canopy(b: Builder, p: Plat, a0: number, a1: number, s: CanopySty
     if (s.bot !== 'conc') for (let k = 0; k + 1 < pr.length; k += smooth ? 2 : 1) { const u = pr[k], v = pr[Math.min(pr.length - 1, k + (smooth ? 2 : 1))]; b.beam('paint', [D(u[0], a), u[2] + y0 - hw, a], [D(v[0], a), v[2] + y0 - hw, a], .1, .16, { col: s.paint }); }
   }
   // strip lights
-  for (const t of lt) for (let a = a0 + 2; a < a1 - 1; a += q < 1 ? 9 : 4.5) b.box('paint', D(t, a), yb(t) - .16, a, .16, .08, 1.5, { col: [1, 1, .97], lit: 2.6, skip: 'u' });
+  for (const t of lt) for (let a = a0 + 2; a < a1 - 1; a += q < 2 || Math.abs(p.mid(a0)) > 26 ? 9 : 4.5) b.box('paint', D(t, a), yb(t) - .16, a, .16, .08, 1.5, { col: [1, 1, .97], lit: 2.6, skip: 'u' });
 }
 const colR = latheT([[.15, 0], [.15, .03], [.11, .04], [.11, 1]], 10), ironCol = latheT([[.2, 0], [.2, .06], [.13, .08], [.09, .14], [.075, .84], [.12, .86], [.12, .875], [.08, .89], [.08, 1]], 10);
 

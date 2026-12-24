@@ -64,27 +64,33 @@ export function shell(g: Geo, l: Layout) {
 // ---- cab front -----------------------------------------------------------
 const zf = (y: number) => -(FRONT - (y > 1.65 ? (y - 1.65) * .17 : 0) - (y > 3 ? ((y - 3) / .43) ** 2 * .35 : 0) - (y < 1.05 ? (1.05 - y) * .25 : 0));
 const nose = (y: number, a: number, off = 0): V3 => { const w = Math.max(0, hx(y) - off), d = -NOSE - (zf(y) + off), e = 2 / 3.6, c = Math.cos(a), s = Math.sin(a); return [w * Math.sign(c) * Math.abs(c) ** e, y, -NOSE - d * Math.abs(s) ** e]; };
-const NA = [0, .06, .14, .26, .42, .62, .86, 1.12, 1.35, Math.PI / 2], ANG = [...NA, ...NA.slice(0, -1).reverse().map(a => Math.PI - a)];
-const NY = [.7, .82, .95, 1.1, 1.28, 1.46, 1.68, 1.8, 2.1, 2.4, 2.76, 2.86, 2.98, 3.06, 3.14, 3.22, 3.3, 3.36, 3.4, 3.43];
-const isGlass = (i: number, j: number) => NY[j] >= 1.79 && NY[j + 1] <= 2.77 && i >= 3 && i < ANG.length - 4;
+const split = (a: number[], n: number) => a.flatMap((v, i) => (i + 1 < a.length ? Array.from({ length: n }, (_, k) => v + (a[i + 1] - v) * k / n) : [v]));
+const NA = [0, .06, .14, .26, .42, .62, .86, 1.12, 1.35, Math.PI / 2], ANG0 = [...NA, ...NA.slice(0, -1).reverse().map(a => Math.PI - a)];
+const NY0 = [.7, .82, .95, 1.1, 1.2, 1.28, 1.46, 1.68, 1.8, 2.05, 2.4, 2.76, 2.86, 2.92, 2.98, 3.06, 3.14, 3.22, 3.3, 3.36, 3.4, 3.43];
+const GA = .26, isGlass = (a: number, y: number) => y > 1.8 && y < 2.76 && a > GA && a < Math.PI - GA;
 /** Cab front. Glass cells go to `glass`; inner adds the lining seen from the cab. */
-export function noseShell(g: Geo, glass: Geo | null, inner = false) {
-  const off = inner ? .05 : 0;
+export function noseShell(g: Geo, glass: Geo | null, inner = false, fine = 1) {
+  const off = inner ? .05 : 0, ANG = split(ANG0, fine), NY = split(NY0, fine > 1 ? 2 : 1);
   for (let j = 0; j + 1 < NY.length; j++) for (let i = 0; i + 1 < ANG.length; i++) {
     const a = nose(NY[j], ANG[i], off), b = nose(NY[j], ANG[i + 1], off), c = nose(NY[j + 1], ANG[i + 1], off), d = nose(NY[j + 1], ANG[i], off), y = (NY[j] + NY[j + 1]) / 2, m = Math.abs((a[0] + b[0]) / 2);
-    const nn = [[ANG[i], NY[j]], [ANG[i + 1], NY[j]], [ANG[i + 1], NY[j + 1]], [ANG[i], NY[j + 1]]].map(([q, yy]) => { const h = .03, p1 = nose(yy, q + h), p0 = nose(yy, q - h), u1 = nose(Math.min(3.429, yy + h), q), u0 = nose(yy - h, q), t = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], v = [u1[0] - u0[0], u1[1] - u0[1], u1[2] - u0[2]]; const s = inner ? -1 : 1; let n: V3 = [t[1] * v[2] - t[2] * v[1], t[2] * v[0] - t[0] * v[2], t[0] * v[1] - t[1] * v[0]]; if (yy > 3.38) n = [0, 1, -.15]; const L = Math.hypot(...n) || 1; return n.map(x => x / L * s) as V3; });
-    const gl = isGlass(i, j);
+    const nn = [[ANG[i], NY[j]], [ANG[i + 1], NY[j]], [ANG[i + 1], NY[j + 1]], [ANG[i], NY[j + 1]]].map(([q, yy]) => { const h = .03, p1 = nose(yy, Math.min(Math.PI, q + h)), p0 = nose(yy, Math.max(0, q - h)), u1 = nose(Math.min(3.429, yy + h), q), u0 = nose(yy - h, q), t = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], v = [u1[0] - u0[0], u1[1] - u0[1], u1[2] - u0[2]]; const s = inner ? -1 : 1; let n: V3 = [t[1] * v[2] - t[2] * v[1], t[2] * v[0] - t[0] * v[2], t[0] * v[1] - t[1] * v[0]]; if (yy > 3.38) n = [0, 1, -.15]; const L = Math.hypot(...n) || 1; return n.map(x => x / L * s) as V3; });
+    const am = (ANG[i] + ANG[i + 1]) / 2, gl = isGlass(am, y);
     if (inner) { if (!gl && y < 3.0) g.quad(b, a, d, c, y > 2.7 ? col(0x6d747a) : col(0x33383d), [0, 0, 1, 1], [nn[1], nn[0], nn[3], nn[2]]); continue; }
     if (gl) { glass?.quad(a, b, c, d, [1, 1, 1], [0, 0, 1, 1], nn); continue; }
     let k: RGB = C.white;
-    if (y > 3.06) k = i < 1 || i > ANG.length - 3 ? C.sky : C.roof; else if (y > 2.98) k = C.sky; else if (y > 1.68) k = i >= 1 && i < ANG.length - 2 ? C.black : C.white;
+    if (y > 3.06) k = am < .06 || am > Math.PI - .06 ? C.sky : C.roof; else if (y > 2.98) k = C.sky; else if (y > 1.68) k = am > .06 && am < Math.PI - .06 ? C.black : C.white;
     else if (y < .95) k = C.skirt; else if (y < 1.1) k = C.navy; else if (y < 1.46) k = m > .5 ? C.black : C.sky; else k = C.white;
     g.quad(a, b, c, d, k, [0, 0, 1, 1], nn);
   }
 }
+/** Rubber seal round the windscreen, seam between shell and front, coupler hoses and steps. */
+export function noseTrim(g: Geo, seg: number) {
+  const rim: V3[] = [], n = seg * 4, lim: [number, number][] = [[GA, 1.8], [Math.PI - GA, 1.8], [Math.PI - GA, 2.76], [GA, 2.76], [GA, 1.8]]; for (let i = 0; i < 4; i++) for (let k = 0; k < n; k++) { const t = k / n, a = lim[i][0] + (lim[i + 1][0] - lim[i][0]) * t, y = lim[i][1] + (lim[i + 1][1] - lim[i][1]) * t; rim.push(nose(y, a, -.006)); } rim.push(rim[0]); g.tube(rim, .014, seg > 1 ? 7 : 5, C.rubber);
+  for (const s of [-1, 1]) { g.tube([[s * .2, .62, -FRONT - .1], [s * .27, .5, -FRONT - .16], [s * .36, .46, -FRONT - .12], [s * .45, .52, -FRONT + .02], [s * .48, .72, -FRONT + .12]], .02, 8, C.rubber); g.box(s * 1.02 - .07, .7, -6.35, s * 1.02 + .12, .73, -5.85, C.steel); g.tube([[s * 1.16, 1.25, -5.62], [s * 1.2, 1.3, -5.62], [s * 1.18, 2.2, -5.62], [s * 1.13, 2.26, -5.62]], .014, 7, C.steel); }
+}
 /** Head and tail lamps sit in the black corner panels. */
 export function lamps(g: Geo, frame: Geo, tail: boolean) {
-  const put = (x: number, y: number, r: number, k: RGB) => { const s = Math.sign(x), z = -(FRONT - .02) + Math.max(0, Math.abs(x) - .62) ** 2 * .9; frame.cyl([x, y, z + .06], [x, y, z - .035], r + .022, 16, C.steel, true); g.cyl([x, y, z], [x, y, z - .042], r, 14, k, true); void s; };
+  const put = (x: number, y: number, r: number, k: RGB) => { const s = Math.sign(x), z = -(FRONT - .02) + Math.max(0, Math.abs(x) - .62) ** 2 * .9; frame.cyl([x, y, z + .06], [x, y, z - .035], r + .022, 16, C.steel, true); g.cyl([x, y, z], [x, y, z - .042], r, 24, mul(k, .45), true); g.cyl([x, y, z - .042], [x, y, z - .047], r * .8, 24, k, true); g.cyl([x, y, z - .047], [x, y, z - .051], r * .34, 14, mul(k, .7), true); void s; };
   for (const s of [-1, 1]) { put(s * .64, 1.28, .072, tail ? [.12, .12, .13] : [1, .97, .9]); put(s * .83, 1.28, .055, tail ? [1, .03, .02] : [1, .97, .9]); g.box(s * .3 - .05, 2.885, -7.325, s * .3 + .05, 2.92, -7.27, tail ? [1, .03, .02] : [.9, .9, .85]); }
 }
 export function glassPanes(g: Geo, l: Layout) {
@@ -106,7 +112,7 @@ export function under(g: Geo, l: Layout, panto: boolean, low: boolean) {
   const boxes: [number, number, number, number][] = l.cab ? [[-2.6, 1.5, -.95, .95], [-.7, 1.3, -.95, -.1], [-.7, 1.3, .15, .95], [1.0, 1.4, -.95, .95]] : [[-2.4, 1.3, -.95, .2], [-.8, 1.4, -.95, .95], [1.1, 1.8, -.95, -.05], [1.1, 1.2, .1, .95]];
   for (const [z, d, a, b] of boxes) { g.box(a, .34, z - d / 2, b, .86, z + d / 2, col(0x2f3338), 'xXyzZ'); if (!low) for (const x of [a, b]) for (let i = 0; i < 4; i++) g.cbox(x, .45 + i * .1, z, .02, .035, d * .8, col(0x4a5057)); }
   g.cyl([.62, .55, -.2], [.62, .55, .6], .13, low ? 6 : 12, col(0x51575d)); g.tube([[-.4, .82, f + .6], [-.4, .82, l.z1 - .4]], .03, 5, C.steel);
-  if (l.cab) { g.box(-.16, .5, -FRONT - .12, .16, .72, -6.9, C.dark); g.cyl([0, .61, -FRONT - .22], [0, .61, -FRONT - .1], .13, 10, C.steel); g.box(-.95, .28, -FRONT + .28, .95, .36, -FRONT + .36, C.dark); for (const s of [-1, 1]) g.box(s * .75 - .04, .3, -FRONT + .3, s * .75 + .04, .86, -FRONT + .4, C.dark); }
+  if (l.cab) { g.box(-.16, .5, -FRONT - .12, .16, .72, -6.9, C.dark); g.cyl([0, .61, -FRONT - .22], [0, .61, -FRONT - .1], .13, 24, C.steel); g.cyl([0, .61, -FRONT - .225], [0, .61, -FRONT - .22], .07, 16, C.dark); g.box(-.95, .28, -FRONT + .28, .95, .36, -FRONT + .36, C.dark); for (const s of [-1, 1]) g.box(s * .75 - .04, .3, -FRONT + .3, s * .75 + .04, .86, -FRONT + .4, C.dark); }
   // gangway bellows
   for (const e of l.cab ? [1] : [1, -1]) for (let i = 0; i < 3; i++) { const z = e * (l.L / 2 - .18 + i * .06), a = e > 0 ? z : z - .05, b = a + .05; for (const s of [-1, 1]) g.box(s * .92 - .09, .9, a, s * .92 + .09, 3.0, b, C.rubber); g.box(-1.0, 2.9, a, 1.0, 3.06, b, C.rubber); g.box(-1.0, .86, a, 1.0, .985, b, C.rubber); }
   // roof

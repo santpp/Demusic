@@ -14,9 +14,9 @@ export function buildCab(low: boolean): Cab {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(x: T) => (trash.push(x), x);
   const mat = keep(baked({ rough: .75, level: .5, real: .35, low })), g = new Geo(), gray = col(0x3b4248), lite = col(0x7d868c), dk = col(0x1b1e21), top = col(0x2a2f34);
   g.bake = (p, n) => (.45 + .55 * Math.max(0, n.y) + .25 * Math.max(0, n.z)) * (p.y < 1.5 ? .55 : 1);
-  noseShell(g, null, true); const l = layout(true);
+  noseShell(g, null, true, low ? 1 : 2); const l = layout(true);
   for (const s of [1, -1] as const) wall(g, { ...l, z0: -6.75, z1: -5.42, holes: l.holes.filter(h => h.kind === 'cab') }, s, FLOOR, 3.0, y => (y < 1.7 ? gray : lite), [1.7], .05);
-  g.box(-1.05, FLOOR - .01, -6.9, 1.05, FLOOR, -5.42, dk, 'Y'); g.box(-.8, FLOOR - .01, -7.3, .8, FLOOR, -6.9, dk, 'Y'); g.box(-1.0, 2.93, -6.9, 1.0, 2.96, -5.42, lite, 'y'); g.box(-.85, 2.93, -7.2, .85, 2.96, -6.9, lite, 'y'); g.box(-1.1, FLOOR, -5.44, 1.1, 2.96, -5.42, lite, 'z'); g.box(-.38, FLOOR, -5.46, .38, 2.85, -5.44, gray, 'zxXY');
+  g.box(-1.05, FLOOR - .01, -6.9, 1.05, FLOOR, -5.42, dk, 'Y'); g.box(-.8, FLOOR - .01, -7.3, .8, FLOOR, -6.9, dk, 'Y'); g.box(-1.0, 2.93, -6.9, 1.0, 2.96, -5.42, lite, 'y'); g.box(-.85, 2.93, -7.2, .85, 2.96, -6.9, lite, 'y'); g.box(-1.09, FLOOR, -5.44, 1.09, 2.6, -5.42, lite, 'z'); g.box(-1.02, 2.6, -5.44, 1.02, 2.96, -5.42, lite, 'z'); g.box(-.38, FLOOR, -5.46, .38, 2.85, -5.44, gray, 'zxXY');
   // desk: wide top under the windscreen, sloped panel, knee well
   const W = 1.0, p0 = onPanel(0, -.2), p1 = onPanel(0, .2), wedge = (x0: number, x1: number, pts: [number, number][], k: RGB) => { for (let i = 0; i + 1 < pts.length; i++) { const f = (z: number) => (z > -7 ? 1 : z > -7.3 ? .94 : .66), a = f(pts[i][0]), b = f(pts[i + 1][0]); g.quad([x0 * a, pts[i][1], pts[i][0]], [x1 * a, pts[i][1], pts[i][0]], [x1 * b, pts[i + 1][1], pts[i + 1][0]], [x0 * b, pts[i + 1][1], pts[i + 1][0]], i === 3 ? dk : k); } };
   wedge(-W, W, [[-6.62, 1.5], [-6.6, 1.58], [-6.62, 1.63], [p0[2], p0[1]], [p1[2], p1[1]], [p1[2] - .03, p1[1] + .035], [-7.42, p1[1] + .02]], top);

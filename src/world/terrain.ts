@@ -43,6 +43,7 @@ export class Tile {
     d.b.forEach((b, bi) => {
       const r = rng(bi * 31 + this.tx * 977 + this.ty * 131), kind = b[1], n = (b.length - 2) / 2, P: THREE.Vector2[] = []; let lo = 1e9, hi = -1e9;
       for (let i = 0; i < n; i++) { const x = b[2 + i * 2] / 10, y = b[3 + i * 2] / 10; P.push(new THREE.Vector2(x, y)); const h = this.local(x, y) - 600; lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      const ox = this.tx * TS, oy = this.ty * TS; if (Tile.foul && P.some((p, i) => { const e = P[(i + 1) % n]; return Tile.foul!(p.x + ox, -(p.y + oy), e.x + ox, -(e.y + oy)); })) return; this.polys.push(P);
       const y0 = lo - .5, h = b[0] / 10, y1 = Math.max(hi, lo + 1) + h, style = kind === 1 ? 3 : h > 32 ? (r() > .5 ? 2 : 1) : r() > .5 ? 0 : 1, w = W[style], col = WALLS[kind === 1 ? 9 : (r() * WALLS.length) | 0].clone().multiplyScalar(.85 + r() * .25);
       let u = 0;
       for (let i = 0; i < n; i++) {
@@ -81,7 +82,9 @@ export class Tile {
     if (!P.length) return; const im = new THREE.InstancedMesh(m.lampGeo, m.lampMat, P.length / 2), M = new THREE.Matrix4(); for (let i = 0; i < P.length; i += 2) im.setMatrixAt(i / 2, M.makeTranslation(P[i], this.local(P[i], P[i + 1]) - 600, -P[i + 1])); this.group.add(im); this.own.push(im);
   }
   /** Set by TerrainManager: true when a world position is clear of the railway. */
-  get clear() { return Tile.clearFn; } static clearFn?: (x: number, z: number) => boolean;
+  get clear() { return Tile.clearFn; } static clearFn?: (x: number, z: number) => boolean; /** True when a wall from a to b (world x, z) would foul a running line. */ static foul?: (ax: number, az: number, bx: number, bz: number) => boolean; private polys: THREE.Vector2[][] = [];
+  /** Is this tile-local point inside a building? */
+  built(x: number, y: number) { return this.polys.some(P => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a.y > y !== b.y > y && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }); }
   /** Thin out trees and street lights with distance (metres to tile centre). */
   setDistance(d: number) { const k = d < 620 ? 1 : d < 1000 ? .7 : .4; for (const l of this.lod) { l.m.count = Math.ceil(l.n * k); if (l.near && l.far) l.m.geometry = d < 470 ? l.near : l.far; else l.m.visible = d < 700; } }
   dispose() { for (const o of this.own) o.dispose(); }
@@ -139,6 +142,7 @@ export class Terrain {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); this.skyline = new THREE.Mesh(sg, this.mat.walls[2]); this.skyline.frustumCulled = false; this.group.add(this.skyline);
   }
   static async load(q: Quality) { return new Terrain(q, await (await fetch(`${import.meta.env.BASE_URL}data/world.json`)).json()); }
+  built(x: number, z: number) { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS); return this.tiles.get(`${tx}_${ty}`)?.built(x - tx * TS, -z - ty * TS) ?? false; }
   height(x: number, z: number): number | null { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS), t = this.tiles.get(`${tx}_${ty}`); return t ? t.local(x - tx * TS, -z - ty * TS) : null; }
   rebase(o: THREE.Vector3) { this.origin.copy(o); this.far.position.set(-o.x, -o.y, -o.z); this.skyline.position.copy(this.far.position); for (const t of this.tiles.values()) t?.group.position.subVectors(t.origin, o); }
   /** Load around a world position, biased towards travel; builds at most one tile per call unless `all`. */

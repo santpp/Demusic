@@ -6,8 +6,12 @@ import * as THREE from 'three';
 /** Light groups: index into the uE uniform. Vertices in a group glow with colour * uE[group]. */
 export const E = {
   none: 0, saloon: 1, head: 2, tail: 3, strip: 4, cab: 5, headR: 6, tailR: 7, paint: 8, under: 9,
-  sign: 10, lDoorL: 11, lDoorR: 12, lLocked: 13, lEmg: 14, lGreen: 15, lYellow: 16, lRed: 17,
-  lHead: 18, lCab: 19, lWip: 20, lOn: 21, lTrac: 22, lBrk: 23, dial: 24, count: 25,
+  sign: 10,
+  // indicator lamps: dark glass when off, see uber()
+  lDoorL: 11, lDoorR: 12, lLocked: 13, lEmg: 14, lGreen: 15, lYellow: 16, lRed: 17, lHead: 18, lTail: 19, lCab: 20, lDesk: 21,
+  lWip: 22, lTrac: 23, lBrk: 24, lPan: 25, lBrkr: 26, lComp: 27, lCompR: 28, lPark: 29, lSand: 30, lDyn: 31, lCruise: 32,
+  lClim: 33, lAsfa: 34, lAck: 35, lRearm: 36, lVig: 37, lPedal: 38, lBat: 39, lSlip: 40,
+  dial: 41, tube: 42, count: 43,
 } as const;
 
 export interface Style { c: number; r: number; m: number; k: number; s: number }
@@ -25,6 +29,10 @@ export class Build {
   pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = []; prm: number[] = []; mov: number[] = []; idx: number[] = [];
   /** Motion applied to new vertices: [a, b, side, mode]. mode 1 door: a = outward sign, b = slide. mode 2 wheel: a = axle y, b = axle z. */
   move: [number, number, number, number] = [0, 0, 0, 0];
+  /** Segments per rounded corner; crack fillers are only worth it on finely divided surfaces. */
+  arc = 4;
+  /** Divisions along the long edges of rings, for frames that wrap a curved front. */
+  hdiv = 1;
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private sc = new Map<number, V3>();
 
@@ -134,14 +142,18 @@ export class Build {
       ccw ? this.idx.push(a, b, c, a, c, d) : this.idx.push(a, c, b, a, d, c);
     }
     for (const h of holes) if (h.r > 0) for (const [cu, cv, su, sv] of [[h.u0, h.v0, 1, 1], [h.u1, h.v0, -1, 1], [h.u1, h.v1, -1, -1], [h.u0, h.v1, 1, -1]]) {
-      const N = 4, s = sty(cu - su * 1e-4, cv + sv * h.r), k = put(cu, cv, s), ids: number[] = [];
+      const N = this.arc, s = sty(cu - su * 1e-4, cv + sv * h.r), k = put(cu, cv, s), ids: number[] = [];
       for (let i = 0; i <= N; i++) { const t = i / N * Math.PI / 2; ids.push(put(cu + su * h.r * (1 - Math.sin(t)), cv + sv * h.r * (1 - Math.cos(t)), s)); }
+      // slivers between the straight fan sides and the curved neighbours, so no daylight shows through
+      const bu = us.filter(a => (a - cu) * su >= -1e-6 && (a - cu) * su <= h.r + 1e-6).sort((a, b) => (a - b) * su), bv = vs.filter(a => (a - cv) * sv >= -1e-6 && (a - cv) * sv <= h.r + 1e-6).sort((a, b) => (a - b) * sv);
+      const ev = [...bv.map(a => put(cu, a, s)), put(cu, cv + sv * h.r, s)];
+      if (N > 2) for (const l of [[...bu.map(a => put(a, cv, s)), put(cu + su * h.r, cv, s)], ev]) for (let i = 0; i + 1 < l.length; i++) this.idx.push(k, l[i], l[i + 1], k, l[i + 1], l[i]);
       for (let i = 0; i < N; i++) (su * sv > 0) === ccw ? this.idx.push(k, ids[i], ids[i + 1]) : this.idx.push(k, ids[i + 1], ids[i]);
     }
   }
   /** Strip between two offsets/insets of a rounded-rect outline on S: used for seals and reveals. */
   ring(S: Surf, h: Hole, a: { in: number; off: number }, b: { in: number; off: number }, s: Style, out: 1 | -1 = 1, seg = 3, vdiv = 4) {
-    const A = outline(h, a.in, seg, vdiv), B = outline(h, b.in, seg, vdiv), P = A.map(p => surfPN(S, p[0], p[1], out, a.off)[0]), Q = B.map(p => surfPN(S, p[0], p[1], out, b.off)[0]);
+    const A = outline(h, a.in, seg, vdiv, this.hdiv), B = outline(h, b.in, seg, vdiv, this.hdiv), P = A.map(p => surfPN(S, p[0], p[1], out, a.off)[0]), Q = B.map(p => surfPN(S, p[0], p[1], out, b.off)[0]);
     for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length; out > 0 ? this.quad(P[i], P[j], Q[j], Q[i], s) : this.quad(P[j], P[i], Q[i], Q[j], s); }
   }
   geometry(): THREE.BufferGeometry {
@@ -183,11 +195,12 @@ export function brk(a: number[], lo: number, hi: number): number[] {
   for (const v of s) if (!r.length || v - r[r.length - 1] > 1e-4) r.push(v); return r;
 }
 export const lin = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
-function outline(h: Hole, inset: number, seg: number, vdiv: number): V2[] {
+function outline(h: Hole, inset: number, seg: number, vdiv: number, hdiv: number): V2[] {
   const u0 = h.u0 + inset, u1 = h.u1 - inset, v0 = h.v0 + inset, v1 = h.v1 - inset, r = Math.max(.001, h.r - inset * .6), p: V2[] = [];
   const arc = (cu: number, cv: number, a: number) => { for (let i = 0; i <= seg; i++) { const t = (a + i / seg) * Math.PI / 2; p.push([cu + Math.cos(t) * r, cv + Math.sin(t) * r]); } };
   const side = (u: number, a: number, b: number) => { for (let i = 1; i < vdiv; i++) p.push([u, a + (b - a) * i / vdiv]); };
-  arc(u0 + r, v0 + r, 2); arc(u1 - r, v0 + r, 3); side(u1, v0 + r, v1 - r); arc(u1 - r, v1 - r, 0); arc(u0 + r, v1 - r, 1); side(u0, v1 - r, v0 + r); return p;
+  const flat = (v: number, a: number, b: number) => { for (let i = 1; i < hdiv; i++) p.push([a + (b - a) * i / hdiv, v]); };
+  arc(u0 + r, v0 + r, 2); flat(v0, u0 + r, u1 - r); arc(u1 - r, v0 + r, 3); side(u1, v0 + r, v1 - r); arc(u1 - r, v1 - r, 0); flat(v1, u1 - r, u0 + r); arc(u0 + r, v1 - r, 1); side(u0, v1 - r, v0 + r); return p;
 }
 
 /** Cross-section curve: x(y-ordered points) resampled by arc length from sill to roof centre. */
@@ -253,14 +266,15 @@ export function uber(u: Uni, o: THREE.MeshStandardMaterialParameters & { glass?:
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float kd = floor(vP.z * 255. + .5), rAdd = 0.;
+      vec3 em0 = diffuseColor.rgb; if (kd > 10.5 && kd < 40.5) diffuseColor.rgb *= mix(.13, .6, clamp(vEm, 0., 1.));
       ${glass ? 'diffuseColor.a = vP.w;' : `
       if (kd == ${E.paint}.) {
         float g = n2(vec2(vL.z * 9., vL.y * .7 + vL.x)) * .6 + n2(vec2(vL.z * 1.3, vL.y * 2.5)) * .4;
-        float lo = smoothstep(1.35, .45, vL.y), hi = smoothstep(3.0, 3.75, vL.y);
+        float lo = smoothstep(1.35, .45, vL.y), hi = smoothstep(3.4, 3.8, vL.y);
         float d = lo * (.10 + .55 * g * g) + hi * (.10 + .3 * g) + .05 * g; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10, .085, .07), d * .75); rAdd = d * .5;
       } else if (kd == ${E.under}.) {
         float g = n2(vec2(vL.z * 6. + vL.x * 3., vL.y * 6.)) * .6 + n2(vec2(vL.z * 1.1, vL.y * 1.7 + vL.x)) * .4;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .062, .043), .22 + .5 * g); rAdd = .15 * g;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .057, .045), .12 + .28 * g); rAdd = .15 * g;
       }`}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vP.x + rAdd, .04, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vP.y;')
@@ -272,7 +286,7 @@ export function uber(u: Uni, o: THREE.MeshStandardMaterialParameters & { glass?:
         vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1);
         normal = normalize(abs(dt) * normal - sign(dt) * (dh.x * r1 + dh.y * r2)); diffuseColor.rgb *= .93 + .1 * h0;
       }` : '#include <normal_fragment_maps>')
-      .replace('#include <emissivemap_fragment>', glass ? '' : 'totalEmissiveRadiance += diffuseColor.rgb * vEm;')
+      .replace('#include <emissivemap_fragment>', glass ? '' : 'totalEmissiveRadiance += (kd > 10.5 && kd < 40.5 ? em0 : diffuseColor.rgb) * vEm;')
       .replace('#include <aomap_fragment>', `float occ = kd == ${E.saloon}. ? .42 : kd == ${E.cab}. ? .5 : 1.;
       reflectedLight.directDiffuse *= occ; reflectedLight.indirectDiffuse *= occ; reflectedLight.directSpecular *= occ; reflectedLight.indirectSpecular *= occ;`);
   };

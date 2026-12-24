@@ -12,7 +12,7 @@ export const lampSty = (k: number, on: number): Style => st(on, .25, 0, k, 1);
 export class CabKit {
   o = new Build(); d = new Build(); gl = new Build(); atlas: Atlas; group = new THREE.Group(); screens: Screen[] = [];
   private needles: Needle[] = []; private inst?: THREE.InstancedMesh; private hitMat = new THREE.MeshBasicMaterial({ visible: false }); private frame = 0;
-  constructor(public u: Uni, public q: Quality) { const S = q === 'high' ? 2 : 1; this.atlas = new Atlas(new Paint(1024 * S, 1024 * S), S); this.group.name = 'cab'; }
+  constructor(public u: Uni, public q: Quality) { const S = q === 'high' ? 2 : 1; this.atlas = new Atlas(new Paint(1024 * S, 1024 * S), S); this.group.name = 'cab'; this.o.hdiv = q === 'high' ? 14 : 6; }
   /** Runs f with the origin on a tilted panel: x right, y up the slope, z towards the driver. */
   panel(x: number, y: number, z: number, tilt: number, yaw: number, f: (pose: THREE.Matrix4) => void) {
     const m = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeRotationX(-tilt)); this.o.with(m, () => this.d.with(m, () => this.gl.with(m, () => f(m))));
@@ -30,7 +30,7 @@ export class CabKit {
     if (action && pose) this.hit(pose, x, y, .02, Math.max(w * 1.25, .075), Math.max(h * 1.25, .075), .05, action);
   }
   round(x: number, y: number, r: number, kind: number, color: number, h = .012) { this.o.cyl(x, y, .004, r * 1.35, .008, 'z', C.alu, 12); this.o.cyl(x, y, h / 2 + .006, r, h, 'z', lampSty(kind, color), 12, r * .85); }
-  knob(x: number, y: number, r: number, a = 0) { this.o.cyl(x, y, .01, r, .02, 'z', st(0x131415, .5, 0, E.cab), 14); this.o.at(x, y, .026, () => this.o.cbox(0, 0, 0, r * .45, r * 1.9, .014, st(0x202224, .45, 0, E.cab)), 0, 0, a); }
+  knob(x: number, y: number, r: number, a = 0) { this.o.cyl(x, y, .01, r, .02, 'z', st(0x131415, .5, 0, E.cab), 14); this.o.at(x, y, .026, () => { this.o.rbox(0, 0, 0, r * .5, r * 1.9, .014, .004, st(0x2b2e31, .45, 0, E.cab), 1); this.o.cbox(0, r * .5, .0075, r * .14, r * .8, .002, st(0xf4f4f0, .5, 0, E.dial, .6)); }, 0, 0, a); }
   hit(pose: THREE.Matrix4, x: number, y: number, z: number, w: number, h: number, d: number, action: CabAction, parent: THREE.Object3D = this.group) {
     const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.hitMat); e.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); e.userData.action = action; e.name = `hit-${action}`; parent.add(e); return e;
   }
@@ -64,7 +64,7 @@ export function dialFace(a: Atlas, o: { px?: number; max: number; step: number; 
     if (o.red !== undefined) { g.strokeStyle = '#d8321e'; g.lineWidth = S * .03; g.beginPath(); g.arc(0, 0, R - S * .015, ang(o.red), ang(o.max)); g.stroke(); }
     g.strokeStyle = fg; const n = Math.round((o.max - min) / o.minor);
     for (let i = 0; i <= n; i++) { const v = min + i * o.minor, t = ang(v), M = Math.abs((v - min) / o.step - Math.round((v - min) / o.step)) < 1e-6; g.lineWidth = M ? S * .014 : S * .007; g.beginPath(); g.moveTo(Math.cos(t) * R, Math.sin(t) * R); g.lineTo(Math.cos(t) * (R - S * (M ? .07 : .04)), Math.sin(t) * (R - S * (M ? .07 : .04))); g.stroke(); if (M) text(g, String(Math.round(v * 100) / 100), Math.cos(t) * (R - S * .135), Math.sin(t) * (R - S * .135), S * (o.num ?? .085), fg, { w: 600 }); }
-    text(g, o.label, 0, S * .2, S * .085, fg, { w: 700 }); if (o.sub) text(g, o.sub, 0, S * .3, S * .05, fg);
+    text(g, o.label, 0, S * .2, S * .085, fg, { w: 700 }); if (o.sub) text(g, o.sub, 0, S * .29, S * .05, fg, { max: S * .34 });
   });
 }
 /** Wiper pivoted on the glass surface; rotation.z sweeps it in the plane of the glass. */

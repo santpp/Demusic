@@ -99,7 +99,7 @@ export class Geo {
   }
 }
 /** Material whose vertex colour is albedo x baked light (stored at half scale). `bake` is self-lit share, `real` share for engine lights. */
-export interface BakedOpts { map?: THREE.Texture | null; rough?: number; metal?: number; level?: number; real?: number; low?: boolean; side?: THREE.Side; transparent?: boolean; opacity?: number; env?: number; depthWrite?: boolean; polygonOffset?: boolean; bump?: THREE.Texture | null; bumpScale?: number; gloss?: Gloss | null }
+export interface BakedOpts { map?: THREE.Texture | null; rough?: number; metal?: number; level?: number; real?: number; low?: boolean; side?: THREE.Side; transparent?: boolean; opacity?: number; env?: number; depthWrite?: boolean; polygonOffset?: boolean; bump?: THREE.Texture | null; bumpScale?: number; gloss?: Gloss | null; /** Shade the self-lit share like a hall with overhead strips. */ hall?: boolean }
 /** Reflections of the light strips that run along a station: lateral positions (up to 4), their height, and the lateral axis. */
 export interface Gloss { x: THREE.Vector4; h: number; r: THREE.Vector3; k: number; spread: number }
 export type BakedMat = (THREE.MeshStandardMaterial | THREE.MeshLambertMaterial) & { userData: { level: { value: number } } };
@@ -112,6 +112,7 @@ export function baked(o: BakedOpts = {}): BakedMat {
     s.uniforms.uBake = level;
     let f = s.fragmentShader, light = 'diffuseColor.rgb * uBake';
     if (bump) light += ' * clamp(1. + 1.6 * dot(normal - nonPerturbedNormal, normalize((viewMatrix * vec4(.25, 1., .2, 0.)).xyz)), .35, 1.5)';
+    if (o.hall) light += ' * (.4 + .45 * max(0., inverseTransformDirection(normal, viewMatrix).y) + .35 * length(inverseTransformDirection(normal, viewMatrix).xz))';
     let add = `totalEmissiveRadiance += ${light}; diffuseColor.rgb *= ${real};`;
     if (gl) {
       Object.assign(s.uniforms, { uLx: { value: gl.x }, uLr: { value: gl.r } });
@@ -121,7 +122,7 @@ export function baked(o: BakedOpts = {}): BakedMat {
     }
     s.fragmentShader = f.replace('void main() {', 'uniform float uBake;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 2.0;').replace('#include <emissivemap_fragment>', add);
   };
-  m.customProgramCacheKey = () => 'mbaked' + real + bump + (gl ? gl.h + '_' + gl.spread + '_' + gl.k : ''); return m;
+  m.customProgramCacheKey = () => 'mbaked' + real + bump + !!o.hall + (gl ? gl.h + '_' + gl.spread + '_' + gl.k : ''); return m;
 }
 /** Plain vertex coloured material for exterior parts lit by the engine (colours stored at half scale). */
 export function lit(o: BakedOpts = {}): BakedMat { return baked({ real: 1, level: 0, ...o }); }

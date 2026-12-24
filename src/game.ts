@@ -1,22 +1,23 @@
 import * as THREE from 'three';
-import type { CabState, Quality, RouteId, Side, TrainDef, TrainModel } from './types';
+import type { CabAction, CabState, Quality, RouteId, Side, TrainDef, TrainModel } from './types';
 import { TrainAudio } from './audio/audio';
 import { Sim, type SimEvent } from './sim/sim';
 import { TRAINS } from './trains';
 import { Railway } from './world/railway';
 import { Route } from './world/route';
+import { Rain } from './world/rain';
 import { Post } from './world/post';
 import { Sky } from './world/sky';
 import { Terrain } from './world/terrain';
 
-export interface Setup { route: RouteId; train: 'civia465' | 's446' | 'm3400'; start: number; clock: number; auto: boolean; quality: Quality }
+export interface Setup { route: RouteId; train: 'civia465' | 's446' | 'm3400'; start: number; clock: number; auto: boolean; cold: boolean; rain: boolean; quality: Quality }
 export const CAMS = ['Cab', 'Outside', 'Trackside', 'Passenger'] as const;
 const LINKS: Record<string, string> = { Sol: 'líneas 1 y 3, y Cercanías Renfe', 'Ópera': 'línea 5 y ramal', 'San Bernardo': 'línea 4', Canal: 'línea 7', 'Cuatro Caminos': 'líneas 1 y 6', Noviciado: 'líneas 3 y 10', 'Príncipe de Vergara': 'línea 9', Goya: 'línea 4', 'Manuel Becerra': 'línea 6', Ventas: 'línea 5', Atocha: 'media y larga distancia, y metro', 'Nuevos Ministerios': 'metro', 'Chamartín-Clara Campoamor': 'media y larga distancia, y metro', 'Príncipe Pío': 'metro', 'Méndez Álvaro': 'metro', Pirámides: 'metro', Delicias: 'metro', Pitis: 'metro', 'Mirasierra-Paco de Lucía': 'metro', 'Vicálvaro': 'metro', 'San Fernando de Henares': 'metro', Villalba: 'línea C 8' };
 const V3 = THREE.Vector3;
 
 export class Game {
   private post?: Post; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 1, .08, 42000); readonly renderer: THREE.WebGLRenderer;
-  sim!: Sim; route!: Route; audio?: TrainAudio; cam = 0; paused = false; horn = false; lights = true; cabLight = false; wipers = false; private model!: TrainModel; private def!: TrainDef; private rail!: Railway; private terrain: Terrain | null = null; private sky!: Sky;
+  sim!: Sim; route!: Route; audio?: TrainAudio; cam = 0; paused = false; horn = false; private rain?: Rain; private lit = ''; private alertAt = 0; private model!: TrainModel; private def!: TrainDef; private rail!: Railway; private terrain: Terrain | null = null; private sky!: Sky;
   private origin = new V3(); private carS: number[] = []; private under = 0; private yaw = 0; private pitch = 0; private zoom = 1; private lastInput = -1e9; private flyS = -1e9; private flyP = new V3(); private cabLamp = new THREE.PointLight(0xffe2c0, 0, 3.2, 1.2); private spot = new THREE.SpotLight(0xfff0d8, 0, 320, .42, .85, 1); private busy = false; private t = 0; private shake = 0; private fps = 60; private dprT = 0; private dpr: number; private traffic?: { m: TrainModel; s: number; lat: number; on: boolean; wait: number }; private raf = 0; private last = 0; private spins = 0;
   onFrame?: (g: Game, dt: number) => void; onEvent?: (e: SimEvent) => void;
   constructor(readonly canvas: HTMLCanvasElement, readonly quality: Quality) {
@@ -28,9 +29,11 @@ export class Game {
   private resize = () => { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
   async load(o: Setup, progress: (p: number, t: string) => void) {
     const tick = () => new Promise(r => setTimeout(r)); progress(.05, 'Reading the line'); this.route = await Route.load(o.route); progress(.2, 'Building the train'); await tick();
-    this.def = TRAINS[o.train]; this.model = this.def.build(this.quality); this.sim = new Sim(this.route, this.def, this.model.length, o.start, o.clock); this.sim.auto = o.auto; this.sky = new Sky(this.scene, this.renderer, this.quality);
+    this.def = TRAINS[o.train]; this.model = this.def.build(this.quality); this.sim = new Sim(this.route, this.def, this.model.length, o.start, o.clock); this.sim.auto = o.auto; this.sim.sys.wet = o.rain; if (o.cold && !o.auto) this.sim.sys.cold(); this.sky = new Sky(this.scene, this.renderer, this.quality); if (o.rain) { this.sky.rain = 1; this.rain = new Rain(this.quality === 'high' ? 3600 : this.quality === 'medium' ? 1800 : 800); this.scene.add(this.rain.mesh); }
     for (const c of this.model.cars) this.scene.add(c.group); let d = 0; this.carS = this.model.cars.map(c => { const s = d + c.length / 2; d += c.length; return s; }); this.scene.add(this.spot, this.spot.target); this.model.cars[0].group.add(this.cabLamp); this.cabLamp.position.copy(this.model.eye).add(new V3(0, .28, .1)); this.model.setLights({ head: true, tail: true, interior: 1 }); this.model.setDestination(this.route.line, this.route.stations[this.route.stations.length - 1].name);
-    if (!this.route.metro) { progress(.4, 'Laying out Madrid'); this.terrain = await Terrain.load(this.quality); this.scene.add(this.terrain.group); const { Tile } = await import('./world/terrain'); const n = this.route.n; const grid = new Set<string>(); for (let i = 0; i < n; i++) for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) grid.add(`${Math.round(this.route.X[i] / 6) + x},${Math.round(this.route.Z[i] / 6) + z}`); Tile.clearFn = (x, z) => !grid.has(`${Math.round(x / 6)},${Math.round(z / 6)}`); const p = this.route.at(this.sim.s), f = this.route.frame(this.sim.s); this.rebase(p); await this.terrain.update(p.x, p.z, f.t.x, f.t.z, true); }
+    if (!this.route.metro) { progress(.4, 'Laying out Madrid'); this.terrain = await Terrain.load(this.quality); this.scene.add(this.terrain.group); const { Tile } = await import('./world/terrain'); const n = this.route.n; const grid = new Set<string>(); for (let i = 0; i < n; i++) for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) grid.add(`${Math.round(this.route.X[i] / 6) + x},${Math.round(this.route.Z[i] / 6) + z}`); const cell = new Map<string, [number, number][]>(); for (let s = 0; s < this.route.length; s += 5) { if (this.route.tunnel(s)) continue; const q = this.route.frame(s); for (const d of this.route.tracksAt(s)) { const x = q.p.x + q.r.x * d, z = q.p.z + q.r.z * d, k = `${Math.floor(x / 16)},${Math.floor(z / 16)}`; const l = cell.get(k); if (l) l.push([x, z]); else cell.set(k, [[x, z]]); } }
+      Tile.foul = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 2)); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const [px, pz] of cell.get(`${cx + u},${cz + v}`) ?? []) if ((px - x) ** 2 + (pz - z) ** 2 < 9.6) return true; } return false; };
+      Tile.clearFn = (x, z) => !grid.has(`${Math.round(x / 6)},${Math.round(z / 6)}`); const p = this.route.at(this.sim.s), f = this.route.frame(this.sim.s); this.rebase(p); await this.terrain.update(p.x, p.z, f.t.x, f.t.z, true); }
     else this.rebase(this.route.at(this.sim.s));
     progress(.7, 'Placing stations'); await tick(); this.rail = new Railway(this.route, this.terrain, this.quality, this.sim); this.rail.rebase(this.origin); this.scene.add(this.rail.group); this.rail.update(this.sim.s, true);
     if (this.quality !== 'low') { const m = this.def.build('low'); m.cab.visible = false; m.setLights({ head: true, tail: true, interior: 1 }); m.setDestination(this.route.line, this.route.stations[0].name); for (const c of m.cars) { c.group.visible = false; this.scene.add(c.group); } this.traffic = { m, s: 0, lat: -4, on: false, wait: 12 }; }
@@ -55,33 +58,50 @@ export class Game {
     for (const e of sim.events()) this.event(e);
     const head = r.at(sim.s); if (head.distanceTo(this.origin) > 400) this.rebase(head); const kmh = sim.v * 3.6, tun = r.tunnel(sim.s - (this.cam === 1 ? 20 : 2)) ? 1 : 0; this.under += (tun - this.under) * Math.min(1, dt * 2.2); if (Math.abs(tun - this.under) < .003) this.under = tun;
     this.place(this.model, sim.s, () => 0, 1, Math.min(1, kmh / 70)); this.drive(dt);
-    const f = r.frame(sim.s, this.origin); this.sky.update(sim.time, this.under, f.p); const dark = Math.max(this.under, this.sky.night);
+    const y = sim.sys, f = r.frame(sim.s, this.origin); this.sky.update(sim.time, this.under, f.p); const dark = Math.max(this.under, this.sky.night);
     if (this.terrain) { this.terrain.mat.night(this.sky.night); const see = this.under < .97 || !r.tunnel(sim.s + 400) || !r.tunnel(Math.max(0, sim.s - 200)); this.terrain.group.visible = see; }
-    this.spot.position.copy(f.p).add(new V3(0, 1.4, 0)).addScaledVector(f.t, .6); this.spot.target.position.copy(r.frame(Math.min(r.length, sim.s + 70), this.origin).p); this.spot.intensity = this.lights ? dark * 190 : 0;
+    this.spot.position.copy(f.p).add(new V3(0, 1.4, 0)).addScaledVector(f.t, .6); this.spot.target.position.copy(r.frame(Math.min(r.length, sim.s + 70), this.origin).p); this.spot.intensity = y.battery ? Math.max(dark, this.sky.rain * .25 * (1 - this.under)) * [0, 55, 190][y.head] : 0;
+    const lit = `${y.battery}${y.head}${y.tail}${y.saloon}${y.live}`; if (lit !== this.lit) { this.lit = lit; this.model.setLights({ head: y.battery && y.head > 0, tail: y.battery && y.tail, interior: y.battery ? y.saloon / 2 * (y.live ? 1 : .45) : 0 }); } this.model.setPantograph?.(y.pantoUp);
     this.model.setDoors(-1, sim.doors[0]); this.model.setDoors(1, sim.doors[1]);
-    this.model.update(this.paused ? 0 : dt, this.state(dark)); this.model.cab.visible = this.cam === 0 || this.cam === 1; this.cabLamp.intensity = this.cam === 0 ? dark * .5 : 0; if (this.terrain) this.terrain.mat.clearR.value = this.cam === 1 || this.cam === 2 ? 17 : 0;
+    this.model.update(this.paused ? 0 : dt, this.state(dark)); this.model.cab.visible = this.cam === 0 || this.cam === 1; this.cabLamp.intensity = this.cam === 0 && y.battery ? (y.cabLight ? 1.6 : y.deskLight ? dark * .5 : 0) : 0; if (this.terrain) this.terrain.mat.clearR.value = this.cam === 1 || this.cam === 2 ? 17 : 0;
     const h = Math.hypot(f.t.x, f.t.z), wp = f.p.clone().add(this.origin); void this.terrain?.update(wp.x, wp.z, f.t.x / h, f.t.z / h); if (!this.busy) { this.busy = true; this.rail.update(sim.s); this.busy = false; }
-    this.rail.tick(dt, { clock: this.clock, night: dark, open: Math.max(...sim.doors), s: sim.s }); this.view(dt);
-    const cr = 1 - Math.min(1, r.frame(sim.s).t.dot(r.frame(Math.min(r.length, sim.s + 40)).t)); this.audio?.update(dt, { v: sim.v, effort: sim.effort, accel: sim.accel, s: sim.s, tunnel: this.under, inside: this.cam === 0 || this.cam === 3, doorOpen: Math.max(...sim.doors), curve: Math.sqrt(cr) * 3, paused: this.paused });
+    this.rail.tick(dt, { clock: this.clock, night: dark, open: Math.max(...sim.doors), s: sim.s }); this.view(dt); this.rain?.update(this.paused ? 0 : dt, this.camera.position, f.t.clone().multiplyScalar(this.cam === 2 ? 0 : sim.v * y.way), 1 - this.under);
+    if ((y.asfaAlert || y.vigilanceAlert) && this.t > this.alertAt) { this.alertAt = this.t + .4; this.audio?.alert(); }
+    const cr = 1 - Math.min(1, r.frame(sim.s).t.dot(r.frame(Math.min(r.length, sim.s + 40)).t)); this.audio?.update(dt, { v: sim.v, effort: sim.effort, accel: sim.accel, s: sim.s, tunnel: this.under, inside: this.cam === 0 || this.cam === 3, doorOpen: Math.max(...sim.doors), curve: Math.sqrt(cr) * 3, paused: this.paused, live: y.live, climate: y.climate, compressor: y.compressorRunning, rain: this.sky.rain * (1 - this.under) });
     if (this.post) this.post.render(this.scene, this.camera); else this.renderer.render(this.scene, this.camera); this.onFrame?.(this, dt);
   }
-  state(night: number): CabState { const s = this.sim, k = s.v * 3.6, br = Math.max(0, -s.effort); return { speed: k, limit: s.limit, target: s.target, lever: s.lever, emergency: s.emergency, effort: s.effort, brakeCyl: br * 3.8 * (k < 18 || s.emergency ? 1 : .35) + (s.v < .05 ? 1.6 : 0), brakePipe: s.emergency ? 0 : 5 - br * 1.5, mainRes: 8.4 + Math.sin(this.t * .05) * .6, lineVolts: (this.route.metro ? 600 : 3000) * (1.04 - Math.max(0, s.effort) * .07 + Math.max(0, br - .1) * .04), doors: [...s.doors], doorsLocked: s.doorsClosed, headlights: this.lights, cabLight: this.cabLight, wipers: this.wipers, horn: this.horn, nextStation: s.stopNow?.st.name ?? 'Fin de trayecto', distance: Math.max(0, s.distance), line: this.route.line, destination: this.route.stations[this.route.stations.length - 1].name, clock: this.clock, aspect: s.aspect, night }; }
+  state(night: number): CabState { const s = this.sim, k = s.v * 3.6, br = Math.max(0, -s.effort); return { speed: k, limit: s.limit, target: s.target, lever: s.lever, emergency: s.emergency, effort: s.effort, brakeCyl: br * 3.8 * (k < 18 || s.emergency ? 1 : .35) + (s.v < .05 ? 1.6 : 0), brakePipe: s.emergency ? 0 : 5 - br * 1.5, mainRes: s.sys.mainRes, lineVolts: (s.sys.pantoUp > .98 ? 1 : 0) * (this.route.metro ? 600 : 3000) * (1.04 - Math.max(0, s.effort) * .07 + Math.max(0, br - .1) * .04), doors: [...s.doors], doorsLocked: s.doorsClosed, headlights: s.sys.battery && s.sys.head > 0, cabLight: s.sys.battery && s.sys.cabLight, wipers: s.sys.wipers > 0, sys: s.sys, horn: this.horn, nextStation: s.stopNow?.st.name ?? 'Fin de trayecto', distance: Math.max(0, s.distance), line: this.route.line, destination: this.route.stations[this.route.stations.length - 1].name, clock: this.clock, aspect: s.aspect, night }; }
   private event(e: SimEvent) {
     const a = this.audio, metro = this.route.metro, last = this.route.stations[this.route.stations.length - 1].name;
-    if (e.type === 'doorsOpen') a?.doors(true); else if (e.type === 'doorsClose') a?.doors(false); else if (e.type === 'overspeed') a?.warn(); else if (e.type === 'emergency') a?.brakeRelease();
+    if (e.type === 'doorsOpen') a?.doors(true); else if (e.type === 'doorsClose') a?.doors(false); else if (e.type === 'overspeed') a?.warn(); else if (e.type === 'emergency') a?.brakeRelease(); else if (e.type === 'wrongSide') { a?.doors(true); a?.warn(); }
     else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name.replace('C.C.', 'Centro Comercial'), l = LINKS[e.stop.st.name]; a?.announce(`Próxima ${metro ? 'estación' : 'parada'}: ${n}.${l ? ` Correspondencia con ${l}.` : ''}${e.stop.st.name === last ? ' Final de trayecto.' : ''}`); }
     else if (e.type === 'depart' && !metro) a?.announce(`Tren con destino ${last}.`);
     this.onEvent?.(e);
   }
   doors() { const s = this.sim, side: Side = s.doors[0] > 0 ? -1 : s.doors[1] > 0 ? 1 : s.stopNow?.side ?? 1; return s.toggleDoors(side); }
-  setHorn(on: boolean) { this.horn = on; this.audio?.horn(on); }
+  setHorn(on: boolean, low = false) { this.horn = on; this.audio?.horn(on, low); }
   setCam(i: number) { this.cam = i % CAMS.length; this.yaw = this.cam === 1 ? 2.62 : 0; this.pitch = 0; this.zoom = 1; this.flyS = -1e9; }
-  private action(a: string) { switch (a) { case 'doorsL': this.sim.toggleDoors(-1); break; case 'doorsR': this.sim.toggleDoors(1); break; case 'horn': this.setHorn(true); setTimeout(() => this.setHorn(false), 500); break; case 'lights': this.lights = !this.lights; this.model.setLights({ head: this.lights, tail: true, interior: 1 }); break; case 'cabLight': this.cabLight = !this.cabLight; break; case 'wipers': this.wipers = !this.wipers; break; case 'emergency': this.sim.setEmergency(); break; } }
+  /** Works any control, from the cab or the panel. Tells the driver why when it can't be used. */
+  action(a: CabAction) {
+    const s = this.sim, y = s.sys, was = [y.breaker, y.panto]; this.audio?.click(); let no: string | null = null;
+    switch (a) {
+      case 'doorsL': case 'doorsR': { const side = a === 'doorsL' ? -1 : 1; if (!s.toggleDoors(side)) no = y.battery ? 'Stop before opening the doors' : 'Switch the battery on first'; break; }
+      case 'doorsClose': for (const side of [-1, 1] as const) if (s.doors[side < 0 ? 0 : 1] > 0) s.toggleDoors(side); break;
+      case 'horn': case 'hornLow': this.setHorn(true, a === 'hornLow'); setTimeout(() => this.setHorn(false), 600); break;
+      case 'sand': y.sand = true; setTimeout(() => (y.sand = false), 4000); break;
+      case 'announce': this.event({ type: 'approach', stop: s.stopNow }); break;
+      case 'announceDoors': this.audio?.announce('Atención, cierre de puertas.'); break;
+      case 'lever': s.lever = 0; break;
+      default: no = y.use(a);
+    }
+    if (was[0] !== y.breaker || was[1] !== y.panto) this.audio?.thump(); if (no) this.onSay?.(no);
+  }
+  onSay?: (t: string) => void;
   private pointer() {
     const P = new Map<number, [number, number]>(); let moved = 0, pinch = 0; const c = this.canvas;
     c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; });
     c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); this.lastInput = this.t; if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom = THREE.MathUtils.clamp(this.zoom * d / pinch, .55, 3.2); pinch = d; return; } const k = (this.cam === 1 ? .006 : -.0032) / Math.sqrt(this.zoom); this.yaw += dx * -k * (this.cam === 1 ? 1 : -1); this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (this.cam === 1 ? 1 : 1) * (this.cam === 1 ? 1 : -1) * (this.cam === 1 ? 1 : -1), -1.1, 1.1); if (this.cam === 0) this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4); });
-    const up = (e: PointerEvent) => { if (P.delete(e.pointerId) && moved < 8 && this.cam === 0) { const h = new THREE.Raycaster(); h.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), this.camera); h.far = 4; for (const x of h.intersectObject(this.model.cab, true)) { let o: THREE.Object3D | null = x.object; while (o && !o.userData.action) o = o.parent; if (o) { this.action(o.userData.action); break; } } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => P.delete(e.pointerId));
+    const up = (e: PointerEvent) => { if (P.delete(e.pointerId) && moved < 8 && this.cam === 0) { const h = new THREE.Raycaster(); h.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), this.camera); h.far = 4; for (const x of h.intersectObject(this.model.cab, true)) { let o: THREE.Object3D | null = x.object; while (o && !o.userData.action) o = o.parent; if (o) { this.action(o.userData.action as CabAction); break; } } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => P.delete(e.pointerId));
     c.addEventListener('wheel', e => { e.preventDefault(); this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(-e.deltaY * .0012), .55, 3.2); }, { passive: false });
   }
   private view(dt: number) {
@@ -93,7 +113,7 @@ export class Game {
     } else if (this.cam === 1) {
       const f = r.frame(Math.max(0, s.s - 14), this.origin), base = Math.atan2(-f.t.x, -f.t.z), tun = r.tunnel(s.s), d = (tun ? 11 : 30) / this.zoom, el = THREE.MathUtils.clamp(.16 + this.pitch, .02, 1.3), a = base + this.yaw + Math.PI * 0; const o = new V3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)).multiplyScalar(-d); o.y = Math.abs(o.y); const at = f.p.clone().add(new V3(0, 1.9, 0)); if (tun) { const n = r.frame(s.s, this.origin); at.copy(n.p).add(new V3(0, 1.7, 0)); const x = o.dot(n.r), z = o.dot(n.t); o.addScaledVector(n.r, THREE.MathUtils.clamp(x, -1.9, 1.9) - x).addScaledVector(n.t, Math.max(5, Math.abs(z)) - z); o.y = Math.min(o.y, 1.3); } c.position.copy(at).add(o); const gh = this.terrain?.height(c.position.x + this.origin.x, c.position.z + this.origin.z); if (gh != null && !tun) c.position.y = Math.max(c.position.y, gh - this.origin.y + 1); c.lookAt(at); fov = 50;
     } else {
-      if (s.s - this.flyS > 130 || s.s < this.flyS - 260) { this.flyS = Math.min(r.length - 5, s.s + Math.max(70, s.v * 6)); const f = r.frame(this.flyS, this.origin), tun = r.tunnel(this.flyS), T = r.tracksAt(this.flyS), st = r.stations.find(x => x.plats.some(p => this.flyS > p[0] && this.flyS < p[1])); let d = tun ? 2.2 : T[T.length - 1] + 6 + Math.random() * 4; if (st) { const p = [...st.plats].filter(p => this.flyS > p[0] && this.flyS < p[1]).sort((a, b) => Math.min(Math.abs(a[2]), Math.abs(a[3])) - Math.min(Math.abs(b[2]), Math.abs(b[3])))[0]; d = p[2] + p[3] > 0 ? p[2] + Math.min(2.4, (p[3] - p[2]) * .7) : p[3] - Math.min(2.4, (p[3] - p[2]) * .7); } this.flyP.copy(f.p).addScaledVector(f.r, d); const g = this.terrain?.height(this.flyP.x + this.origin.x, this.flyP.z + this.origin.z); this.flyP.y = st || tun || g == null ? f.p.y + 2.4 : Math.max(f.p.y + 1.6, g - this.origin.y + 1.9); }
+      if (s.s - this.flyS > 130 || s.s < this.flyS - 260) { this.flyS = Math.min(r.length - 5, s.s + Math.max(70, s.v * 6)); const f = r.frame(this.flyS, this.origin), tun = r.tunnel(this.flyS), T = r.tracksAt(this.flyS), st = r.stations.find(x => x.plats.some(p => this.flyS > p[0] && this.flyS < p[1])); let d = tun ? 2.2 : T[T.length - 1] + 6 + Math.random() * 4; if (st) { const p = [...st.plats].filter(p => this.flyS > p[0] && this.flyS < p[1]).sort((a, b) => Math.min(Math.abs(a[2]), Math.abs(a[3])) - Math.min(Math.abs(b[2]), Math.abs(b[3])))[0]; d = p[2] + p[3] > 0 ? p[2] + .75 : p[3] - .75; } this.flyP.copy(f.p).addScaledVector(f.r, d); const g = this.terrain?.height(this.flyP.x + this.origin.x, this.flyP.z + this.origin.z); this.flyP.y = st || tun || g == null ? f.p.y + 2.4 : Math.max(f.p.y + 1.6, g - this.origin.y + 1.9); }
       const f = r.frame(Math.max(0, s.s - 12), this.origin); c.position.copy(this.flyP); c.lookAt(f.p.add(new V3(0, 1.8, 0))); const dist = c.position.distanceTo(f.p); fov = THREE.MathUtils.clamp(2 * Math.atan(9 / dist) * 57.3, 14, 58);
     }
     const target = this.cam === 0 || this.cam === 3 ? fov / Math.max(.8, this.zoom) : fov; if (Math.abs(c.fov - target) > .05) { c.fov = target; c.updateProjectionMatrix(); } this.sky.dome.position.copy(c.position);
@@ -105,5 +125,5 @@ export class Game {
     t.s -= (r.metro ? 12 : 21) * dt; const l = find(t.s); if (Number.isNaN(l) || t.s < this.sim.s - 500 || t.s < t.m.length || Math.abs(l - t.lat) > 2) { t.on = false; t.wait = r.metro ? 55 : 90; for (const c of t.m.cars) c.group.visible = false; return; }
     t.lat += (l - t.lat) * Math.min(1, dt * 2); this.place(t.m, t.s, () => t.lat, -1, 0); if (this.spins++ % 3 === 0) t.m.update(dt * 3, { ...this.state(Math.max(this.under, this.sky.night)), speed: (r.metro ? 12 : 21) * 3.6 });
   }
-  dispose() { cancelAnimationFrame(this.raf); removeEventListener('resize', this.resize); this.audio?.dispose(); this.rail?.dispose(); this.terrain?.dispose(); this.model?.dispose(); this.traffic?.m.dispose(); this.sky?.dispose(); this.post?.dispose(); this.renderer.dispose(); }
+  dispose() { cancelAnimationFrame(this.raf); removeEventListener('resize', this.resize); this.audio?.dispose(); this.rail?.dispose(); this.terrain?.dispose(); this.model?.dispose(); this.traffic?.m.dispose(); this.sky?.dispose(); this.post?.dispose(); this.rain?.dispose(); this.renderer.dispose(); }
 }

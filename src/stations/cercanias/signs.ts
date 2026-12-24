@@ -9,7 +9,7 @@ const FONT = '"Helvetica Neue",Helvetica,Arial,sans-serif', INK = '#1d2126', RED
 type G = CanvasRenderingContext2D;
 const R = (x: number, y: number, w: number, h: number): UV => [(x + 1) / 1024, (y + 1) / 1024, (x + w - 1) / 1024, (y + h - 1) / 1024];
 export const U = {
-  name: R(0, 0, 1024, 150), map: R(0, 152, 1024, 216), exit: R(0, 370, 512, 116), via: [0, 1, 2, 3].map(i => R(512 + i * 128, 370, 128, 116)), stop5: R(0, 490, 128, 136), stop10: R(128, 490, 128, 136), lift: R(256, 490, 128, 136), nocross: R(384, 490, 128, 136),
+  name: R(0, 0, 1024, 150), map: R(0, 152, 1024, 216), exit: R(0, 370, 512, 116), via: Array.from({ length: 16 }, (_, i) => R(512 + (i % 8) * 64, 370 + (i >> 3) * 58, 64, 58)), stop5: R(0, 490, 128, 136), stop10: R(128, 490, 128, 136), lift: R(256, 490, 128, 136), nocross: R(384, 490, 128, 136),
   facade: R(512, 490, 512, 136), poster: R(0, 630, 256, 392), zone: R(256, 630, 256, 392), vend: R(512, 630, 256, 392), tick: R(768, 630, 256, 392),
 };
 export function roundel(g: G, x: number, y: number, r: number, bg = RED, fg = '#fff') {
@@ -31,7 +31,7 @@ export function signAtlas(c: StationCtx, lines: string[], scale: number) {
     N.forEach((s, i) => { const X = x0 + i * dx, here = i === c.index; g.fillStyle = here ? RED : '#fff'; g.strokeStyle = here ? RED : INK; g.lineWidth = 3; g.beginPath(); g.arc(X, y, here ? 10 : 7, 0, 7); g.fill(); g.stroke(); g.save(); g.translate(X, y - 14); g.rotate(-.92); g.fillStyle = here ? RED : INK; g.textAlign = 'left'; g.font = `${here ? 700 : 500} 17px ${FONT}`; g.fillText(s, 0, 0, 176); g.restore(); });
     // way out
     g.fillStyle = '#2b3036'; g.fillRect(0, 370, 512, 116); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.moveTo(96, 428); g.lineTo(28, 428); g.moveTo(56, 400); g.lineTo(28, 428); g.lineTo(56, 456); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `700 58px ${FONT}`; g.fillText('Salida', 126, 414); g.font = `400 30px ${FONT}`; g.fillStyle = '#c9ced4'; g.fillText('Way out', 128, 460); pict(g, 'stairs', 340, 384, 80); pict(g, 'lift', 424, 384, 80);
-    for (let i = 0; i < 4; i++) { const x = 512 + i * 128; g.fillStyle = '#2b3036'; g.fillRect(x, 370, 128, 116); g.fillStyle = '#c9ced4'; g.textAlign = 'center'; g.font = `500 24px ${FONT}`; g.fillText('Vía', x + 64, 392); g.fillStyle = '#fff'; g.font = `700 74px ${FONT}`; g.fillText(String(i + 1), x + 64, 446); }
+    for (let i = 0; i < 16; i++) { const x = 512 + (i % 8) * 64, y = 370 + (i >> 3) * 58; g.fillStyle = '#2b3036'; g.fillRect(x, y, 64, 58); g.fillStyle = '#c9ced4'; g.textAlign = 'center'; g.font = `500 13px ${FONT}`; g.fillText('Vía', x + 32, y + 11); g.fillStyle = '#fff'; g.font = `700 38px ${FONT}`; g.fillText(String(i + 1), x + 32, y + 38, 54); }
     // stopping markers
     for (const [i, t] of [[0, '5'], [1, '10']] as [number, string][]) { const x = i * 128; g.fillStyle = INK; g.fillRect(x, 490, 128, 136); g.fillStyle = '#fff'; g.fillRect(x + 7, 497, 114, 122); g.fillStyle = INK; g.textAlign = 'center'; g.font = `700 78px ${FONT}`; g.fillText(t, x + 64, 548); g.font = `700 22px ${FONT}`; g.fillText('COCHES', x + 64, 603, 104); }
     pict(g, 'lift', 256, 490, 128, 136); g.fillStyle = '#fff'; g.fillRect(384, 490, 128, 136); g.strokeStyle = RED; g.lineWidth = 11; g.beginPath(); g.arc(448, 546, 44, 0, 7); g.moveTo(418, 516); g.lineTo(478, 576); g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(448, 520, 7, 0, 7); g.fill(); g.fillRect(442, 529, 12, 26); g.fillRect(436, 554, 7, 22); g.fillRect(453, 554, 7, 22); g.font = `700 13px ${FONT}`; g.fillText('PROHIBIDO EL PASO', 448, 612, 118);
@@ -54,16 +54,16 @@ function pict(g: G, k: 'lift' | 'stairs', x: number, y: number, s: number, h = s
   g.restore();
 }
 /** Next-train board and clock, one canvas per station. */
-export const LU = { board: [0, 0, 1, .6] as UV, clock: [0, .61, .39, 1] as UV, info: [.4, .61, 1, 1] as UV };
+export const LU = { board: [0, 0, 1, .6] as UV, clock: [.004, .614, .19, .996] as UV, info: [.4, .61, 1, 1] as UV };
 export class Board {
-  readonly tex: THREE.CanvasTexture; private g!: G; private last = '';
-  constructor(private c: StationCtx) { this.tex = canvasTex(512, 256, g => { this.g = g; }, { repeat: false, mips: false }); this.set('--:--', ''); }
+  readonly tex: THREE.CanvasTexture; private g!: G; private last = ''; private static now = '08:30';
+  constructor(private c: StationCtx) { this.tex = canvasTex(1024, 512, g => { g.scale(2, 2); this.g = g; }, { repeat: false, mips: false }); this.set(Board.now, ''); }
   set(clock: string, eta: string) {
-    const k = clock + '|' + eta; if (k === this.last) return; this.last = k; const g = this.g, N = this.c.stationNames, dest = this.c.index === this.c.count - 1 ? 'Fin de trayecto' : N[N.length - 1];
+    const k = clock + '|' + eta; if (k === this.last) return; this.last = k; Board.now = clock; const g = this.g, N = this.c.stationNames, dest = this.c.index === this.c.count - 1 ? 'Fin de trayecto' : N[N.length - 1];
     g.fillStyle = '#07090b'; g.fillRect(0, 0, 512, 256); g.textBaseline = 'middle'; g.fillStyle = '#ffb02e'; g.font = '700 23px "Courier New",monospace'; g.textAlign = 'left'; g.fillText('LÍNEA  DESTINO', 12, 20); g.textAlign = 'right'; g.fillText(clock, 500, 20);
     badge(g, this.c.line, 12, 42, 74, 42); g.fillStyle = '#ffc75a'; g.textAlign = 'left'; g.font = '700 33px Arial,sans-serif'; g.fillText(dest, 98, 65, 270); g.textAlign = 'right'; g.fillText(eta || '', 500, 65, 124);
     g.fillStyle = '#ffb02e'; g.font = '21px Arial,sans-serif'; g.textAlign = 'left'; const nx = N.slice(this.c.index + 1, this.c.index + 4).join(' · '); g.fillText(nx ? `Próximas: ${nx}` : 'Gracias por viajar en tren', 12, 108, 488); g.fillStyle = '#d98f1a'; g.fillText('No cruce las vías. Utilice los pasos habilitados', 12, 136, 488);
-    g.fillStyle = '#f4f5f2'; g.fillRect(0, 156, 200, 100); g.save(); g.translate(100, 206); g.fillStyle = '#fff'; g.strokeStyle = '#15181b'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.stroke(); for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.fillStyle = '#15181b'; g.fillRect(-1.5, -43, 3, i % 3 === 2 ? 12 : 7); }
+    g.fillStyle = '#f4f5f2'; g.fillRect(0, 156, 100, 100); g.save(); g.translate(50, 206); g.fillStyle = '#fff'; g.strokeStyle = '#15181b'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.stroke(); for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.fillStyle = '#15181b'; g.fillRect(-1.5, -43, 3, i % 3 === 2 ? 12 : 7); }
     const [h, m] = clock.split(':').map(Number); if (h >= 0) for (const [a, l, w] of [[(h % 12 + m / 60) / 12, 24, 5], [m / 60, 36, 3.4]]) { g.save(); g.rotate(a * Math.PI * 2); g.fillRect(-w / 2, -l, w, l + 6); g.restore(); } g.restore();
     g.fillStyle = '#12304a'; g.fillRect(206, 156, 306, 100); roundel(g, 250, 206, 28); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 26px Arial,sans-serif'; g.fillText('Información', 290, 192); g.font = '20px Arial,sans-serif'; g.fillText('Atención al viajero', 290, 222); this.tex.needsUpdate = true;
   }

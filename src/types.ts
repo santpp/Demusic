@@ -30,10 +30,30 @@ export interface CabState {
   headlights: boolean; cabLight: boolean; wipers: boolean; horn: boolean;
   nextStation: string; distance: number; line: string; destination: string;
   clock: string; aspect: 'green' | 'yellow' | 'red'; night: number; // 0 day .. 1 night or tunnel
+  sys: TrainSystems;
 }
 
-/** Set mesh.userData.action on cab controls so taps on them work. */
-export type CabAction = 'doorsL' | 'doorsR' | 'horn' | 'lights' | 'cabLight' | 'wipers' | 'emergency' | 'lever';
+/**
+ * Everything the driver can operate. Set mesh.userData.action to one of these on every cab control, so a tap works it.
+ * Switch-like controls toggle or step to the next position on each tap.
+ */
+export type CabAction =
+  | 'lever' | 'emergency' | 'horn' | 'hornLow'
+  | 'doorsL' | 'doorsR' | 'doorsClose'          // open or close one side; close both
+  | 'battery' | 'panto' | 'breaker' | 'compressor' | 'reverser' | 'parking'
+  | 'sand' | 'dynamic' | 'cruise'               // sand while held; electric brake on/off; hold the present speed
+  | 'lights' | 'tail' | 'cabLight' | 'deskLight' | 'saloon' | 'wipers' | 'climate'
+  | 'asfa' | 'asfaAck' | 'rearm' | 'vigilance' | 'pedal' // train protection on/off, acknowledge, rearm after a trip; dead-man on/off, press
+  | 'announce' | 'announceDoors';
+
+/** Position of every switch and the state of what it feeds. */
+export interface TrainSystems {
+  battery: boolean; panto: boolean; pantoUp: number; breaker: boolean; compressor: boolean; compressorRunning: boolean;
+  reverser: 1 | 0 | -1; parking: boolean; sand: boolean; dynamic: boolean; cruise: number | null; // km/h
+  head: 0 | 1 | 2; tail: boolean; cabLight: boolean; deskLight: boolean; saloon: 0 | 1 | 2; wipers: 0 | 1 | 2; climate: boolean;
+  asfa: boolean; asfaAlert: boolean; tripped: boolean; vigilance: boolean; vigilanceAlert: boolean;
+  mainRes: number; slipping: boolean;
+}
 
 export interface CarModel {
   /** Origin at the centre of the car on the track centre line, y = 0 at rail top. */
@@ -55,6 +75,8 @@ export interface TrainModel {
   setDoors(side: Side, open: number): void;       // 0 closed .. 1 open, animates leaf positions
   setLights(o: { head: boolean; tail: boolean; interior: number }): void;
   setDestination(line: string, text: string): void;
+  /** 0 lowered .. 1 raised. */
+  setPantograph?(up: number): void;
   update(dt: number, s: CabState): void;          // needles, displays, levers, wheels, wipers
   dispose(): void;
 }

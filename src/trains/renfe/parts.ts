@@ -1,9 +1,9 @@
 // Components shared by the two trains: body sides with openings, doors, bogies, seats, gangways, roof gear.
 import * as THREE from 'three';
 import type { Quality } from '../../types';
-import { Build, E, lin, st, surfPN, uber, type Hole, type Prof, type Style, type Surf, type Uni } from './kit';
+import { Build, E, brk, lin, st, surfPN, uber, type Hole, type Prof, type Style, type Surf, type Uni } from './kit';
 
-type V2 = [number, number];
+type V2 = [number, number]; type V3 = [number, number, number];
 export const C = {
   rubber: st(0x101113, .75), blackGloss: st(0x07080a, .12), steel: st(0xb9bcc0, .28, .95), darkSteel: st(0x4b4d50, .5, .7),
   frame: st(0x34363a, .75, .2, E.under), wheel: st(0x5d5a57, .5, .75, E.under), tread: st(0xc9ccd0, .22, 1), box: st(0x4a4d52, .7, .15, E.under),
@@ -15,12 +15,13 @@ export const C = {
 
 /** One buffer per draw call of a car. */
 export class CarBuf {
-  shell = new Build(); gear = new Build(); saloon = new Build(); glass = new Build(); decal = new Build();
-  addTurned(b: CarBuf) { for (const k of ['shell', 'gear', 'saloon', 'glass', 'decal'] as const) this[k].addTurned(b[k]); return this; }
+  nose = new Build(); shell = new Build(); gear = new Build(); saloon = new Build(); glass = new Build(); decal = new Build();
+  addTurned(b: CarBuf) { for (const k of ['nose', 'shell', 'gear', 'saloon', 'glass', 'decal'] as const) this[k].addTurned(b[k]); return this; }
 }
-export interface Mats { body: THREE.Material; plain: THREE.Material; glass: THREE.Material; decal: THREE.Material }
-export function carMats(u: Uni, atlas: THREE.Texture, q: Quality): Mats {
+export interface Mats { body: THREE.Material; plain: THREE.Material; glass: THREE.Material; decal: THREE.Material; nose?: THREE.Material }
+export function carMats(u: Uni, atlas: THREE.Texture, q: Quality, nose?: THREE.Texture): Mats {
   return {
+    nose: nose ? uber(u, { moves: true, map: nose }) : undefined,
     body: uber(u, { moves: true }), plain: uber(u, { bump: q === 'high' }), glass: uber(u, { glass: true, moves: true, envMapIntensity: 1.25 }),
     decal: uber(u, { moves: true, map: atlas, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
@@ -30,9 +31,9 @@ export function carMeshes(b: CarBuf, m: Mats, name: string): THREE.Group {
   const add = (k: Build, mat: THREE.Material, n: string, order = 0, shadow = false) => {
     if (!k.idx.length) return; const geo = k.geometry(), hasD = !!geo.getAttribute('aD');
     if (!hasD && mat !== m.plain) geo.setAttribute('aD', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 4), 4));
-    const e = new THREE.Mesh(geo, mat); e.name = `${name}-${n}`; e.renderOrder = order; e.castShadow = shadow; e.receiveShadow = n === 'shell' || n === 'gear'; g.add(e);
+    const e = new THREE.Mesh(geo, mat); e.name = `${name}-${n}`; e.renderOrder = order; e.castShadow = shadow; e.receiveShadow = n !== 'saloon' && n !== 'decal'; g.add(e);
   };
-  add(b.shell, m.body, 'shell', 0, true); add(b.gear, m.body, 'gear'); add(b.saloon, m.plain, 'saloon'); add(b.decal, m.decal, 'decal', 1); add(b.glass, m.glass, 'glass', 3);
+  if (m.nose) add(b.nose, m.nose, 'nose', 0, true); add(b.shell, m.body, 'shell', 0, true); add(b.gear, m.body, 'gear'); add(b.saloon, m.plain, 'saloon'); add(b.decal, m.decal, 'decal', 1); add(b.glass, m.glass, 'glass', 3);
   return g;
 }
 
@@ -49,9 +50,10 @@ export const sideSurf = (p: Prof, s: number): Surf => (z, v) => { const [x, y] =
 
 /** Body sides and roof with real window and door openings, seals, glazing, lining and sliding door leaves. */
 export function buildSides(b: CarBuf, sp: SideSpec, q: Quality) {
+  for (const k of [b.nose, b.shell, b.gear, b.saloon]) k.arc = q === 'low' ? 2 : 4;
   const p = sp.prof, hi = q !== 'low', wins: Hole[] = sp.wins.map(w => ({ u0: w.z0, u1: w.z1, v0: p.vy(w.y0), v1: p.vy(w.y1), r: w.r ?? .1 }));
   const drs: Hole[] = sp.doors.map(d => ({ u0: d.z - d.w / 2, u1: d.z + d.w / 2, v0: p.vy(d.y0), v1: p.vy(d.y1), r: .06 }));
-  const vb = p.vy(sp.y0), cut = p.vy(3.0), vs = [...lin(vb, cut, q === 'high' ? 14 : hi ? 9 : 5), ...lin(cut, p.len, q === 'high' ? 22 : hi ? 12 : 7), ...sp.lines.y.map(y => p.vy(y))].filter(v => v >= vb);
+  const vb = p.vy(sp.y0), cut = p.vy(3.0), vs = [...lin(vb, cut, q === 'high' ? 14 : hi ? 7 : 3), ...lin(cut, p.len, q === 'high' ? 22 : hi ? 11 : 6), ...sp.lines.y.map(y => p.vy(y))].filter(v => v >= vb);
   const us = [sp.z0, sp.z1, ...sp.lines.z];
   for (const s of [-1, 1] as const) {
     const S = sideSurf(p, s), out = s > 0 ? -1 : 1;
@@ -127,7 +129,7 @@ export function bellows(b: CarBuf, w: number, y0: number, y1: number, z0: number
 export interface BogieOpt { base: number; r: number; motor: boolean; jacobs?: boolean; frameX: number; q: Quality; color?: Style }
 /** Bogie about its own centre, rail top at y = 0. Real Iberian gauge (1668 mm). */
 export function buildBogie(o: BogieOpt): Build {
-  const b = new Build(), { r, base, frameX: fx } = o, hi = o.q !== 'low', seg = o.q === 'high' ? 36 : hi ? 20 : 12, fr = o.color ?? C.frame, gx = .87;
+  const b = new Build(), { r, base, frameX: fx } = o, hi = o.q !== 'low', XH = o.q === 'high', seg = XH ? 30 : hi ? 18 : 10, fr = o.color ?? C.frame, gx = .87;
   for (const e of [-1, 1]) {
     const z = e * base / 2; b.move = [r, z, 0, 2];
     b.cyl(0, r, z, .085, 2 * fx - .1, 'x', C.axle, hi ? 10 : 6);
@@ -136,8 +138,8 @@ export function buildBogie(o: BogieOpt): Build {
       const pr: V2[] = hi ? [[.0, -.1], [.12, -.1], [.13, -.035], [r - .11, -.02], [r - .07, -.07], [r - .005, -.07], [r, .03], [r + .004, .045], [r + .03, .055], [r + .03, .075], [r - .06, .08], [r - .1, .03], [.14, .02], [.13, .09]] : [[0, -.07], [r, -.07], [r, .05], [r + .03, .06], [r + .03, .08], [.1, .08]];
       const g = new THREE.LatheGeometry(pr.map(p => new THREE.Vector2(...p)), seg); b.geo(g, C.wheel, s * gx, r, z, 0, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2);
       b.geo(new THREE.CylinderGeometry(r + .001, r + .001, .07, seg, 1, true), C.tread, s * (gx + .015), r, z, 0, 0, Math.PI / 2);
-      if (hi) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; b.cyl(s * (gx + .045), r + Math.cos(a) * .2, z + Math.sin(a) * .2, .022, .03, 'x', C.darkSteel, 5); }
-      if (hi && !o.motor) for (const x of [.28, .5]) { b.cyl(s * x, r, z, .3, .06, 'x', C.darkSteel, 18); }
+      if (XH) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; b.cyl(s * (gx + .045), r + Math.cos(a) * .2, z + Math.sin(a) * .2, .022, .03, 'x', C.darkSteel, 5); }
+      if (XH && !o.motor) for (const x of [.28, .5]) { b.cyl(s * x, r, z, .3, .06, 'x', C.darkSteel, XH ? 18 : 10); }
     }
     if (hi) { b.cyl(0, r, z + e * 0, .105, .25, 'x', C.axle, 10); }
     b.move = [0, 0, 0, 0];
@@ -145,8 +147,8 @@ export function buildBogie(o: BogieOpt): Build {
       const x = s * fx;
       b.rbox(x, r, z, .22, .3, .34, .05, fr, hi ? 2 : 1); b.cyl(x + s * .13, r, z, .12, .06, 'x', C.box, 12);
       if (hi) {
-        for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * Math.PI * 2; b.cyl(x + s * .165, r + Math.cos(a) * .08, z + Math.sin(a) * .08, .015, .02, 'x', C.steel, 6); }
-        for (const d of [-1, 1]) { const sz = z + d * .27; for (let i = 0; i < 4; i++) b.cyl(x, r - .02 + i * .055, sz, .095 - (i % 2) * .018, .055, 'y', C.spring, 9); b.cbox(x, r - .075, sz, .24, .05, .22, fr); }
+        if (XH) for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * Math.PI * 2; b.cyl(x + s * .165, r + Math.cos(a) * .08, z + Math.sin(a) * .08, .015, .02, 'x', C.steel, 6); }
+        for (const d of [-1, 1]) { const sz = z + d * .27; if (XH) for (let i = 0; i < 4; i++) b.cyl(x, r - .02 + i * .055, sz, .095 - (i % 2) * .018, .055, 'y', C.spring, 9); else b.cyl(x, r + .06, sz, .09, .22, 'y', C.spring, 7, .09, true); b.cbox(x, r - .075, sz, .24, .05, .22, fr); }
         b.rod([x + s * .1, r + .02, z + e * .28], [x + s * .1, r + .42, z + e * .34], .035, C.darkSteel, 7); // axle damper
       }
     }
@@ -174,7 +176,7 @@ export function bogieMesh(geo: THREE.BufferGeometry, m: Mats, z: number): { grou
 /** Rows of underframe cases between two z positions, with lids, handles and louvres. */
 export function underframe(b: CarBuf, z0: number, z1: number, w: number, y0: number, y1: number, q: Quality, seed = 1) {
   const g = b.gear; let r = seed * 7919; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  g.box(-.35, y1 - .1, z0 - .2, .35, y1 + .15, z1 + .2, C.frame);
+  g.box(-.35, y1 - .1, z0 - .2, .35, y1 + .08, z1 + .2, C.frame);
   for (const s of [-1, 1]) for (let z = z0; z < z1 - .5;) {
     const l = Math.min(.7 + rnd() * 1.5, z1 - z), h = (y1 - y0) * (.72 + rnd() * .28), x = s * w / 2, zc = z + l / 2 - .04, d = .75;
     g.rbox(x - s * d / 2, y1 - h / 2, zc, d, h, l - .1, .035, C.box, 1);
@@ -187,19 +189,34 @@ export function underframe(b: CarBuf, z0: number, z1: number, w: number, y0: num
   if (q !== 'low') for (const s of [-1, 1]) g.rod([s * .42, y1 + .02, z0 - .8], [s * .42, y1 + .02, z1 + .8], .03, C.darkSteel, 6);
 }
 
-/** Single-arm pantograph raised so the collector touches wireY. */
-export function pantograph(k: Build, z: number, y0: number, wireY = 5.3, dir = 1, q: Quality = 'high') {
-  const red = st(0xa3281f, .5, .2), S = q === 'low' ? 4 : 7, top = wireY - .07, H = top - y0 - .22;
+/** Single-arm pantograph. The frame and, when `fixed`, a folded arm go into k; otherwise pantographArm() supplies a moving arm. */
+export function pantograph(k: Build, z: number, y0: number, dir: number, q: Quality, fixed: boolean) {
+  const red = st(0xa3281f, .5, .2), S = q === 'low' ? 4 : 7;
   for (const sx of [-1, 1]) for (const e of [-1, 1]) { for (let i = 0; i < 3; i++) k.cyl(sx * .55, y0 + .04 + i * .055, z + e * .62, .07 - (i % 2) * .02, .055, 'y', C.insul, 8); }
   for (const sx of [-1, 1]) k.rod([sx * .55, y0 + .22, z - .7], [sx * .55, y0 + .22, z + .7], .03, red, S); for (const e of [-1, 1]) k.rod([-.55, y0 + .22, z + e * .62], [.55, y0 + .22, z + e * .62], .03, red, S);
-  const hinge: [number, number, number] = [0, y0 + .28, z - dir * .55], knee: [number, number, number] = [0, y0 + .22 + H * .46, z + dir * 1.02], head: [number, number, number] = [0, top - .08, z - dir * .1];
-  k.rod([-.3, y0 + .28, hinge[2]], [.3, y0 + .28, hinge[2]], .045, red, S); k.rod(hinge, knee, .042, red, S); k.rod([.12, y0 + .3, z - dir * .3], [.05, knee[1] - .1, knee[2] - dir * .02], .016, C.steel, 5);
-  for (const sx of [-1, 1]) k.rod([sx * .08, knee[1], knee[2]], [sx * .28, head[1], head[2]], .024, red, S); k.rod([-.1, knee[1], knee[2]], [.1, knee[1], knee[2]], .05, red, S); k.rod([-.3, head[1], head[2]], [.3, head[1], head[2]], .022, red, S);
+  const h = z - dir * .55; k.rod([-.55, y0 + .28, h], [.55, y0 + .28, h], .045, red, S); k.rbox(0, y0 + .2, z - dir * .2, .22, .14, .5, .03, C.box, 1);
+  if (fixed) { const p = pantoPose(z, y0, dir, 0); [lowerArm, upperArm, panHead].forEach((f, i) => k.at(0, p[i][0], p[i][1], () => f(k, q), p[i][2])); }
+}
+const L1 = 1.63, L2 = 1.235, WIRE = 5.3;
+/** [y, z, tilt] of lower arm, upper arm and head for up = 0 folded .. 1 at the wire: a two-bar linkage whose head rises almost straight. */
+function pantoPose(z: number, y0: number, dir: number, up: number): [number, number, number][] {
+  const hy = y0 + .28, hz = z - dir * .55, ty = y0 + .4 + (WIRE - .15 - y0 - .4) * up, tz = z - dir * .1, dy = ty - hy, dz = (tz - hz) * dir, D = Math.hypot(dy, dz);
+  const base = Math.atan2(dy, dz), a = base - Math.acos(THREE.MathUtils.clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1)), a1 = Math.max(a, .06), ky = hy + Math.sin(a1) * L1, kz = Math.cos(a1) * L1, b = Math.atan2(ty - ky, dz - kz);
+  return [[hy, hz, -a1 * dir + (dir < 0 ? Math.PI : 0)], [ky, hz + kz * dir, -b * dir + (dir < 0 ? Math.PI : 0)], [ky + Math.sin(b) * L2, hz + dir * (kz + Math.cos(b) * L2), 0]];
+}
+const PRED = st(0xa3281f, .5, .2);
+const lowerArm = (k: Build, q: Quality) => { const S = q === 'low' ? 4 : 7; k.rod([0, 0, 0], [0, 0, L1], .042, PRED, S, false); if (q !== 'low') k.rod([.1, .03, .2], [.06, .05, L1 - .06], .014, C.steel, 5); k.rod([-.1, 0, L1], [.1, 0, L1], .05, PRED, S, false); };
+const upperArm = (k: Build, q: Quality) => { const S = q === 'low' ? 4 : 7; for (const sx of [-1, 1]) k.rod([sx * .08, 0, 0], [sx * .28, 0, L2], .024, PRED, S); k.rod([-.3, 0, L2], [.3, 0, L2], .022, PRED, S); };
+const panHead = (k: Build, q: Quality) => {
   for (const e of [-1, 1]) {
-    const zz = head[2] + e * .16; k.rod([-.28, head[1], head[2]], [-.28, top, zz], .014, C.darkSteel, 5); k.rod([.28, head[1], head[2]], [.28, top, zz], .014, C.darkSteel, 5);
-    k.cbox(0, top + .035, zz, 1.1, .04, .045, st(0x2b2b2d, .5, .3)); k.cbox(0, top + .005, zz, 1.2, .025, .05, C.alu);
-    k.tube([[-.98, top - .22, zz], [-.86, top - .06, zz], [-.6, top + .02, zz]], .014, C.alu, 5, 8); k.tube([[.98, top - .22, zz], [.86, top - .06, zz], [.6, top + .02, zz]], .014, C.alu, 5, 8);
+    const zz = e * .16; for (const x of [-.28, .28]) k.rod([x, 0, 0], [x, .08, zz], .014, C.darkSteel, 5); k.cbox(0, .13, zz, 1.1, .04, .045, st(0x2b2b2d, .5, .3)); k.cbox(0, .1, zz, 1.2, .025, .05, C.alu);
+    for (const sx of [-1, 1]) k.tube([[sx * .98, -.12, zz], [sx * .86, .04, zz], [sx * .6, .105, zz]], .014, C.alu, 5, q === 'low' ? 4 : 8);
   }
+};
+/** Moving arm: three rigid parts placed by set(up). */
+export function pantographArm(group: THREE.Group, m: Mats, z: number, y0: number, dir: number, q: Quality): (up: number) => void {
+  const p = [lowerArm, upperArm, panHead].map((f, i) => { const k = new Build(); f(k, q); const e = new THREE.Mesh(k.geometry(), m.plain); e.name = `panto-${i}`; e.rotation.order = 'XYZ'; group.add(e); return e; });
+  const set = (up: number) => pantoPose(z, y0, dir, THREE.MathUtils.clamp(up, 0, 1)).forEach(([y, zz, r], i) => { p[i].position.set(0, y, zz); p[i].rotation.x = r; }); set(1); return set;
 }
 
 export interface SeatSty { shell: Style; pad: Style; accent: Style }
@@ -208,6 +225,7 @@ export function seat(k: Build, x: number, y: number, z: number, dir: -1 | 1, n: 
   k.at(x, y, z, () => {
     const W = .45, tw = n * W;
     if (q === 'low') { k.cbox(0, .4, 0, tw, .1, .44, sty.pad); k.cbox(0, .78, .24, tw, .72, .08, sty.pad); return; }
+    if (q === 'medium') { for (let i = 0; i < n; i++) { const cx = (i - (n - 1) / 2) * W; k.cbox(cx, .43, -.02, W - .03, .08, .44, sty.pad, 'y'); k.at(cx, .76, .235, () => k.cbox(0, 0, 0, W - .035, .62, .05, sty.pad, 'yZ'), -.14); k.rbox(cx, 1.12, .29, W - .09, .17, .06, .028, sty.accent, 1, -.14); } k.at(0, .76, .285, () => k.cbox(0, 0, 0, tw, .9, .035, sty.shell), -.14); k.cbox(0, .36, 0, tw, .06, .46, sty.shell); return; }
     for (let i = 0; i < n; i++) {
       const cx = (i - (n - 1) / 2) * W;
       k.rbox(cx, .43, -.02, W - .03, .09, .44, .03, sty.pad, 1); k.rbox(cx, .76, .235, W - .035, .62, .055, .025, sty.pad, 1, -.14); k.rbox(cx, 1.12, .29, W - .09, .17, .06, .028, sty.accent, 1, -.14);
@@ -221,7 +239,7 @@ export const pole = (k: Build, x: number, z: number, y0: number, y1: number, s: 
 /** Floor, ceiling panels and light strips. */
 export function saloonBox(k: Build, o: { prof: Prof; z0: number; z1: number; floor: number; top: number; ceil: number; t: number; strips: number[]; stripW: number; ceilStyle: Style; q: Quality }) {
   const xw = o.prof.xy(o.top) - o.t, xf = o.prof.xy(o.floor + .05) - o.t + .02;
-  const pts: V2[] = [[xw, o.top], [xw - .1, o.top + (o.ceil - o.top) * .45], [xw - .34, o.ceil - .05], [xw - .55, o.ceil], [0, o.ceil]];
+  const pts: V2[] = [[xw + .012, o.top - .03], [xw - .1, o.top + (o.ceil - o.top) * .45], [xw - .34, o.ceil - .05], [xw - .55, o.ceil], [0, o.ceil]];
   k.quad([-xf, o.floor, o.z1], [xf, o.floor, o.z1], [xf, o.floor, o.z0], [-xf, o.floor, o.z0], C.floor);
   for (const s of [-1, 1]) for (let i = 0; i + 1 < pts.length; i++) { const [a, c] = [pts[i], pts[i + 1]], f = (z: number, p: V2): [number, number, number] => [s * p[0], p[1], z]; s > 0 ? k.quad(f(o.z0, a), f(o.z1, a), f(o.z1, c), f(o.z0, c), o.ceilStyle) : k.quad(f(o.z1, a), f(o.z0, a), f(o.z0, c), f(o.z1, c), o.ceilStyle); }
   for (const x of o.strips) k.box(x - o.stripW / 2, o.ceil - .025, o.z0 + .2, x + o.stripW / 2, o.ceil + .01, o.z1 - .2, C.strip, 'Y');
@@ -250,3 +268,22 @@ export function decal(k: Build, S: Surf, out: 1 | -1, u: number, v: number, w: n
   k.patch(S, lin(u0, u0 + w, Math.max(1, Math.min(6, Math.round(w / .3)))), lin(v0, v0 + h, 2), { out, off, style: s, uvf: (a, b) => { const t = (a - u0) / w; return [r[0] + (r[2] - r[0]) * (mirror ? 1 - t : t), r[1] + (r[3] - r[1]) * (b - v0) / h]; } });
 }
 export const sideDecal = (k: Build, p: Prof, s: number, z: number, y: number, w: number, h: number, r: [number, number, number, number], sty?: Style) => decal(k, sideSurf(p, s), s > 0 ? -1 : 1, z, p.vy(y), w, h, r, s > 0, sty);
+export const loft = (k: Build, a: V2[], za: number, b: V2[], zb: number, s: Style) => { for (let i = 0; i + 1 < a.length; i++) k.quad([...a[i], za] as V3, [...a[i + 1], za] as V3, [...b[i + 1], zb] as V3, [...b[i], zb] as V3, s); };
+/** Ribbed roof fairings with fans. cabEnd slopes the first one down onto the roof P. */
+export function roofGear(b: CarBuf, P: Prof, segs: V2[], q: Quality, cabEnd: boolean, narrow = false) {
+  const k = b.gear, hi = q !== 'low', wide: V2[] = [[1.24, 3.5], [1.2, 3.74], [1.1, 3.98], [.94, 4.2], [.86, 4.235], [-.86, 4.235], [-.94, 4.2], [-1.1, 3.98], [-1.2, 3.74], [-1.24, 3.5]], sec = narrow ? wide.map(([x, y]) => [x * .84, Math.max(3.72, y + .05)] as V2) : wide, KX = narrow ? .84 : 1, KY = narrow ? .05 : 0, body = st(narrow ? 0x3f4347 : 0x565b60, .6, 0, E.under), rib = st(0x2f3337, .7);
+  segs.forEach(([a, c], i) => {
+    const slope = cabEnd && i === 0; if (slope) { const f = sec.map(([x, y]) => { const w = Math.min(Math.abs(x), 1.2); return [Math.sign(x) * w * .98, Math.max(P.at(P.len - w * 1.02)[1] - .02, y < 3.6 ? 3.5 : 0)] as V2; }); loft(k, f, a - .85, sec, a, body); } else k.prism(sec, a, a + .02, body);
+    k.prism(sec, a, c, body, false); const n = Math.round((c - a) / (q === 'high' ? .16 : .32));
+    if (hi) for (const s of [-1, 1]) for (let j = 0; j < (q === 'high' ? 5 : 3); j++) { const t0 = .12 + j * (q === 'high' ? .165 : .27), p0 = [(1.2 + (1.1 - 1.2) * t0) * KX, 3.74 + KY + .24 * t0], p1 = [(1.1 + (.94 - 1.1) * t0) * KX, 3.98 + KY + .22 * t0]; for (const p of [p0, p1]) { k.box(Math.min(s * (p[0] + .006), s * (p[0] - .05)), p[1], a + .12, Math.max(s * (p[0] + .006), s * (p[0] - .05)), p[1] + .016, c - .12, rib); } }
+    if (q === 'high') for (const s of [-1, 1]) for (let j = 1; j < n; j += 4) { const z = a + (c - a) * j / n; k.quad([s * 1.207 * KX, 3.74 + KY, z + s * .012], [s * 1.207 * KX, 3.74 + KY, z - s * .012], [s * .952 * KX, 4.205 + KY, z - s * .012], [s * .952 * KX, 4.205 + KY, z + s * .012], body); }
+    for (let z = a + .8; z < c - .5; z += 1.7) { if (q === 'high' || hi && z < a + 1) { k.rbox(0, 4.245 + KY, z, 1.2, .05, 1.2, .02, st(0xa3a8ab, .6, .1, E.under), 1); for (const s of [-1, 1]) { k.cyl(s * .3, 4.275 + KY, z, .24, .02, 'y', C.frame, 20); k.cyl(s * .3, 4.29 + KY, z, .2, .01, 'y', C.dark, 20); } } }
+  });
+}
+
+/** Panel joints, access flaps, door buttons and door warning lamps. */
+export function doorDetail(b: CarBuf, P: Prof, s: -1 | 1, z0: number, z1: number, doors: number[]) {
+  const S = sideSurf(P, s), out = s > 0 ? -1 : 1;
+  for (const d of doors) { for (const t of [-1.0, 1.0]) b.gear.patch(S, [d + t - .003, d + t + .003], brk([P.vy(.6), P.vy(1.1), P.vy(1.7)], 0, 99), { out, off: .0015, style: st(0x9da1a3, .5) }); const [x, y] = P.at(P.vy(1.55)); b.gear.move = [s, .65 * .98, s > 0 ? 1 : 0, 1]; b.gear.cyl(s * (x + .004), y, d + .12, .032, .014, 'x', C.alu, 18); b.gear.cyl(s * (x + .012), y, d + .12, .023, .012, 'x', st(0x37c257, .3, 0, E.strip, .35), 16); b.gear.move = [0, 0, 0, 0]; const [X2] = P.at(P.vy(3.06)); b.gear.cyl(s * X2, 3.06, d, .028, .02, 'x', st(0xd23018, .3, 0, s > 0 ? E.lDoorR : E.lDoorL, .8), 12); }
+          for (let z = z0 + 1.2; z < z1 - 1.6; z += 1.45) b.gear.ring(S, { u0: z, u1: z + 1.1, v0: P.vy(.6), v1: P.vy(.78), r: .015 }, { in: 0, off: .002 }, { in: .006, off: .002 }, st(0x3a3e41, .6), out, 2, 1); 
+}

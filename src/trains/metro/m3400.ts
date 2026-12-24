@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CabState, CarModel, Quality, TrainDef, TrainModel } from '../../types';
 import { baked, canvasTex, Geo, lit, rhombus, type BakedMat } from './geo';
-import { bogie, DOOR, glassPanes, hx, lamps, layout, leaf, noseShell, saloon, saloonBake, shell, under, wheelset, type Layout } from './body';
+import { bogie, DOOR, glassPanes, hx, lamps, layout, leaf, noseShell, noseTrim, saloon, saloonBake, shell, under, wheelset, type Layout } from './body';
 import { buildCab, EYE } from './cab';
 
 /** Static decals: logo, fleet numbers, notices. */
@@ -37,22 +37,21 @@ export const m3400: TrainDef = {
   perf: { massKg: 104000, powerW: 1.6e6, maxSpeedKmh: 70, accel: 1.05, serviceBrake: 1.0, emergencyBrake: 1.25, jerk: .8 },
   build(q: Quality): TrainModel {
     const low = q === 'low', trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(x: T) => (trash.push(x), x);
-    const paint = keep(lit({ rough: .32, metal: .05, low })), dark = keep(lit({ rough: .7, metal: .25, low, side: THREE.DoubleSide })), inside = keep(baked({ rough: .55, level: 1, real: .15, low }));
+    const paint = keep(lit({ rough: .32, metal: .05, low, level: .3, hall: true })), dark = keep(lit({ rough: .7, metal: .25, low, level: .14, hall: true, side: THREE.DoubleSide })), inside = keep(baked({ rough: .55, level: 1, real: .15, low }));
     const glass = keep(new THREE.MeshStandardMaterial({ color: 0x0b1216, transparent: true, opacity: .3, roughness: .06, metalness: .1, envMapIntensity: 1.3, depthWrite: false })), screen = keep(glass.clone()); screen.opacity = .13;
     const dt = keep(decals()), decal = keep(new THREE.MeshStandardMaterial({ map: dt, vertexColors: true, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, emissive: 0xffffff, emissiveMap: dt, emissiveIntensity: .25 }));
     decal.color.setScalar(2);
     const door = keep(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .35, metalness: .05, side: THREE.FrontSide }));
-    door.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 2.0;').replace('#include <emissivemap_fragment>', 'if (vColor.a > .5) totalEmissiveRadiance += diffuseColor.rgb * .22;'); };
+    const doorGlow = { value: .22 }; door.onBeforeCompile = s => { s.uniforms.uGlow = doorGlow; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uGlow;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 2.0;').replace('#include <emissivemap_fragment>', 'if (vColor.a > .5) totalEmissiveRadiance += diffuseColor.rgb * uGlow;'); };
     // LED atlas: front destination on top, next stop strip below
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c2 = cv.getContext('2d')!, led = keep(new THREE.CanvasTexture(cv)); led.colorSpace = THREE.SRGBColorSpace; led.anisotropy = 4;
     const ledM = keep(new THREE.MeshBasicMaterial({ map: led })); ledM.color.setScalar(1.5);
-    let line = '2', dest = 'Cuatro Caminos', next = '', key = '';
+    let glow = .3, out = 999, line = '2', dest = 'Cuatro Caminos', next = '', key = '';
     const leds = () => { const k = line + dest + next; if (k === key) return; key = k; c2.fillStyle = '#060504'; c2.fillRect(0, 0, 512, 128); c2.textBaseline = 'middle'; c2.fillStyle = '#ffa21a'; c2.font = 'bold 46px Arial Narrow,Arial'; c2.textAlign = 'left'; c2.fillText(line.replace(/\D/g, '') || line, 14, 33, 60); c2.textAlign = 'center'; c2.fillText(dest, 286, 33, 420); c2.fillStyle = '#ff4a28'; c2.font = 'bold 40px Arial Narrow,Arial'; c2.fillText(next ? 'Próxima: ' + next : dest, 256, 97, 490); c2.globalAlpha = .35; c2.fillStyle = '#000'; for (let i = 0; i < 512; i += 4) c2.fillRect(i, 0, 1, 128); for (let i = 0; i < 128; i += 4) c2.fillRect(0, i, 512, 1); c2.globalAlpha = 1; led.needsUpdate = true; }; leds();
-
     const mk = (b: (g: Geo) => void, bake = false) => { const g = new Geo(); if (bake) g.bake = saloonBake; b(g); return keep(g.build()); };
-    const LE = layout(true), LM = layout(false), set = (l: Layout) => { const w = new Geo(), s = mk(g => { shell(g, l); if (l.cab) noseShell(g, w); }); return { l, s, w: l.cab ? keep(w.build()) : null, u: mk(g => under(g, l, l.cab, low)), i: mk(g => saloon(g, l, low), true), g: mk(g => glassPanes(g, l)) }; };
+    const LE = layout(true), LM = layout(false), set = (l: Layout) => { const w = new Geo(), s = mk(g => { shell(g, l); if (l.cab) noseShell(g, w, false, q === 'high' ? 3 : 1); }); return { l, s, w: l.cab ? keep(w.build()) : null, u: mk(g => { under(g, l, l.cab, low); if (l.cab) noseTrim(g, low ? 1 : 3); }), i: mk(g => saloon(g, l, low), true), g: mk(g => glassPanes(g, l)) }; };
     const E = set(LE), M = set(LM), headFrame = mk(g => lamps(new Geo(), g, false)), headG = mk(g => lamps(g, new Geo(), false)), tailG = mk(g => lamps(g, new Geo(), true));
-    const bg = mk(g => bogie(g, low)), wg = mk(g => wheelset(g, low)), lg = new Geo(); leaf(lg); const lgeo = keep(lg.build()); { const c = lgeo.getAttribute('color'), t = lgeo.getAttribute('uv'), a = new Uint16Array(c.count * 4); for (let i = 0; i < c.count; i++) a.set([c.getX(i) * 65535, c.getY(i) * 65535, c.getZ(i) * 65535, t.getX(i) * 65535], i * 4); lgeo.setAttribute('color', new THREE.BufferAttribute(a, 4, true)); lgeo.deleteAttribute('uv'); }
+    const bg = mk(g => { bogie(g, low); if (low) for (const z of [-1, 1]) g.pos(0, .42, z, () => wheelset(g, low)); }), wg = mk(g => wheelset(g, low)), lg = new Geo(); leaf(lg); const lgeo = keep(lg.build()); { const c = lgeo.getAttribute('color'), t = lgeo.getAttribute('uv'), a = new Uint16Array(c.count * 4); for (let i = 0; i < c.count; i++) a.set([c.getX(i) * 65535, c.getY(i) * 65535, c.getZ(i) * 65535, t.getX(i) * 65535], i * 4); lgeo.setAttribute('color', new THREE.BufferAttribute(a, 4, true)); lgeo.deleteAttribute('uv'); }
     const ledGeo = (l: Layout) => mk(g => { const F: R4 = [0, .5, 1, 1], Nx: R4 = [0, 0, 1, .5]; if (l.cab) g.quad([.56, 2.79, -7.27], [-.56, 2.79, -7.27], [-.56, 2.93, -7.25], [.56, 2.93, -7.25], [.5, .5, .5], F); const z = l.cab ? -5.32 : -l.L / 2 + .24, e = l.L / 2 - .24; g.quad([-.42, 2.8, z], [.42, 2.8, z], [.42, 2.9, z], [-.42, 2.9, z], [.5, .5, .5], Nx); g.quad([.42, 2.8, e], [-.42, 2.8, e], [-.42, 2.9, e], [.42, 2.9, e], [.5, .5, .5], Nx); for (const s of [-1, 1]) { const x = hx(2.62) - .03; const zc = l.holes.find(h => h.kind === 'win')!, a = (zc.z0 + zc.z1) / 2, w = .45; g.quad([s * x, 2.57, a + s * w], [s * x, 2.57, a - s * w], [s * (x - .008), 2.69, a - s * w], [s * (x - .008), 2.69, a + s * w], [.5, .5, .5], F); } });
     const ledE = ledGeo(LE), ledMid = ledGeo(LM);
     const headM = keep(new THREE.MeshBasicMaterial({ vertexColors: true })), tailM = keep(new THREE.MeshBasicMaterial({ vertexColors: true })); tailM.color.setScalar(.2);
@@ -65,7 +64,7 @@ export const m3400: TrainDef = {
       add(mk(g => carDecals(g, l, i, low)), decal).renderOrder = 1; add(i % 3 ? ledMid : ledE, ledM);
       if (i % 3 === 0) { add(headFrame, dark); add(rev ? tailG : headG, rev ? tailM : headM); }
       const dm = new THREE.InstancedMesh(lgeo, door, l.doors.length * 4); dm.renderOrder = 2; dm.frustumCulled = false; body.add(dm); doors.push({ m: dm, l, flip: rev });
-      const pz: [number, number] = l.cab ? [-4.75, 4.85] : [-4.85, 4.85], pv: [number, number] = rev ? [-pz[1], -pz[0]] : pz, bogies = pv.map(z => { const b = new THREE.Group(); b.position.z = z; add(bg, dark, b); const w = new THREE.InstancedMesh(wg, dark, 2); w.frustumCulled = false; b.add(w); wheels.push(w); group.add(b); return { group: b, z }; });
+      const pz: [number, number] = l.cab ? [-4.75, 4.85] : [-4.85, 4.85], pv: [number, number] = rev ? [-pz[1], -pz[0]] : pz, bogies = pv.map(z => { const b = new THREE.Group(); b.position.z = z; add(bg, dark, b); group.add(b); if (low) return { group: b, z }; const w = new THREE.InstancedMesh(wg, dark, 2); w.frustumCulled = false; b.add(w); wheels.push(w); return { group: b, z }; });
       cars.push({ group, length: l.L, pivots: pv, bogies });
     }
     const cab = buildCab(low); cars[0].group.add(cab.group);
@@ -77,7 +76,7 @@ export const m3400: TrainDef = {
       setDoors(side, o) { place(side < 0 ? 0 : 1, Math.min(1, Math.max(0, o))); },
       setLights(o) { headM.color.setScalar(o.head ? 3 : .15); tailM.color.setScalar(o.tail ? 1.6 : .12); (inside as BakedMat).userData.level.value = .06 + o.interior * 1.0; decal.emissiveIntensity = .05 + o.interior * .22; },
       setDestination(l, t) { line = l; dest = t; leds(); },
-      update(d, s: CabState) { if (s.speed) { ang = (ang + s.speed / 3.6 * d / .42) % (Math.PI * 2); spin(); } if (next !== s.nextStation) { next = s.nextStation; leds(); } cab.update(d, s); },
+      update(d, s: CabState) { { out = s.speed < .5 && s.distance < 6 ? 0 : out + s.speed / 3.6 * d; const near = s.distance < 62 || out < 62 ? .85 : .05; glow += (near - glow) * Math.min(1, d * Math.max(.6, s.speed / 14)); (paint as BakedMat).userData.level.value = glow; (dark as BakedMat).userData.level.value = glow * .45; doorGlow.value = .16 + glow * .5; } if (s.speed) { ang = (ang + s.speed / 3.6 * d / .42) % (Math.PI * 2); spin(); } if (next !== s.nextStation) { next = s.nextStation; leds(); } cab.update(d, s); },
       dispose() { trash.forEach(t => t.dispose()); cab.dispose(); wheels.forEach(w => w.dispose()); doors.forEach(d => d.m.dispose()); },
     };
   },

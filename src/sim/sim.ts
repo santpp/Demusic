@@ -1,4 +1,5 @@
 import type { Side, StationData, TrainDef } from '../types';
+import { Systems } from './systems';
 import type { Route } from '../world/route';
 
 /** Minutes after departure at each stop. Cercanías: Renfe timetable. Metro: running times estimated from distance. */
@@ -11,13 +12,13 @@ const TIMES: Record<string, number[]> = {
 const G = 9.81, MARGIN = 5, STOP_WINDOW = 8;
 export interface Stop { st: StationData; stop: number; side: Side; due: number; state: 'ahead' | 'served' | 'missed'; error?: number }
 export interface Signal { s: number; exitOf: number; aspect: 'green' | 'yellow' | 'red' }
-export type SimEvent = { type: 'depart' | 'arrive' | 'doorsOpen' | 'doorsClose' | 'doorsReady' | 'overspeed' | 'emergency' | 'missed' | 'approach' | 'end' | 'spad'; stop?: Stop; error?: number };
+export type SimEvent = { type: 'depart' | 'arrive' | 'doorsOpen' | 'doorsClose' | 'doorsReady' | 'overspeed' | 'emergency' | 'missed' | 'approach' | 'end' | 'spad' | 'wrongSide'; stop?: Stop; error?: number };
 
 export class Sim {
   s: number; v = 0; lever = 0; effort = 0; accel = 0; emergency = false; auto = false;
   doors: [number, number] = [0, 0]; private doorWant: [boolean, boolean] = [false, false];
   time: number; readonly t0: number; stops: Stop[]; next: number; dwell = 0; overspeed = false; private overT = 0; finished = false; score = 100;
-  signals: Signal[] = []; private announced = -1; private emitted: SimEvent[] = [];
+  readonly sys = new Systems(this); signals: Signal[] = []; private announced = -1; private emitted: SimEvent[] = [];
   constructor(readonly route: Route, readonly train: TrainDef, readonly length: number, start: number, clock: number) {
     const base = TIMES[route.d.id]?.map(m => m * 60) ?? (() => { let t = 0; return route.stations.map((st, i) => (i ? (t += 38 + (st.s - route.stations[i - 1].s) / 11.5) : 0)); })();
     this.t0 = clock - base[start]; this.time = clock;
@@ -37,14 +38,15 @@ export class Sim {
   }
   get stopNow() { return this.stops[this.next] as Stop | undefined; }
   get distance() { return this.stopNow ? this.stopNow.stop - this.s : 0; }
-  get limit() { let l = Infinity; for (let d = 0; d <= this.length; d += 20) l = Math.min(l, this.route.limit(Math.max(0, this.s - d))); return Math.min(l, this.train.perf.maxSpeedKmh); }
+  get limit() { let l = Infinity; for (let d = 0; d <= this.length; d += 20) l = Math.min(l, this.route.limit(Math.max(0, this.s - d))); return Math.min(l, this.train.perf.maxSpeedKmh, this.sys.way < 0 ? 20 : 999); }
   get atPlatform() { return !!this.stopNow && this.v < .05 && Math.abs(this.distance) < STOP_WINDOW; }
   get doorsClosed() { return this.doors[0] === 0 && this.doors[1] === 0 && !this.doorWant[0] && !this.doorWant[1]; }
   events() { const e = this.emitted; this.emitted = []; return e; }
   toggleDoors(side: Side) {
     const i = side < 0 ? 0 : 1;
     if (this.doorWant[i]) { this.doorWant[i] = false; this.emit('doorsClose'); return true; }
-    if (!this.atPlatform || this.stopNow!.side !== side) return false;
+    if (this.v > .05 || !this.sys.battery) return false;
+    if (!this.atPlatform || this.stopNow!.side !== side) { this.doorWant[i] = true; this.score -= 5; this.emit('wrongSide'); return true; }
     this.doorWant[i] = true; this.dwell = 0; const p = this.stopNow!; p.error = this.distance; this.emit('doorsOpen', p); return true;
   }
   setEmergency() { if (!this.emergency) { this.emergency = true; this.emit('emergency'); } }
@@ -83,38 +85,40 @@ export class Sim {
     this.lever += Math.max(-1.6 * dt, Math.min(1.2 * dt, want - this.lever));
   }
   step(dt: number) {
-    dt = Math.min(dt, .1); this.time += dt; if (this.auto) this.drive(dt);
+    dt = Math.min(dt, .1); this.time += dt; this.sys.step(dt); if (this.auto) this.drive(dt);
     const p = this.train.perf, stopped = this.v < .02;
     for (const i of [0, 1] as const) {
       const was = this.doors[i]; this.doors[i] = Math.max(0, Math.min(1, was + (this.doorWant[i] ? dt / 2.2 : -dt / 2.6)));
-      if (this.doorWant[i] && this.doors[i] === 1) { this.dwell += dt; if (this.dwell >= 12 && this.dwell - dt < 12) this.emit('doorsReady'); }
+      if (this.doorWant[i] && this.doors[i] === 1 && this.atPlatform && (this.stopNow!.side < 0 ? 0 : 1) === i) { this.dwell += dt; if (this.dwell >= 12 && this.dwell - dt < 12) this.emit('doorsReady'); }
       if (was > 0 && this.doors[i] === 0) this.served();
     }
     // Effort requested, with traction locked out while a door is open or in emergency braking.
     let want = this.lever; if (Math.abs(want) < .04) want = 0;
-    if (want > 0 && !this.doorsClosed) want = 0;
+    const y = this.sys; if (y.cruise !== null && want >= 0) want = Math.max(-.6, Math.min(1, (y.cruise / 3.6 - this.v) * .8 + .12));
+    if (want > 0 && !y.canPull) want = 0; if (y.parking && this.v < 3 && want > -.6) want = -.6;
     if (this.finished && want > 0) want = 0;
-    const rate = (this.emergency ? 2.2 : p.jerk) / Math.max(p.accel, .1); const goal = this.emergency ? -1 : want;
+    const rate = (this.emergency ? 2.2 : p.jerk) / Math.max(p.accel, .1); const goal = this.emergency || y.tripped ? -1 : want;
     this.effort += Math.max(-rate * dt, Math.min(rate * dt, goal - this.effort));
     const g = G * this.route.gradient(Math.max(10, this.s - this.length / 2)), kmh = this.v * 3.6;
     const drag = this.v > 0 ? .012 + .00012 * kmh + .0000045 * kmh * kmh : 0;
-    let a = this.effort > 0 ? this.effort * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(this.v, 1))) : this.effort * (this.emergency ? p.emergencyBrake : p.serviceBrake);
+    let a = this.effort > 0 ? this.effort * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(this.v, 1))) : this.effort * (this.emergency ? p.emergencyBrake : p.serviceBrake * (y.dynamic ? 1 : .82));
+    y.slipping = y.wet && !y.sand && (this.effort > .55 && this.v < 11 || this.effort < -.75 && this.v > 3); if (y.slipping) a *= .6;
     if (stopped && this.effort <= 0) { a = 0; this.v = this.effort < -.05 || Math.abs(g) < .03 ? 0 : this.v; } // holding brake
-    else { a -= g * (this.v > 0 || this.effort > 0 ? 1 : 0) + drag; }
-    const v1 = Math.max(0, this.v + a * dt); this.accel = (v1 - this.v) / dt; this.s += (this.v + v1) / 2 * dt; this.v = v1;
-    if (this.emergency && this.v === 0 && this.lever <= 0) this.emergency = false;
+    else { a -= g * y.way * (this.v > 0 || this.effort > 0 ? 1 : 0) + drag; }
+    const v1 = Math.max(0, this.v + a * dt); this.accel = (v1 - this.v) / dt; const s0 = this.s; this.s += y.way * (this.v + v1) / 2 * dt; this.v = v1;
+    if (y.way > 0) for (const x of this.signals) if (x.s > s0 && x.s <= this.s) { if (x.aspect === 'red') this.emit('spad'); if (y.signal(x.aspect)) this.setEmergency(); }
+    if (this.emergency && this.v === 0 && this.lever <= 0 && !y.manualRearm) this.emergency = false;
     // Overspeed supervision: warn at +5 km/h, brake at +12 or after 6 s.
-    const over = kmh - this.limit; if (over > 5) { if (!this.overspeed) { this.overspeed = true; this.score -= 2; this.emit('overspeed'); } this.overT += dt; if (over > 12 || this.overT > 6) this.setEmergency(); } else if (over < 1) { this.overspeed = false; this.overT = 0; }
+    const over = kmh - this.limit; if (over > 5 && (y.asfa || this.auto)) { if (!this.overspeed) { this.overspeed = true; this.score -= 2; this.emit('overspeed'); } this.overT += dt; if (over > 12 || this.overT > 6) this.setEmergency(); } else if (over < 1) { this.overspeed = false; this.overT = 0; }
     const st = this.stopNow;
     if (st) {
       if (this.announced !== this.next && this.distance < Math.max(500, this.v * 28) && this.distance > 60) { this.announced = this.next; this.emit('approach', st); }
-      if (this.distance < -STOP_WINDOW - 2) { // ran past
+      if (this.distance < -45) { // too far past to set back
         if (this.next === this.stops.length - 1) { this.setEmergency(); this.finished = true; }
-        const wasRed = this.signals.find(x => x.exitOf === this.next)?.aspect === 'red' && this.distance < -12 - 2;
-        st.state = 'missed'; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st); if (wasRed) this.emit('spad', st);
+        st.state = 'missed'; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st);
       }
     }
-    const end = this.route.length - 5; if (this.s > end) { this.s = end; this.v = 0; }
+    const end = this.route.length - 5; if (this.s > end) { this.s = end; this.v = 0; } const low = Math.min(this.length + 2, this.stops[0].stop); if (this.s < low) { this.s = low; this.v = 0; }
   }
   private served() {
     const st = this.stopNow; if (!st || !this.atPlatform || !this.doorsClosed) return;

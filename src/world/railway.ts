@@ -112,9 +112,10 @@ export class Railway {
         if (tun) { if (!this.inShell(s)) box(M.dark, A, 0, 6.1, .08, .9, .08); continue; }
         const near = R.stations.some(x => x.ug && x.plats.some(p => s > p[0] - 10 && s < p[1] + 10)); if (near) continue;
         const cl = this.cluster(s, 8.2).filter(d => Math.abs(d) < 26), l = clearOf(s, cl[0] - 2.75), r = clearOf(s, cl[cl.length - 1] + 2.75);
-        const mast = (d: number) => { box(M.steel, A, d, 3.3, .2, 8.4, .2); box(M.conc, A, d, -.75, .7, .7, .7); };
+        const org = this.origin, wall = (d: number) => { const w = at(A, d, 0); return !!this.terrain?.built(w.x + org.x, w.z + org.z); }, noL = wall(l), noR = wall(r);
+        const mast = (d: number) => { if (d === l ? noL : noR) return; box(M.steel, A, d, 3.3, .2, 8.4, .2); box(M.conc, A, d, -.75, .7, .7, .7); };
         const arm = (d: number, to: number) => { const n = Math.sign(to - d), L = Math.abs(to - d); box(M.steel, A, (d + to) / 2, 6.95, L, .06, .06, -n * .06); box(M.steel, A, (d + to) / 2, 5.95, L, .05, .05, n * .22); box(M.insul, A, d + n * .4, 6.92, .36, .13, .13); box(M.insul, A, d + n * .4, 5.72, .36, .13, .13); };
-        if (cl.length <= 2) { if (cl.length === 1) { const d = Math.abs(l) <= Math.abs(r) ? l : r; mast(d); arm(d, cl[0]); } else { mast(l); mast(r); arm(l, cl[0]); arm(r, cl[1]); } }
+        if (cl.length <= 2) { if (cl.length === 1) { const d = noL ? r : noR || Math.abs(l) <= Math.abs(r) ? l : r; mast(d); arm(d, cl[0]); } else { mast(l); mast(r); arm(noL && !noR ? r : l, cl[0]); arm(noR && !noL ? l : r, cl[1]); } }
         else { mast(l); mast(r); for (const h of [7.3, 7.9]) box(M.steel, A, (l + r) / 2, h, r - l, .09, .09); for (let d = l + 1; d < r; d += 1.6) box(M.steel, A, d, 7.6, .05, .72, .05, (Math.round((d - l) / 1.6) % 2 ? 1 : -1) * .7); for (const d of cl) { box(M.steel, A, d + .5, 6.6, .06, 1.4, .06); box(M.steel, A, d + .15, 5.75, .7, .04, .04); box(M.insul, A, d + .5, 6.9, .14, .3, .14); } }
       }
       for (const [a, b] of nbs) if (!R.tunnel(a.s)) { seg(at(a, 0, this.wire), at(b, 0, this.wire)); const f = (p: Pt) => 5.75 + .85 * 4 * (((p.s % 50) / 50) - .5) ** 2; seg(at(a, 0, f(a)), at(b, 0, f(b))); }
