@@ -76,7 +76,7 @@ const colR = latheT([[.15, 0], [.15, .03], [.11, .04], [.11, 1]], 10), ironCol =
 
 /** Straight stair parallel to the track. dir = 1 climbs ahead. Returns the far end. */
 export function stairs(b: Builder, d: number, a: number, dir: 1 | -1, y0: number, y1: number, w: number, o: { col?: RGB; rail?: boolean; under?: boolean; glass?: boolean } = {}) {
-  const n = Math.max(2, Math.round((y1 - y0) / (b.q < 1 ? .33 : .17))), r = (y1 - y0) / n, g = r * 1.75, l = d - w / 2, R = d + w / 2, col = o.col ?? rgb(0xaaa8a2), e = (k: number) => a + dir * g * k, dark: RGB = [col[0] * .72, col[1] * .72, col[2] * .72];
+  const n = Math.max(2, Math.round((y1 - y0) / (b.q < 1 ? .33 : .17))), r = (y1 - y0) / n, g = r * 1.75, l = d - w / 2, R = d + w / 2, col = o.col ?? rgb(0xbdbab3), e = (k: number) => a + dir * g * k, dark: RGB = [col[0] * .85, col[1] * .85, col[2] * .85];
   for (let k = 0; k < n; k++) {
     const A = e(k), Z = e(k + 1), y = y0 + r * k, Y = y + r;
     if (dir > 0) { b.quad('paint', [l, y, A], [R, y, A], [R, Y, A], [l, Y, A], { col: dark }); b.quad('paint', [l, Y, A], [R, Y, A], [R, Y, Z], [l, Y, Z], { col }); } else { b.quad('paint', [R, y, A], [l, y, A], [l, Y, A], [R, Y, A], { col: dark }); b.quad('paint', [l, Y, Z], [R, Y, Z], [R, Y, A], [l, Y, A], { col }); }

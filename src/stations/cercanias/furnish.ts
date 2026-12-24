@@ -41,11 +41,11 @@ export function furnish(e: Env, p: Plat, idx: number) {
       const a = cv.a0 + (L * (i + .5)) / n, m = p.island ? p.mid(a) : (p.L(a) + p.R(a)) / 2, y = Math.min(top - .5, h + 3.05);
       if (Math.min(wAt(p, a + 4), wAt(p, a - 5)) < 2.6) continue; { const wd = Math.min(1.9, wAt(p, a + 4) - 1.6); led(b, m, y, a + 4, wd); hang(e, m, a + 4, y + .25, top, wd); }
       if (q || !i) { const w = Math.min(1.7, wAt(p, a - 5) - 1.4); signBox(b, m, y, a - 5, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, a - 5, y + .18, top, w); }
-      if (q) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { const d = (s < 0 ? p.L(a) + 1.1 : p.R(a) - 1.1); if (p.w > 5 || j === 0) { signBox(b, d, y, a + 9, .56, .5, 'B', U.via[(idx + j) % 4], { back: U.via[(idx + j) % 4], lit: .8 }); hang(e, d, a + 9, y + .25, top, .5); } }); }
+      if (q) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { const d = (s < 0 ? p.L(a + 9) + 1.1 : p.R(a + 9) - 1.1); if (wAt(p, a + 9) > (j ? 5 : 2)) { signBox(b, d, y, a + 9, .56, .5, 'B', U.via[(idx + j) % 4], { back: U.via[(idx + j) % 4], lit: .8 }); hang(e, d, a + 9, y + .25, top, .5); } }); }
       if (q) { b.add('paint', K.cctv, m, top, a + 7, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 2, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a + 12, {}); }
       if (i === 0) { b.box('paint', m, y - .46, a, .78, .8, .16, { col: C.dark }); b.both('led', m, y - .06, a, .7, .7, 'B', { uv: LU.clock, lit: 1.1 }, .18); hang(e, m, a, y + .34, top, .5); }
     }
-    for (let a = cv.a0 + 9; a < cv.a1 - 4; a += q < 1 ? 36 : 22) { const d = p.island ? p.mid(a) : p.line(a) + f * .25, y = Math.min(top - .4, h + 2.75); if (p.island && p.w < 4.4 && occupied(p, a, .5)) continue; nameBoard(b, p, d, y, a, .86); hang(e, d, a, y + .28, top, 2.6, true); }
+    for (let a = cv.a0 + 9; a < cv.a1 - 4; a += q < 1 ? 36 : 22) { const d = p.island ? p.mid(a) : p.line(a) + f * .25, y = Math.min(top - .4, h + 2.75); if (wAt(p, a) < 1.8 || p.island && p.w < 4.4 && occupied(p, a, .5)) continue; nameBoard(b, p, d, y, a, .86); hang(e, d, a, y + .28, top, 2.6, true); }
   }
   // name boards on posts beyond the canopies, square to the driver at both ends
   for (const [a, dir] of [[p.a0 + 5, 'F'], [p.a1 - 5, 'B']] as [number, 'F' | 'B'][]) {

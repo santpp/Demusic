@@ -119,7 +119,8 @@ export class Railway {
       }
       for (const [a, b] of nbs) if (!R.tunnel(a.s)) { seg(at(a, 0, this.wire), at(b, 0, this.wire)); const f = (p: Pt) => 5.75 + .85 * 4 * (((p.s % 50) / 50) - .5) ** 2; seg(at(a, 0, f(a)), at(b, 0, f(b))); }
       // The player's own contact wire gets real thickness.
-      for (let s = s0; s < s1; s += 12.5) { const u = (s % 50) / 50 + .125, zz = (Math.round(Math.floor(s / 50)) % 2 ? 1 : -1) * .2 * (1 - 2 * u); box(M.dark, pt(s + 6.25), zz, this.wire, .016, .016, 12.5); }
+      const zig = (s: number) => (Math.floor(s / 50) % 2 ? 1 : -1) * .2 * (1 - 2 * ((s % 50) / 50));
+      for (let s = s0; s < s1; s += 5) { const a = at(pt(s), zig(s + .01), this.wire), b = at(pt(Math.min(R.length, s + 5)), zig(s + 4.99), this.wire), d = b.clone().sub(a), l = d.length(); if (l < .1) continue; let L = boxes.get(M.dark); if (!L) boxes.set(M.dark, (L = [])); L.push(new THREE.Matrix4().compose(a.add(b).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), d.divideScalar(l)), new V3(.016, .016, l))); }
     }
     { // Monobloc sleepers with rail pads and clips. Neighbouring tracks get sleepers only.
       const near: THREE.Matrix4[] = [], clips: THREE.Matrix4[] = [], q = new THREE.Quaternion(), put = (l: THREE.Matrix4[], p: Pt, d: number, h: number, w: number, hh: number, z: number) => { q.setFromAxisAngle(up, Math.atan2(-p.tx, -p.tz)); l.push(new THREE.Matrix4().compose(at(p, d, h), q, new V3(w, hh, z))); }, len = 2.6;

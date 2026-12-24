@@ -26,7 +26,7 @@ export function build(c: StationCtx): StationModel {
   if (P.island) lamps.push({ x: s => P.other(s) / 2, y: lampY, k: 1.2 });
   const bake = (p: THREE.Vector3, n: THREE.Vector3) => {
     const s = s0 - p.z; let e = .24 + .05 * n.y; for (const l of lamps) { const dx = l.x(s) - p.x, dy = l.y - p.y, d = Math.hypot(dx, dy) + 1e-3, k = (n.x * dx + n.y * dy) / d; e += l.k * (Math.max(0, k) * .92 + .1) / (.62 + d * .62); }
-    if (p.y < .9) e *= .28 + .3 * Math.max(0, p.y + .3); const end = Math.min(s - a, b - s); e *= .72 + .28 * Math.min(1, Math.max(0, end + 2) / 8); return Math.min(1.5, Math.pow(e, 1.25) * .74);
+    if (p.y < .9) e *= .28 + .3 * Math.max(0, p.y + .3); const end = Math.min(s - a, b - s); e *= .72 + .28 * Math.min(1, Math.max(0, end + 2) / 8); return Math.min(1.5, Math.pow(e, 1.18) * .8);
   };
   const G = (lat = false) => { const g = new Geo(); g.bake = bake; g.xf = xf; if (lat) g.lat = []; return g; };
   const gFloor = G(true), gWall = G(true), gVault = G(), gPaint = G(), gSteel = G(), gSign = G(), gGlow = new Geo(), gMural = G(true), gLed = new Geo(), gGlass = G(); for (const g of [gGlow, gLed]) g.xf = xf;
