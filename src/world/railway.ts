@@ -100,7 +100,7 @@ export class Railway {
     mesh(bed, M.ballast); mesh(slab, M.slab); mesh(head, M.head); mesh(web, M.web, false);
 
     // Boxes are gathered per material and drawn as instances.
-    const boxes = new Map<THREE.Material, THREE.Matrix4[]>(); const box = (mat: THREE.Material, p: Pt, d: number, h: number, w: number, hh: number, l: number, roll = 0, yaw = 0) => { const q = new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-p.tx, -p.tz) + yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), roll)); let l_ = boxes.get(mat); if (!l_) boxes.set(mat, (l_ = [])); l_.push(new THREE.Matrix4().compose(at(p, d, h), q, new V3(w, hh, l))); };
+    const boxes = new Map<THREE.Material, THREE.Matrix4[]>(); const box = (mat: THREE.Material, p: Pt, d: number, h: number, w: number, hh: number, l: number, roll = 0, yaw = 0) => { const q = new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-p.tx, -p.tz) + yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), l > 3 && p.s ? Math.atan((pt(p.s + 1).y - pt(p.s - 1).y) / 2) : 0)).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), roll)); let l_ = boxes.get(mat); if (!l_) boxes.set(mat, (l_ = [])); l_.push(new THREE.Matrix4().compose(at(p, d, h), q, new V3(w, hh, l))); };
     const seg = (a: THREE.Vector3, b: THREE.Vector3) => lines.push(a.x, a.y, a.z, b.x, b.y, b.z);
     const clearOf = (s: number, d: number) => { for (const st of R.stations) for (const p of st.plats) if (s > p[0] - 4 && s < p[1] + 4 && d > p[2] - .5 && d < p[3] + .5) d = d > 0 ? p[3] + .8 : p[2] - .8; return d; };
     // Overhead line
