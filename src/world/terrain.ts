@@ -1,3 +1,4 @@
+import { loadJson } from './load';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quality } from '../types';
@@ -141,7 +142,7 @@ export class Terrain {
     for (const b of w.sky) { const n = (b.length - 2) / 2, y0 = b[1] - 3, y1 = b[1] + b[0], c = b[0] > 150 ? [.62, .72, .8] : [.8, .74, .68]; let u = 0; for (let i = 0; i < n; i++) { const ax = b[2 + i * 2], ay = b[3 + i * 2], k = (i + 1) % n, bx = b[2 + k * 2], by = b[3 + k * 2], L = Math.hypot(bx - ax, by - ay) || 1, u1 = u + Math.max(1, Math.round(L / 3)) / 4, v = Math.round((y1 - y0) / 3) / 4, nx = (by - ay) / L, nz = (bx - ax) / L; sp.push(ax, y0, -ay, bx, y0, -by, bx, y1, -by, ax, y0, -ay, bx, y1, -by, ax, y1, -ay); su.push(u, 0, u1, 0, u1, v, u, 0, u1, v, u, v); for (let j = 0; j < 6; j++) { sn.push(nx, 0, nz); sc.push(...c); } u = u1; } }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); this.skyline = new THREE.Mesh(sg, this.mat.walls[2]); this.skyline.frustumCulled = false; this.group.add(this.skyline);
   }
-  static async load(q: Quality) { return new Terrain(q, await (await fetch(`${import.meta.env.BASE_URL}data/world.json`)).json()); }
+  static async load(q: Quality) { return new Terrain(q, await loadJson('world.json')); }
   built(x: number, z: number) { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS); return this.tiles.get(`${tx}_${ty}`)?.built(x - tx * TS, -z - ty * TS) ?? false; }
   height(x: number, z: number): number | null { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS), t = this.tiles.get(`${tx}_${ty}`); return t ? t.local(x - tx * TS, -z - ty * TS) : null; }
   rebase(o: THREE.Vector3) { this.origin.copy(o); this.far.position.set(-o.x, -o.y, -o.z); this.skyline.position.copy(this.far.position); for (const t of this.tiles.values()) t?.group.position.subVectors(t.origin, o); }
@@ -158,7 +159,7 @@ export class Terrain {
   private packs = new Map<string, Promise<Record<string, TileJson>>>();
   private pack(x: number, y: number) {
     const k = `${x}_${y}`; let p = this.packs.get(k);
-    if (!p) { p = fetch(`${import.meta.env.BASE_URL}data/packs/${k}.json`).then(r => { if (!r.ok) throw new Error(`Map ${k}: ${r.status}`); return r.json(); }); p.catch(() => this.packs.delete(k)); this.packs.set(k, p); if (this.packs.size > 10) this.packs.delete(this.packs.keys().next().value!); }
+    if (!p) { p = loadJson(`packs/${k}.json`); p.catch(() => this.packs.delete(k)); this.packs.set(k, p); if (this.packs.size > 10) this.packs.delete(this.packs.keys().next().value!); }
     return p;
   }
   private build(n: number) { while (n-- > 0 && this.ready.length) { const { k, tx, ty, d } = this.ready.shift()!; if (!this.tiles.has(k)) continue; const t = new Tile(tx, ty, d, this.mat, this.q); t.group.position.subVectors(t.origin, this.origin); this.tiles.set(k, t); this.group.add(t.group); } }

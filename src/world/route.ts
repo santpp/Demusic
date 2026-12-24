@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadJson } from './load';
 import type { Frame, PlatformRect, StationData } from '../types';
 export interface RouteJson {
   id: string; line: 'C-7' | 'C-10' | 'Línea 2'; from_: string; to: string; step: number; xyz: number[]; ground: number[];
@@ -21,13 +22,29 @@ export class Route {
   readonly n: number; readonly length: number; readonly line; readonly metro: boolean; readonly stations: StationData[];
   /** Local coordinates (east, up, -north) in doubles. */
   readonly X: Float64Array; readonly Y: Float64Array; readonly Z: Float64Array;
-  constructor(readonly d: RouteJson) {
+  readonly d: RouteJson;
+  constructor(d: RouteJson) {
+    this.d = d;
     const n = (this.n = d.xyz.length / 3); this.length = (n - 1) * d.step; this.line = d.line; this.metro = d.line === 'Línea 2';
     this.X = new Float64Array(n); this.Y = new Float64Array(n); this.Z = new Float64Array(n);
     for (let i = 0; i < n; i++) { this.X[i] = d.xyz[i * 3] / 100; this.Z[i] = -d.xyz[i * 3 + 1] / 100; this.Y[i] = d.xyz[i * 3 + 2] / 100; }
+    this.d = { ...d, tracks: d.tracks.filter(t => !this.crosses(t)) }; // before anything samples the tracks
     this.stations = d.stations.map(s => ({ ...s, name: NAMES[s.name] ?? s.name, plats: cleanPlatforms(s.plats, this.metro) }));
   }
-  static async load(id: string, base = import.meta.env.BASE_URL) { const r = await fetch(`${base}data/${id}.json`); if (!r.ok) throw new Error(`Route ${id}: ${r.status}`); return new Route(await r.json()); }
+  /** A line on another level that the map gives our own height: it would be drawn straight across the running rails. */
+  private crosses({ s, p }: RouteJson['tracks'][number]) {
+    const { step } = this.d, i0 = Math.max(0, Math.floor(s[0] / step) - 3), i1 = Math.min(this.n - 1, Math.ceil(s[1] / step) + 3);
+    for (let i = 0; i + 5 < p.length; i += 3) {
+      const ax = p[i] / 100, az = -p[i + 1] / 100, ux = p[i + 3] / 100 - ax, uz = -p[i + 4] / 100 - az, lu = Math.hypot(ux, uz);
+      for (let j = i0; j < i1; j++) {
+        const vx = this.X[j + 1] - this.X[j], vz = this.Z[j + 1] - this.Z[j], wx = this.X[j] - ax, wz = this.Z[j] - az, D = ux * vz - uz * vx; if (Math.abs(D) < lu * Math.hypot(vx, vz) * .5) continue; // under 30 degrees: a junction
+        const k = (wx * vz - wz * vx) / D, m = (wx * uz - wz * ux) / D; if (k < 0 || k > 1 || m < 0 || m > 1) continue;
+        if (Math.abs(p[i + 2] / 100 - this.Y[j]) < 5) return true;
+      }
+    }
+    return false;
+  }
+  static async load(id: string) { return new Route(await loadJson<RouteJson>(`${id}.json`)); }
   /** Catmull-Rom position. */
   at(s: number, out = new THREE.Vector3()) {
     const u = THREE.MathUtils.clamp(s / this.d.step, 0, this.n - 1.0001), i = Math.floor(u), t = u - i, c = (a: Float64Array) => {

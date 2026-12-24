@@ -118,7 +118,7 @@ export class Sim {
         st.state = 'missed'; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st);
       }
     }
-    const end = this.route.length - 5; if (this.s > end) { this.s = end; this.v = 0; } const low = Math.min(this.length + 2, this.stops[0].stop); if (this.s < low) { this.s = low; this.v = 0; }
+    const end = this.route.d.id === 'C7R' ? this.route.stations[this.route.stations.length - 1].s + 54 : this.route.length - 5; /* Alcalá: a bay with a buffer stop */ if (this.s > end) { this.s = end; this.v = 0; } const low = Math.min(this.length + 2, this.stops[0].stop); if (this.s < low) { this.s = low; this.v = 0; }
   }
   private served() {
     const st = this.stopNow; if (!st || !this.atPlatform || !this.doorsClosed) return;
