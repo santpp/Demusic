@@ -115,8 +115,8 @@ export const s446: TrainDef = {
   id: 's446', name: 'Renfe serie 446',
   perf: { massKg: 166000, powerW: 2400000, maxSpeedKmh: 100, accel: 1.0, serviceBrake: 1.0, emergencyBrake: 1.2, jerk: .8 },
   build(q: Quality): TrainModel {
-    const u = makeUniforms(), paint = SC = q === 'high' ? 1 : .5, paint = new Paint(2048 * SC, 512 * SC), at = new Atlas(paint, SC), hi = q !== 'low'; let dr!: readonly [number, number, number, number];
-    const art = { renfe: at.add(320, 124, (g, w, h) => renfeLogo(g, w / 2 - 8, h / 2 - 2, 84, '#6c2a63')), c: at.add(128, 128, g => cercanias(g, 64, 64, 60)), num: at.add(256, 100, (g, w, h) => text(g, UNIT + 'M', w / 2, h / 2, 92, '#fff', { w: 700, max: 250 })), map: at.add(900, 120, lineMap), uic: ['9-446-' + UNIT + '-1', '7-446-' + UNIT + '-3', '9-446-' + UNIT + '-9'].map(t => at.add(300, 40, (g, w, h) => text(g, t, w / 2, h / 2, 34, '#3d3f42', { w: 600 }))), pmr: at.add(110, 110, wheelchair), door: at.add(110, 110, doorSign) } as unknown as Art;
+    const u = makeUniforms(), SC = q === 'high' ? 1 : .5, paint = new Paint(2048 * SC, 1024 * SC), at = new Atlas(paint, SC), hi = q !== 'low'; let dr!: readonly [number, number, number, number];
+    const art = { renfe: at.add(640, 248, (g, w, h) => renfeLogo(g, w / 2 - 16, h / 2 - 4, 168, '#6c2a63')), c: at.add(256, 256, g => cercanias(g, 128, 128, 122)), num: at.add(512, 200, (g, w, h) => text(g, UNIT + 'M', w / 2, h / 2, 184, '#fff', { w: 700, max: 500 })), map: at.add(900, 120, lineMap), uic: ['9-446-' + UNIT + '-1', '7-446-' + UNIT + '-3', '9-446-' + UNIT + '-9'].map(t => at.add(300, 40, (g, w, h) => text(g, t, w / 2, h / 2, 34, '#3d3f42', { w: 600 }))), pmr: at.add(110, 110, wheelchair), door: at.add(110, 110, doorSign) } as unknown as Art;
     dr = at.rect(720, 112); art.dest = paint.uv(...dr);
     const mats = carMats(u, paint.tex, q), cars: CarModel[] = [];
 
@@ -155,7 +155,7 @@ export const s446: TrainDef = {
     });
     const cab = cab446(u, q); cars[0].group.add(cab.group);
     return finish({ u, cars, cab, mats, textures: [paint.tex], eye: new THREE.Vector3(-.42, 2.62, FRONT + 1.72), pax: { car: 1, pos: new THREE.Vector3(.12, FL + 1.55, 10.6) }, wheelR: .445,
-      dest: (line, t) => { at.paint(...dr, (g, w, h) => { g.fillStyle = '#0a0b0c'; g.scale(SC, SC); g.fillRect(0, 0, w / SC, h / SC); ledText(g, `${line}  ${t}`.toUpperCase(), 720, 112, '#ffb02a'); }); paint.tex.needsUpdate = true; } });
+      dest: (line, t) => { at.paint(...dr, (g, w, h) => { g.fillStyle = '#0a0b0c'; g.fillRect(0, 0, w, h); ledText(g, `${line}  ${t}`.toUpperCase(), w, h, '#ffb02a'); }); paint.tex.needsUpdate = true; } });
   },
 };
 /** Text drawn as a dot matrix. */

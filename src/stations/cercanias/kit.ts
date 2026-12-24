@@ -49,6 +49,8 @@ export function canopy(b: Builder, p: Plat, a0: number, a1: number, s: CanopySty
   a0 = Math.max(p.a0 + 1, a0); a1 = Math.min(p.a1 - 1, a1); if (a1 - a0 < 5) return;
   const pr = !p.island && s.side ? s.side : s.prof, flip = !p.island && p.f > 0, xl = (a: number) => (p.snapL ? p.L(a) + .22 : Math.max(p.L(a) - .1, p.R(a) - 9)), xr = (a: number) => (p.snapR ? p.R(a) - .22 : Math.min(p.R(a) + .1, p.L(a) + 9)), D = (t: number, a: number) => { const k = flip ? 1 - t : t; return xl(a) + (xr(a) - xl(a)) * k; }, y0 = p.h - .68;
   const P = flip ? [...pr].reverse() : pr, roof = s.roof ?? C.grey, smooth = pr.length > 6, tw = s.twin && p.island && p.w > 7;
+  const yb = (t: number) => { for (let i = 0; i + 1 < pr.length; i++) if (t <= pr[i + 1][0]) { const u = pr[i], v = pr[i + 1]; return u[2] + ((v[2] - u[2]) * (t - u[0])) / (v[0] - u[0]) + y0; } return pr[pr.length - 1][2] + y0; };
+  const lt = p.island ? (p.w > 6 ? [.24, .76] : [.3]) : [.42]; for (const t of lt) b.addLamp({ d: D(t, (a0 + a1) / 2), y: yb(t) - .12, a0, a1, i: 1.5 });
   if (s.top === 'glass') { b.sweep('glass', a => P.map(x => [D(x[0], a), x[1] + y0]), a0, a1, { col: roof }); for (const t of [0, .5, 1]) b.sweep('paint', a => { const x = P.reduce((m, z) => (Math.abs(z[0] - t) < Math.abs(m[0] - t) ? z : m)), d = D(x[0], a), y = x[2] + y0; return [[d - .06, y], [d - .06, y + .12], [d + .06, y + .12], [d + .06, y], [d - .06, y]]; }, a0, a1, { col: s.paint }); }
   else {
     b.sweep(s.top, a => P.map(x => [D(x[0], a), x[1] + y0, undefined, 1]), a0, a1, { col: roof, vs: s.top === 'corr' ? 1 : .25, smooth });
@@ -56,7 +58,6 @@ export function canopy(b: Builder, p: Plat, a0: number, a1: number, s: CanopySty
     const fas = s.valance ? .3 : .05; b.sweep('paint', a => { const e = P[0], d = D(e[0], a); return [[d, e[2] - fas + y0], [d, e[1] + .03 + y0]]; }, a0, a1, { col: s.paint }); b.sweep('paint', a => { const e = P[P.length - 1], d = D(e[0], a); return [[d, e[1] + .03 + y0], [d, e[2] - fas + y0]]; }, a0, a1, { col: s.paint });
     for (const [a, e] of [[a0, 0], [a1, 1]]) for (let i = 0; i + 1 < P.length; i++) { const u = P[i], v = P[i + 1], q4: P3[] = [[D(u[0], a), u[2] + y0, a], [D(v[0], a), v[2] + y0, a], [D(v[0], a), v[1] + y0, a], [D(u[0], a), u[1] + y0, a]]; if (e) b.quad('paint', q4[1], q4[0], q4[3], q4[2], { col: s.paint }); else b.quad('paint', q4[0], q4[1], q4[2], q4[3], { col: s.paint }); }
   }
-  const yb = (t: number) => { for (let i = 0; i + 1 < pr.length; i++) if (t <= pr[i + 1][0]) { const u = pr[i], v = pr[i + 1]; return u[2] + ((v[2] - u[2]) * (t - u[0])) / (v[0] - u[0]) + y0; } return pr[pr.length - 1][2] + y0; };
   const n = Math.max(1, Math.round((a1 - a0 - 3) / s.pitch)), ts = p.island ? (tw ? [.27, .73] : [.5]) : [s.side ? .86 : .82];
   for (let i = 0; i <= n; i++) {
     const a = a0 + 1.5 + ((a1 - a0 - 3) * i) / n, hw = s.col === 'conc' ? .22 : .08;
@@ -69,7 +70,7 @@ export function canopy(b: Builder, p: Plat, a0: number, a1: number, s: CanopySty
     if (s.bot !== 'conc') for (let k = 0; k + 1 < pr.length; k += smooth ? 2 : 1) { const u = pr[k], v = pr[Math.min(pr.length - 1, k + (smooth ? 2 : 1))]; b.beam('paint', [D(u[0], a), u[2] + y0 - hw, a], [D(v[0], a), v[2] + y0 - hw, a], .1, .16, { col: s.paint }); }
   }
   // strip lights
-  const lt = p.island ? (p.w > 6 ? [.24, .76] : [.3]) : [.42]; for (const t of lt) { const m = (a0 + a1) / 2; b.addLamp({ d: D(t, m), y: yb(t) - .12, a0, a1, i: 1.5 }); for (let a = a0 + 2; a < a1 - 1; a += q < 1 ? 9 : 4.5) b.box('paint', D(t, a), yb(t) - .16, a, .16, .08, 1.5, { col: [1, 1, .97], lit: 2.6, skip: 'u' }); }
+  for (const t of lt) for (let a = a0 + 2; a < a1 - 1; a += q < 1 ? 9 : 4.5) b.box('paint', D(t, a), yb(t) - .16, a, .16, .08, 1.5, { col: [1, 1, .97], lit: 2.6, skip: 'u' });
 }
 const colR = latheT([[.15, 0], [.15, .03], [.11, .04], [.11, 1]], 10), ironCol = latheT([[.2, 0], [.2, .06], [.13, .08], [.09, .14], [.075, .84], [.12, .86], [.12, .875], [.08, .89], [.08, 1]], 10);
 
@@ -95,8 +96,8 @@ export function lift(b: Builder, d: number, a: number, y0: number, y1: number, d
 }
 export type BridgeStyle = 'truss' | 'glass' | 'conc';
 /** Footbridge with stairs and lifts to every landing. */
-export function footbridge(b: Builder, a: number, land: { d: number; h: number }[], ext: [number, number], style: BridgeStyle, col: RGB, tr: number[], lifts = true) {
-  const ds = land.map(x => x.d), d0 = Math.min(...ds, ext[0]) - 1.2, d1 = Math.max(...ds, ext[1]) + 1.2, w = 2.7, y = 6.35, top = y + .32, H = style === 'conc' ? 1.15 : 2.6, s = a > 0 ? -1 : 1;
+export function footbridge(b: Builder, a: number, land: { d: number; h: number }[], ext: [number, number], style: BridgeStyle, col: RGB, tr: number[], lifts = true, dir?: 1 | -1) {
+  const ds = land.map(x => x.d), d0 = Math.min(...ds, ext[0]) - 1.2, d1 = Math.max(...ds, ext[1]) + 1.2, w = 2.7, y = 6.35, top = y + .32, H = style === 'conc' ? 1.15 : 2.6, s = dir ?? (a > 0 ? -1 : 1);
   b.box(style === 'conc' ? 'conc' : 'paint', (d0 + d1) / 2, y, a, d1 - d0, .32, w, { col: style === 'conc' ? C.grey : col, us: .25 }); b.panel('paint', (d0 + d1) / 2, top + .004, a, d1 - d0, w - .2, 'U', { col: rgb(0x77797a) });
   for (const z of [-1, 1]) {
     const A = a + z * (w / 2 - .06); b.beam('paint', [d0, top + H, A], [d1, top + H, A], .12, .14, { col }); if (style !== 'conc') b.beam('paint', [d0, top + 1.1, A], [d1, top + 1.1, A], .06, .06, { col });

@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import { rng } from './geo';
 
 type Ctx = CanvasRenderingContext2D;
-const cache = new Map<string, THREE.CanvasTexture>();
+const cache = new Map<string, THREE.CanvasTexture>(); let RES = 1, cur = 1;
+/** Texture resolution multiplier: 2 for high quality. */
+export const setRes = (k: number) => { RES = k; };
 export function canvasTex(w: number, h: number, draw: (g: Ctx, w: number, h: number) => void, o: { srgb?: boolean; repeat?: boolean; aniso?: number; mips?: boolean } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; draw(g, w, h);
+  const c = document.createElement('canvas'); c.width = w * cur; c.height = h * cur; const g = c.getContext('2d')!; g.scale(cur, cur); draw(g, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 8;
   if (o.mips === false) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t;
 }
-const shared = (k: string, f: () => THREE.CanvasTexture) => { let t = cache.get(k); if (!t) cache.set(k, (t = f())); return t; };
+const shared = (n: string, f: () => THREE.CanvasTexture) => { const k = n + RES; let t = cache.get(k); if (!t) { cur = RES; cache.set(k, (t = f())); cur = 1; } return t; };
 const g3 = (v: number) => `rgb(${v},${v},${v})`;
 function speck(g: Ctx, w: number, h: number, n: number, r: () => number, dark = .08, light = .08, s = 1.6) {
+  if (cur > 1) { n *= 2; s *= .7; }
   for (let i = 0; i < n; i++) { g.fillStyle = r() < .5 ? `rgba(0,0,0,${dark * r()})` : `rgba(255,255,255,${light * r()})`; const z = .5 + r() * s; g.fillRect(r() * w, r() * h, z, z); }
 }
 function blot(g: Ctx, w: number, h: number, n: number, r: () => number, a: number, rad = 60) {
@@ -41,6 +44,8 @@ export const T = {
   /** Louvred aluminium ceiling. */
   slat: () => shared('slat', () => canvasTex(128, 128, (g, w, h) => { const n = 8; for (let i = 0; i < n; i++) { const x = i * w / n, s = w / n; g.fillStyle = g3(60); g.fillRect(x, 0, s, h); g.fillStyle = g3(226); g.fillRect(x, 0, s * .84, h); g.fillStyle = g3(245); g.fillRect(x + 1, 0, 2, h); } })),
   mesh: () => shared('mesh', () => canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; for (let i = 0; i < 8; i++) g.fillRect(i * w / 8, 0, 2.6, h); for (let j = 0; j < 4; j++) g.fillRect(0, j * h / 4, w, 3); })),
+  /** Soft contact shadow. */
+  blob: () => shared('blob', () => canvasTex(64, 64, (g, w) => { g.clearRect(0, 0, w, w); const d = g.createRadialGradient(32, 32, 2, 32, 32, 31); d.addColorStop(0, 'rgba(0,0,0,.62)'); d.addColorStop(.55, 'rgba(0,0,0,.34)'); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(0, 0, w, w); }, { repeat: false })),
   ads: () => shared('ads', () => canvasTex(1024, 1024, drawAds, { repeat: false })),
 };
 /** Eight invented posters (4 x 2, portrait 256 x 512). */
@@ -67,12 +72,13 @@ export function bake<M extends THREE.Material>(m: M, u: Uniforms, extra?: (s: TH
   };
   m.customProgramCacheKey = () => 'cerc-bake' + key; return m;
 }
-export function makeMaterials(u: Uniforms, atlas: THREE.Texture, led: THREE.Texture) {
-  const S = (map: THREE.Texture | null, rough: number, metal = 0, o: THREE.MeshStandardMaterialParameters = {}) => bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: rough, metalness: metal, ...o }), u);
+export function makeMaterials(u: Uniforms, atlas: THREE.Texture, led: THREE.Texture, hi: boolean) {
+  const S = (map: THREE.Texture | null, rough: number, metal = 0, o: THREE.MeshStandardMaterialParameters = {}, bump = 0) => bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: rough, metalness: metal, ...(hi && bump && map ? { bumpMap: map, bumpScale: bump } : {}), ...o }), u);
   const F: Record<string, () => THREE.Material> = {
-    paint: () => S(null, .55, .05), metal: () => S(null, .34, .75), conc: () => S(T.conc(), .88), pave: () => S(T.pave(), .62), gran: () => S(T.pave(), .3), edge: () => S(T.edge(), .7), brick: () => S(T.brick(), .9), tile: () => S(T.tile(), .28), panel: () => S(T.panel(), .36),
-    stone: () => S(T.stone(), .92), plaster: () => S(T.plaster(), .9), corr: () => S(T.corr(), .5, .25), roof: () => S(T.roof(), .85), slat: () => S(T.slat(), .45, .2),
+    paint: () => S(null, .55, .05), metal: () => S(null, .34, .75), conc: () => S(T.conc(), .88, 0, {}, .8), pave: () => S(T.pave(), .62, 0, {}, 1.2), gran: () => S(T.pave(), .3, 0, {}, .35), edge: () => S(T.edge(), .7, 0, {}, 2), brick: () => S(T.brick(), .9, 0, {}, 2), tile: () => S(T.tile(), .28, 0, {}, .8), panel: () => S(T.panel(), .36, 0, {}, .5),
+    stone: () => S(T.stone(), .92, 0, {}, 2.5), plaster: () => S(T.plaster(), .9), corr: () => S(T.corr(), .5, .25, {}, 2), roof: () => S(T.roof(), .85, 0, {}, 3), slat: () => S(T.slat(), .45, .2, {}, 1),
     mesh: () => S(T.mesh(), .6, .3, { alphaTest: .35, side: THREE.DoubleSide }), glass: () => S(null, .08, .1, { transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false }), ads: () => S(T.ads(), .3), sign: () => S(atlas, .4), led: () => S(led, .35),
+    ao: () => { const m = new THREE.MeshBasicMaterial({ map: T.blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); return m; },
   };
   const made = new Map<string, THREE.Material>();
   return { get: (k: string) => { let m = made.get(k); if (!m && F[k]) { made.set(k, (m = F[k]())); m.name = k; } return m ?? null; }, dispose: () => made.forEach(m => m.dispose()) };

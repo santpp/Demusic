@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { CabState, Quality } from '../../types';
 import { Build, E, lin, st, text, uber, type Uni } from './kit';
-import { CabKit, dialFace, driverSeat, wiper, wiperPose, type Cab } from './cabkit';
+import { CabKit, dialFace, driverSeat, offset, shelf, wiper, wiperPose, type Cab } from './cabkit';
 import { C, sideSurf } from './parts';
 import { U446, cabWin446, geo446, nose446, prof446, screen446 } from './s446';
 
@@ -10,16 +10,16 @@ export function cab446(u: Uni, q: Quality): Cab {
   const K = new CabKit(u, q), { FRONT: F, ZB, BULK, FL } = geo446, o = K.o, P = prof446, DX = -.42;
   const wall = st(0xc9c6b8, .7, 0, E.cab), wall2 = st(0x8f8d83, .75, 0, E.cab), desk = st(0x55595a, .75, 0, E.cab), top = st(0x26282a, .85, 0, E.cab), face = st(0x3a3d3f, .65, 0, E.cab), black = st(0x141517, .6, 0, E.cab);
   // lining: nose, sides, roof, bulkhead, floor
-  const vs = [...lin(P.vy(FL), P.vy(3.3), 9), ...lin(P.vy(3.3), P.len, 8)], hs = [screen446, cabWin446(-1), cabWin446(1)];
+  const vs = [...lin(P.vy(FL), P.vy(3.3), 12), ...lin(P.vy(3.3), P.len, q === 'high' ? 20 : 8)], hs = [screen446, cabWin446(-1), cabWin446(1)];
   const col = (v: number) => { const y = P.at(v)[1]; return y < 2.2 ? wall2 : wall; };
-  const inner = (S: typeof nose446, out: 1 | -1) => (a: number, b: number): [number, number, number] => { const e = 2e-3, p = S(a, b), x = S(a + e, b), y = S(a, b + e), n = new THREE.Vector3(x[0] - p[0], x[1] - p[1], x[2] - p[2]).cross(new THREE.Vector3(y[0] - p[0], y[1] - p[1], y[2] - p[2])).normalize().multiplyScalar(-.07 * out); return [p[0] + n.x, p[1] + n.y, p[2] + n.z]; };
-  o.patch(inner(nose446, -1), lin(-U446, U446, 30), vs, { holes: hs, out: -1, flip: true, style: (_u, v) => col(v) });
+  const inner = (S: typeof nose446, out: 1 | -1) => offset(S, out, -.07);
+  o.patch(inner(nose446, -1), lin(-U446, U446, q === 'high' ? 72 : 30), vs, { holes: hs, out: -1, flip: true, style: (_u, v) => col(v) });
   for (const s of [-1, 1] as const) o.patch(inner(sideSurf(P, s), s > 0 ? -1 : 1), [ZB, BULK], vs, { out: s > 0 ? -1 : 1, flip: true, style: (_z, v) => col(v) });
   for (const h of hs) o.ring(nose446, h, { in: .025, off: -.055 }, { in: -.05, off: -.076 }, C.dark, 1, 3, 2);
   o.quad([-1.4, FL + .01, BULK], [1.4, FL + .01, BULK], [1.4, FL + .01, F], [-1.4, FL + .01, F], st(0x3b3e40, .9, 0, E.cab));
   // desk: shelf, tilted instrument panel, writing ledge, knee panel
   const yT = 2.3, zT = F + .44, tilt = .73, LEN = .42, cy = yT - Math.cos(tilt) * LEN / 2, cz = zT + Math.sin(tilt) * LEN / 2, yB = yT - Math.cos(tilt) * LEN, zB = zT + Math.sin(tilt) * LEN;
-  o.box(-1.38, 1.9, F + .05, 1.38, yT, zT, top); o.rbox(0, yT + .004, zT - .02, 2.7, .035, .07, .015, black, 3, 0, 0, 0);
+  shelf(o, offset(nose446, -1, -.07), U446, P.vy(2.26), yT, zT, .06, top, q === 'high' ? 60 : 24); o.rbox(0, yT + .004, zT - .02, 2.7, .035, .07, .015, black, 3, 0, 0, 0);
   K.panel(0, cy, cz, tilt, 0, () => { o.box(-1.36, -LEN / 2, -.12, 1.36, LEN / 2, 0, face); });
   o.rbox(0, yB - .03, zB + .13, 2.72, .06, .32, .025, desk, 2); o.box(-1.36, FL, zB - .1, 1.36, yB - .05, zB + .06, wall2); o.box(-1.36, FL, zB + .06, -1.02, yB - .06, zB + .28, face); o.box(.3, FL, zB + .06, 1.36, yB - .06, zB + .28, face);
   const A = K.atlas, W = (t: string, w = 110, h = 26, c?: string, bg?: string) => K.words(t, w, h, c, bg);
@@ -70,7 +70,7 @@ export function cab446(u: Uni, q: Quality): Cab {
   o.cyl(DX - .5, yB + .03, zB + .08, .045, .08, 'y', black, 14); o.rod([DX - .5, yB + .08, zB + .08], [DX - .4, yB + .1, zB + .14], .013, C.steel, 8); o.cyl(DX - .39, yB + .105, zB + .145, .02, .05, 'y', black, 10);
   // timetable holder with working sheet
   { const r = A.add(180, 250, (g, w, h) => { g.fillStyle = '#f3f1e6'; g.fillRect(0, 0, w, h); text(g, 'LIBRO HORARIO', w / 2, 16, 15, '#222', { w: 800 }); for (let i = 0; i < 15; i++) { g.fillStyle = i % 2 ? '#e4e1d2' : '#f3f1e6'; g.fillRect(6, 30 + i * 14, w - 12, 14); text(g, ['Alcalá', 'La Garena', 'Torrejón', 'S. Fernando', 'Coslada', 'Vicálvaro', 'Sta. Eugenia', 'Vallecas', 'El Pozo', 'Asamblea', 'Atocha', 'Recoletos', 'N. Minist.', 'Chamartín', 'Fuencarral'][i], 12, 37 + i * 14, 11, '#222', { a: 'left' }); text(g, `8:${String(2 + i * 3).padStart(2, '0')}`, w - 12, 37 + i * 14, 11, '#222', { a: 'right' }); } });
-    K.panel(DX - .04, yB + .04, zB + .1, 1.25, 0, () => { o.rbox(0, 0, -.004, .2, .26, .008, .003, black, 1); K.label(0, 0, .18, .24, r, E.cab, .002); }); }
+    K.panel(-1.05, yB + .03, zB + .1, 1.35, .1, () => { o.rbox(0, 0, -.004, .2, .26, .008, .003, black, 1); K.label(0, 0, .18, .24, r, E.cab, .002); }); }
   // overhead: blind, ventilation, speaker, cab lamp; side blind and clothes hook detail
   o.cyl(0, 3.03, F + .33, .03, 2.0, 'x', st(0xb8b5a6, .8, 0, E.cab), 10); o.box(-1.0, 2.965, F + .33, 0, 3.03, F + .334, st(0x9c9a8c, .9, 0, E.cab)); o.rbox(-.5, 2.96, F + .333, 1.0, .018, .018, .006, C.alu, 1);
   o.rbox(.45, 3.42, F + .95, .5, .1, .3, .03, wall2, 2); for (let i = 0; i < 6; i++) o.cbox(.45, 3.366, F + .84 + i * .04, .4, .006, .014, C.dark);

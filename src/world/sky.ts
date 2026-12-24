@@ -9,10 +9,10 @@ export class Sky {
       vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
       fragmentShader: `varying vec3 d;uniform vec3 sun,top,hor,glow;uniform float night,under;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
       void main(){vec3 v=normalize(d);float e=max(v.y,0.);vec3 c=mix(hor,top,pow(1.-exp(-e*4.2),.85));float s=max(dot(v,sun),0.);c+=glow*(pow(s,7.)*.32+pow(s,90.)*.55);c+=vec3(1.,.95,.85)*smoothstep(.99955,.9998,s)*6.*(1.-night);
-      if(v.y>.015){vec2 p=v.xz/(v.y+.09);float k=smoothstep(.56,.86,fb(p*.75+3.))*.62*smoothstep(.015,.2,v.y);c=mix(c,mix(hor*1.12+glow*.12,vec3(1.),.35*(1.-night))*(1.-night*.85),k);float st=step(.9975,h(floor(v.xz/(v.y+.4)*230.)));c+=st*night*.6*(1.-k);}
+      if(v.y>.015){vec2 p=v.xz/(v.y+.09);float k=smoothstep(.47,.74,fb(p*.62+3.+.35*fb(p*1.7)))*.8*smoothstep(.015,.2,v.y);c=mix(c,mix(hor*1.1+glow*.18,vec3(1.08),.6*(1.-night)*smoothstep(-.2,.6,fb(p*1.4+7.)))*(1.-night*.85),k);float st=step(.9975,h(floor(v.xz/(v.y+.4)*230.)));c+=st*night*.6*(1.-k);}
       gl_FragColor=vec4(c*(1.-under),1.);#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`.replace('#include <tonemapping', '\n#include <tonemapping') });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = -100; this.fog = new THREE.Fog(0xffffff, 200, 16000); scene.fog = this.fog; scene.add(this.dome, this.sun, this.sun.target, this.hemi);
-    this.sun.castShadow = q !== 'low'; this.sun.shadow.mapSize.setScalar(q === 'high' ? 2048 : 1024); Object.assign(this.sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 420 }); this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .06;
+    this.sun.castShadow = q !== 'low'; this.sun.shadow.mapSize.setScalar(q === 'high' ? 4096 : 1024); Object.assign(this.sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 420 }); this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .06;
   }
   update(sec: number, under: number, focus: THREE.Vector3) {
     // Madrid, late September: solar noon near 13:50 local time.

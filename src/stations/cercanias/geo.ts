@@ -38,7 +38,7 @@ export interface Opt { col?: RGB; lit?: number; uv?: UV; cols?: RGB[] }
 export class Builder {
   readonly parts = new Map<string, Part>(); private o = [0, 0, 0, 0, 0]; private o2 = [0, 0, 0, 0, 0];
   /** While true, new faces ignore the sun and use only their baked light. */
-  indoor = false; ambient = .3; private lamps: Lamp[] = []; private grid = new Map<number, Lamp[]>();
+  indoor = false; inside: ((a: number, y: number) => boolean) | null = null; ambient = .3; private lamps: Lamp[] = []; private grid = new Map<number, Lamp[]>();
   constructor(readonly sp: Space, readonly q: number) {}
   addLamp(l: Lamp) { this.lamps.push(l); for (let k = Math.floor((l.a0 - 16) / 12); k <= Math.floor((l.a1 + 16) / 12); k++) { let g = this.grid.get(k); if (!g) this.grid.set(k, (g = [])); g.push(l); } }
   /** Baked light from strip lamps running along the track. */
@@ -52,7 +52,7 @@ export class Builder {
     return Math.min(1.5, e);
   }
   part(m: string) { let p = this.parts.get(m); if (!p) this.parts.set(m, (p = new Part())); return p; }
-  private col(p: Part, c: RGB, lit: number) { for (let k = 0; k < 3; k++) p.c.push(LIN[Math.round(Math.min(1, Math.max(0, c[k])) * 1024)]); const l = Math.min(3, Math.max(0, lit)); p.l.push(this.indoor ? -l - .001 : l); }
+  private col(p: Part, c: RGB, lit: number, a: number, y: number) { for (let k = 0; k < 3; k++) p.c.push(LIN[Math.round(Math.min(1, Math.max(0, c[k])) * 1024)]); const l = Math.min(3, Math.max(0, lit)); p.l.push(this.indoor || this.inside?.(a, y) ? -l - .001 : l); }
   /** Quad, counter-clockwise when seen from its front. */
   quad(m: string, A: P3, B: P3, C: P3, D: P3, o: Opt = {}) {
     const p = this.part(m), b = p.nv, uv = o.uv ?? [0, 0, 1, 1], pts = [A, B, C, D], w: number[] = [], tmp = this.o;
@@ -62,11 +62,11 @@ export class Builder {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const nd = nx * tmp[3] + nz * tmp[4], na = nx * tmp[4] - nz * tmp[3];
     const U = [uv[0], uv[2], uv[2], uv[0]], V = [uv[3], uv[3], uv[1], uv[1]];
-    for (let k = 0; k < 4; k++) { const q = pts[k]; p.p.push(w[k * 3], w[k * 3 + 1], w[k * 3 + 2]); p.n.push(nx, ny, nz); p.uv.push(U[k], 1 - V[k]); this.col(p, o.cols?.[k] ?? o.col ?? [1, 1, 1], o.lit ?? this.light(q[0], q[1], q[2], nd, ny, na)); }
+    for (let k = 0; k < 4; k++) { const q = pts[k]; p.p.push(w[k * 3], w[k * 3 + 1], w[k * 3 + 2]); p.n.push(nx, ny, nz); p.uv.push(U[k], 1 - V[k]); this.col(p, o.cols?.[k] ?? o.col ?? [1, 1, 1], o.lit ?? this.light(q[0], q[1], q[2], nd, ny, na), q[2], q[1]); }
     p.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
   /** Extrude a cross-section along the track. The visible side is on the left when walking along the profile (looking ahead, right is +d). */
-  sweep(m: string, prof: Prof | ((a: number) => Prof), a0: number, a1: number, o: { col?: RGB; step?: number; vs?: number; v0?: number; smooth?: boolean; lit?: number } = {}) {
+  sweep(m: string, prof: Prof | ((a: number) => Prof), a0: number, a1: number, o: { col?: RGB; step?: number; vs?: number; v0?: number; smooth?: boolean; lit?: number; wall?: boolean } = {}) {
     if (a1 - a0 < .01) return; const fn = typeof prof === 'function' ? prof : () => prof, P = this.part(m), seg = Math.max(1, Math.ceil((a1 - a0) / ((o.step ?? 5) * (this.q < 1 ? 1.8 : 1)) - .01)), vs = o.vs ?? .25, col = o.col ?? [1, 1, 1], tmp = this.o;
     const base = P.nv; let row = 0;
     for (let s = 0; s <= seg; s++) {
@@ -77,8 +77,8 @@ export class Builder {
         const c = q[k + e]; let nn = N[k];
         if (o.smooth) { const m2 = N[Math.min(n - 2, Math.max(0, e ? k + 1 : k - 1))], x = nn[0] + m2[0], y = nn[1] + m2[1], l = Math.hypot(x, y) || 1; nn = [x / l, y / l]; }
         if (e) u += Math.hypot(c[0] - q[k][0], c[1] - q[k][1]) * vs;
-        this.sp.at(c[0], c[1], a, tmp); P.p.push(tmp[0], tmp[1], tmp[2]); P.n.push(nn[0] * tmp[3], nn[1], nn[0] * tmp[4]); P.uv.push(c[2] ?? u, (a + (o.v0 ?? 0)) * vs);
-        const kc = c[3] ?? 1; this.col(P, [col[0] * kc, col[1] * kc, col[2] * kc], o.lit ?? this.light(c[0], c[1], a, nn[0], nn[1])); row++;
+        this.sp.at(c[0], c[1], a, tmp); P.p.push(tmp[0], tmp[1], tmp[2]); P.n.push(nn[0] * tmp[3], nn[1], nn[0] * tmp[4]); if (o.wall) P.uv.push(a * vs, c[2] ?? c[1] * vs); else P.uv.push(c[2] ?? u, (a + (o.v0 ?? 0)) * vs);
+        const kc = c[3] ?? 1; this.col(P, [col[0] * kc, col[1] * kc, col[2] * kc], o.lit ?? this.light(c[0], c[1], a, nn[0], nn[1]), a, c[1]); row++;
       }
       if (s) for (let k = 0; k < row; k += 2) { const p0 = base + (s - 1) * row + k, p1 = base + s * row + k; P.i.push(p0, p0 + 1, p1 + 1, p0, p1 + 1, p1); }
     }
@@ -90,7 +90,7 @@ export class Builder {
     for (let k = 0; k < t.p.length; k += 3) {
       const x0 = t.p[k] * S[0], y0 = t.p[k + 1] * S[1], z0 = t.p[k + 2] * S[2], x = x0 * c + z0 * s, z = -x0 * s + z0 * c, nx0 = t.n[k], nz0 = t.n[k + 2], nx = nx0 * c + nz0 * s, nz = -nx0 * s + nz0 * c, ny = t.n[k + 1];
       P.p.push(ox + x * rx - z * rz, oy + y0, oz + x * rz + z * rx); P.n.push(nx * rx - nz * rz, ny, nx * rz + nz * rx);
-      this.col(P, [t.c[k] * T[0], t.c[k + 1] * T[1], t.c[k + 2] * T[2]], o.lit ?? this.light(d + x, y + y0, a - z, nx, ny, nz));
+      this.col(P, [t.c[k] * T[0], t.c[k + 1] * T[1], t.c[k + 2] * T[2]], o.lit ?? this.light(d + x, y + y0, a - z, nx, ny, nz), a - z, y + y0);
     }
     for (const u of t.uv) P.uv.push(u); for (const i of t.i) P.i.push(b + i);
   }

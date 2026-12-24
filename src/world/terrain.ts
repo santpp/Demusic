@@ -10,8 +10,8 @@ const u16 = (s: string) => { const b = atob(s), a = new Uint8Array(b.length); fo
 // Land cover colours for a dry Madrid summer-autumn, indexed as in the exporter.
 const LAND = ['#6f7449', '#9a9560', '#7f8c50', '#a59c8b', '#a19b92', '#857c70', '#b9a36c', '#959256', '#6f9a56', '#8a8455', '#4d6468', '#b39f83', '#6b6a68', '#9b9284', '#57aebb'];
 const ROADW = [15, 12, 11, 9, 8, 6.5, 6, 5.5, 5, 4, 3, 2, 2.4, 1.6, 2];
-const WALLS = ['#b5674b', '#a85c43', '#c27d5e', '#cfa583', '#d9c7a8', '#e5dccb', '#b98d6d', '#9d5a45', '#d2b48f', '#c9c3b6', '#a9705a'].map(c => new THREE.Color(c));
-const ROOFS = ['#a5674a', '#b57555', '#8f8d88', '#a19d95', '#9a5f47', '#b7b2a7'].map(c => new THREE.Color(c));
+const WALLS = ['#9c6a55', '#92604f', '#a87b66', '#bda48c', '#cdc2ae', '#dbd5ca', '#ab907b', '#86594c', '#c3b094', '#c2beb5', '#98705f'].map(c => new THREE.Color(c));
+const ROOFS = ['#94664f', '#a07159', '#8b8984', '#9c9890', '#875b49', '#aeaaa1'].map(c => new THREE.Color(c));
 
 export class Tile {
   readonly group = new THREE.Group(); readonly H: Uint16Array; readonly origin: THREE.Vector3; private own: { dispose(): void }[] = []; private lod: { m: THREE.InstancedMesh; n: number; near?: THREE.BufferGeometry; far?: THREE.BufferGeometry }[] = [];
@@ -88,7 +88,7 @@ export class Tile {
 }
 
 export class TerrainMaterials {
-  walls: THREE.MeshStandardMaterial[]; roof = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }); leaf: THREE.MeshStandardMaterial[]; bark: THREE.MeshStandardMaterial; grass: THREE.MeshStandardMaterial; trees: [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry | null, number][]; lampGeo: THREE.BufferGeometry; lampMat: THREE.MeshStandardMaterial;
+  walls: THREE.MeshStandardMaterial[]; roof = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }); readonly clearR = { value: 0 }; leaf: THREE.MeshStandardMaterial[]; bark: THREE.MeshStandardMaterial; grass: THREE.MeshStandardMaterial; trees: [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry | null, number][]; lampGeo: THREE.BufferGeometry; lampMat: THREE.MeshStandardMaterial;
   /** Portal boxes cut out of the ground so tunnel mouths stay open: camera-relative centre + heading. */
   cuts = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1e6, 0, 1e6, 0)) }; cutDir = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) };
   constructor() {
@@ -96,7 +96,8 @@ export class TerrainMaterials {
     this.leaf = [false, true].map(p => new THREE.MeshStandardMaterial({ map: foliageTex(p), vertexColors: true, roughness: .95, alphaTest: .42, side: THREE.DoubleSide }));
     this.bark = new THREE.MeshStandardMaterial({ color: 0x6b5746, roughness: 1 }); this.grass = new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 1, alphaTest: .4, side: THREE.DoubleSide });
     // Keep the painted normal on both faces, and let some light through the leaves.
-    for (const m of [...this.leaf, this.grass]) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ndiffuseColor.rgb*=1.12;'); }; m.customProgramCacheKey = () => 'leaf'; m.envMapIntensity = .5; }
+    for (const m of [...this.leaf, this.grass]) { m.onBeforeCompile = s => { s.uniforms.clearR = this.clearR; s.fragmentShader = 'uniform float clearR;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif(length(vViewPosition)<clearR*(.75+.5*fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))))discard;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ndiffuseColor.rgb*=1.12;'); }; m.customProgramCacheKey = () => 'leaf'; m.envMapIntensity = .5; }
+    this.bark.onBeforeCompile = s => { s.uniforms.clearR = this.clearR; s.fragmentShader = 'uniform float clearR;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif(length(vViewPosition)<clearR)discard;'); };
     // Crowns are leaf cards scattered over an ellipsoid shell; normals point outwards so they shade like one mass.
     const crown = (n: number, rx: number, ry: number, y: number, size: number, seed: number, flat = 0) => {
       const r = rng(seed), P: number[] = [], N: number[] = [], U: number[] = [], C: number[] = [], I: number[] = [];

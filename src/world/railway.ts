@@ -27,8 +27,8 @@ export class Railway {
     });
     const S = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
     this.mats = {
-      ballast: S({ color: 0xb3a596, map: bal, normalMap: normalFrom(bal, 3), roughness: 1 }), slab: S({ map: slabTex(), roughness: .95 }), sleeper: S({ color: 0x968f84, roughness: .9 }), clip: S({ color: 0x4a3a2e, metalness: .4, roughness: .7 }), head: S({ color: 0xc9ccd0, metalness: 1, roughness: .22 }), web: S({ color: 0x6b4a35, metalness: .3, roughness: .85 }),
-      steel: S({ color: 0x9aa0a3, metalness: .7, roughness: .5 }), conc: S({ map: conc, normalMap: normalFrom(conc, 1.5), roughness: .95, side: THREE.DoubleSide }), tunnel: S({ map: conc, color: m ? 0xb8b2a8 : 0xa39d94, roughness: .95, emissive: 0xffffff, emissiveMap: pool, emissiveIntensity: .7, side: THREE.DoubleSide }),
+      ballast: S({ color: 0xb3a596, map: bal, normalMap: normalFrom(bal, 3), roughness: 1 }), slab: S({ map: slabTex(), roughness: .95 }), sleeper: S({ color: 0x968f84, roughness: .9 }), clip: S({ color: 0x4a3a2e, metalness: .4, roughness: .7 }), head: S({ color: 0xc9ccd0, metalness: 1, roughness: .22 }), web: S({ color: 0x4e3d32, metalness: .1, roughness: .85 }),
+      steel: S({ color: 0x9aa0a3, metalness: .7, roughness: .5 }), conc: S({ map: conc, normalMap: normalFrom(conc, 1.5), roughness: .95, side: THREE.DoubleSide }), tunnel: S({ map: conc, color: m ? 0xb8b2a8 : 0xa39d94, roughness: .95, emissive: 0xffffff, emissiveMap: pool, emissiveIntensity: 1, side: THREE.DoubleSide }),
       lamp: new THREE.MeshBasicMaterial({ color: 0xfff0d2, toneMapped: false }), cable: S({ color: 0x1d1c1b, roughness: .9 }), line: new THREE.LineBasicMaterial({ color: 0x2a2624 }), dark: S({ color: 0x111214, roughness: .7 }), white: S({ color: 0xf2f2ee, roughness: .7 }), asphalt: S({ color: 0x4e4d4c, roughness: 1 }), insul: S({ color: 0x6e3b28, roughness: .4 }),
     };
     for (const t of route.d.tracks) {

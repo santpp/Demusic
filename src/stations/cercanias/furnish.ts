@@ -1,0 +1,101 @@
+import type { StationCtx } from '../../types';
+import { type Builder, type P3, type RGB, rgb } from './geo';
+import { C, K, ad, face, led, nameBoard, occupied, signBox } from './kit';
+import { LU, U } from './signs';
+import type { Cfg, Tf } from './config';
+import type { Hole, Plat } from './platforms';
+import type { Spot } from './people';
+
+export interface Cover { p: Plat; a0: number; a1: number; y: number }
+export interface Env {
+  b: Builder; c: StationCtx; cfg: Cfg; tf: Tf; plats: Plat[]; tr(a: number): number[]; q: number; r(): number; ug: boolean; ground(d: number, a: number): number;
+  /** Roofed stretches with the height things can hang from. */
+  covers: Cover[]; clear: [number, number, number, number][]; solid: Hole[]; shell: [number, number] | null; benches: { d: number; a: number; y: number; ry: number }[];
+}
+const wAt = (p: Plat, a: number) => p.R(a) - p.L(a);
+const cover = (e: Env, p: Plat, a: number) => e.covers.find(c => c.p === p && a > c.a0 + 1 && a < c.a1 - 1);
+const hang = (e: Env, d: number, a: number, y: number, top: number, w: number, lr = false) => { for (const s of [-1, 1]) e.b.box('paint', d + (lr ? 0 : s * w * .4), y, a + (lr ? s * w * .4 : 0), .04, Math.max(.05, top - y), .04, { col: C.dark }); };
+const shadow = (e: Env, d: number, y: number, a: number, w: number, l: number) => { if (e.q) e.b.panel('ao', d, y + .008, a, w, l, 'U', {}); };
+export function furnish(e: Env, p: Plat, idx: number) {
+  const { b, q, cfg } = e, f = p.f, h = p.h, len = p.a1 - p.a0, ry = face(f), dark = cfg.accent, back = (a: number) => p.line(a) - (p.island ? 0 : 0);
+  if (Math.abs(p.mid((p.a0 + p.a1) / 2)) > 48) return; let k = idx * 2; const step = q < 1 ? 13 : 6.6;
+  const put = (t: string, a: number, off = 0, r = ry, w = .9, l = 1.2) => { const d = p.line(a) + f * off; if (t === 'bench') { e.benches.push({ d, a, y: h, ry: r }); if (q < 1) t = 'benchLow'; } b.add('paint', K[t], d, h, a, { ry: r }); shadow(e, d, h, a, w * 1.5, l * 1.35); p.busy.push({ a0: a - l / 2, a1: a + l / 2, d0: d - w / 2, d1: d + w / 2 }); };
+  for (let a = p.a0 + 8 + (idx % 3); a < p.a1 - 7; a += step) {
+    if (occupied(p, a, 1.7)) { let ok = false; for (const x of [1.8, -1.8, 2.8]) if (!occupied(p, a + x, 1.5)) { a += x; ok = true; break; } if (!ok) continue; }
+    const cv = cover(e, p, a), core = !!cv || Math.abs(a) < 45, i = k++;
+    if (!core && i % 3) continue;
+    switch (i % 9) {
+      case 0: case 3: case 6: if (p.island) { put('bench', a, 0, Math.PI / 2, .8, 2); if (p.w > 5) put('bench', a, -.62, -Math.PI / 2, .8, 2); } else put('bench', a, .3, ry, .8, 2); break;
+      case 1: put(q > 1 && i % 2 ? 'bins' : 'bin', a, .15, ry, .6, .8); if (q) put('ext', a + 1.4, .1, ry, .3, .3); break;
+      case 2: case 7: { const d = back(a) + f * .1; b.box('paint', d, h, a - .72, .07, 2.1, .07, { col: C.steel }); b.box('paint', d, h, a + .72, .07, 2.1, .07, { col: C.steel }); signBox(b, d, h + 1.25, a, 1.02, 1.72, f < 0 ? 'L' : 'R', ad(i + idx * 3), { mat: 'ads', back: p.island ? ad(i + 5) : undefined, lit: .8, t: .16, frame: C.steel }); shadow(e, d, h, a, .7, 1.9); p.busy.push({ a0: a - .8, a1: a + .8, d0: d - .15, d1: d + .15 }); break; }
+      case 4: { const d = back(a) + f * .1; for (const z of [-.66, .66]) { b.box('paint', d, h, a + z, .06, 2.15, .06, { col: C.dark }); signBox(b, d, h + 1.4, a + z, .82, 1.25, f < 0 ? 'L' : 'R', z < 0 ? U.poster : U.zone, { back: p.island ? U.zone : undefined, lit: .7 }); } p.busy.push({ a0: a - 1.2, a1: a + 1.2, d0: d - .1, d1: d + .1 }); break; }
+      case 5: if (core) { const d = back(a) + f * .32, t = i % 2 ? U.vend : U.tick; b.box('paint', d, h, a, .82, 1.85, 1.02, { col: rgb(0x3a4147) }); b.panel('sign', d + f * .418, h + .98, a, .98, 1.7, f < 0 ? 'L' : 'R', { uv: t, lit: 1.1 }); shadow(e, d, h, a, 1.4, 1.7); p.busy.push({ a0: a - .7, a1: a + .7, d0: d - .5, d1: d + .5 }); } else put('bin', a, .15, ry, .6, .8); break;
+      default: put('help', a, .1, ry, .4, .4);
+    }
+  }
+  // hanging signs, departure boards, clock, loudspeakers and cameras
+  for (const cv of e.covers.filter(c => c.p === p)) {
+    if (Math.abs(p.mid(cv.a0)) > 48) continue;
+    const L = cv.a1 - cv.a0, n = Math.max(1, Math.round(L / (q < 1 ? 45 : 30))), top = cv.y;
+    for (let i = 0; i < n; i++) {
+      const a = cv.a0 + (L * (i + .5)) / n, m = p.island ? p.mid(a) : (p.L(a) + p.R(a)) / 2, y = Math.min(top - .5, h + 3.05);
+      if (Math.min(wAt(p, a + 4), wAt(p, a - 5)) < 2.6) continue; { const wd = Math.min(1.9, wAt(p, a + 4) - 1.6); led(b, m, y, a + 4, wd); hang(e, m, a + 4, y + .25, top, wd); }
+      if (q || !i) { const w = Math.min(1.7, wAt(p, a - 5) - 1.4); signBox(b, m, y, a - 5, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, a - 5, y + .18, top, w); }
+      if (q) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { const d = (s < 0 ? p.L(a) + 1.1 : p.R(a) - 1.1); if (p.w > 5 || j === 0) { signBox(b, d, y, a + 9, .56, .5, 'B', U.via[(idx + j) % 4], { back: U.via[(idx + j) % 4], lit: .8 }); hang(e, d, a + 9, y + .25, top, .5); } }); }
+      if (q) { b.add('paint', K.cctv, m, top, a + 7, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 2, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a + 12, {}); }
+      if (i === 0) { b.box('paint', m, y - .46, a, .78, .8, .16, { col: C.dark }); b.both('led', m, y - .06, a, .7, .7, 'B', { uv: LU.clock, lit: 1.1 }, .18); hang(e, m, a, y + .34, top, .5); }
+    }
+    for (let a = cv.a0 + 9; a < cv.a1 - 4; a += q < 1 ? 36 : 22) { const d = p.island ? p.mid(a) : p.line(a) + f * .25, y = Math.min(top - .4, h + 2.75); if (p.island && p.w < 4.4 && occupied(p, a, .5)) continue; nameBoard(b, p, d, y, a, .86); hang(e, d, a, y + .28, top, 2.6, true); }
+  }
+  // name boards on posts beyond the canopies, square to the driver at both ends
+  for (const [a, dir] of [[p.a0 + 5, 'F'], [p.a1 - 5, 'B']] as [number, 'F' | 'B'][]) {
+    if (len < 60 || e.ug && Math.abs(p.mid(a)) > 40) continue; const w = Math.min(2.9, Math.min(p.w, wAt(p, a)) - 1.9); if (w < 1.3 || occupied(p, a, 1)) continue; const d = p.island ? p.mid(a) : p.line(a) + f * (w / 2 - .1);
+    for (const s of [-1, 1]) b.box('paint', d + s * w * .42, h, a, .08, 2.7, .08, { col: C.steel }); signBox(b, d, h + 2.35, a, w, w * .1465, 'B', U.name, { back: U.name, lit: .8 }); void dir;
+  }
+  if (!e.ug) for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.box('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
+  // stopping points and door-check monitors for the driver
+  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) for (const [t, uv] of [[51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
+    if (t > p.a1 - 1 || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
+    b.box('paint', d, h, t, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.box('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
+  }
+  fence(e, p); void dark;
+}
+function fence(e: Env, p: Plat) {
+  const { b, q, cfg } = e, kind = cfg.fence ?? 'mesh', h = p.h, col = kind === 'wall' ? C.grey : cfg.accent;
+  for (const [open, at, s] of [[p.openL, p.L, -1], [p.openR, p.R, 1]] as [boolean, (a: number) => number, number][]) {
+    if (!open || e.ug) continue; const st = q < 1 ? 6 : 3;
+    for (let a = p.a0; a < p.a1 - .1; a += st) {
+      const z = Math.min(p.a1, a + st), m = (a + z) / 2, d0 = at(a) - s * .12, d1 = at(z) - s * .12; if (e.solid.some(o => m > o.a0 - .5 && m < o.a1 + .5 && d0 > o.d0 - 3.4 && d0 < o.d1 + 3.4)) continue;
+      if (e.shell && m > e.shell[0] && m < e.shell[1]) continue;
+      b.box('paint', d0, h, a, .07, 1.95, .07, { col });
+      if (kind === 'wall') { b.beam('conc', [d0, h + .5, a], [d1, h + .5, z], .14, 1, { col: C.grey }); b.quad('mesh', [d0, h + 1, a], [d1, h + 1, z], [d1, h + 1.9, z], [d0, h + 1.9, a], { col: C.steel, uv: [0, 0, st, 1] }); }
+      else if (kind === 'rail') { for (const y of [.35, .7, 1.1]) b.beam('paint', [d0, h + y, a], [d1, h + y, z], .05, .05, { col }); b.quad('mesh', [d0, h + .05, a], [d1, h + .05, z], [d1, h + 1.1, z], [d0, h + 1.1, a], { col: C.steel, uv: [0, 0, st, 1] }); }
+      else { b.quad('mesh', [d0, h + .05, a], [d1, h + .05, z], [d1, h + 1.9, z], [d0, h + 1.9, a], { col, uv: [0, 0, st, 2] }); b.beam('paint', [d0, h + 1.92, a], [d1, h + 1.92, z], .05, .05, { col }); }
+    }
+  }
+}
+/** Lamp posts on open stretches; must run before the slabs so their light is baked. */
+export function lampPosts(e: Env, p: Plat) {
+  if (e.ug) return; const f = p.f, fern = e.cfg.lamp === 'fernando';
+  for (let a = p.a0 + 8; a < p.a1 - 4; a += e.q < 1 ? 32 : 24) {
+    if (cover(e, p, a) || occupied(p, a, .8) || e.shell && a > e.shell[0] && a < e.shell[1]) continue; const d = p.line(a), y = p.h;
+    e.b.addLamp({ d: d + (p.island || fern ? 0 : f), y: y + (fern ? 3.6 : 5.4), a0: a, a1: a, i: fern ? 2.6 : 3.4 }); e.b.add('paint', K[fern ? 'fernando' : p.island ? 'post2' : 'post'], d, y, a, { ry: face(f) });
+    if (fern) e.b.box('paint', d, y + 3.42, a, .16, .3, .16, { col: [1, .9, .7], lit: 2.8 }); else for (const s of p.island ? [-1, 1] : [f]) e.b.panel('paint', d + s, y + 5.45, a, .22, .54, 'D', { col: [1, .96, .88], lit: 3 });
+    p.busy.push({ a0: a - .3, a1: a + .3, d0: d - .3, d1: d + .3 }); shadow(e, d, y, a, .7, .7);
+  }
+}
+/** Waiting passengers. Those on the platform beside the player's track may board. */
+export function crowdSpots(e: Env): Spot[] {
+  const { r, b, cfg, q } = e, out: Spot[] = [], n = Math.round((q > 1 ? 32 : q ? 26 : 12) * Math.min(1.75, cfg.crowd)), W = e.plats.filter(p => p.a1 - p.a0 > 20).map(p => ({ p, w: (p.main ? 3 : 1) * Math.min(1, (p.a1 - p.a0) / 150) * (Math.abs(p.mid(0)) > 35 ? .3 : 1) })), tot = W.reduce((s, x) => s + x.w, 0) || 1, used: [number, number][] = [];
+  for (let i = 0; i < n * 6 && out.length < n; i++) {
+    let z = r() * tot, P = W[0]; for (const x of W) { if ((z -= x.w) <= 0) { P = x; break; } } if (!P) break; const p = P.p, g = (r() + r() + r()) / 3 - .5, cv = e.covers.filter(c => c.p === p), c0 = cv.length ? (cv[0].a0 + cv[0].a1) / 2 : 0, a = Math.max(p.a0 + 3, Math.min(p.a1 - 3, c0 * .5 + g * Math.min(150, p.a1 - p.a0)));
+    const lo = p.L(a) + (p.snapL ? 1.25 : .6), hi = p.R(a) - (p.snapR ? 1.25 : .6); if (hi < lo) continue; const d = lo + r() * (hi - lo); if (used.some(u => Math.hypot(u[0] - d, u[1] - a) < .62) || p.holes.concat(p.busy).some(o => a > o.a0 - .4 && a < o.a1 + .4 && d > o.d0 - .4 && d < o.d1 + .4)) continue;
+    used.push([d, a]); const left = p.snapL && (!p.snapR || d < p.mid(a)), mainL = Math.abs(p.L(a) - 1.65) < .5, mainR = Math.abs(p.R(a) + 1.65) < .5, base = left ? Math.PI / 2 : -Math.PI / 2; out.push({ d, y: p.h, a, ry: base + (r() - .5) * (r() < .3 ? 5 : 1.6), lit: Math.min(1.15, b.light(d, p.h + 1.2, a, 0, 1) * .85), edge: mainL ? p.L(a) : mainR ? p.R(a) : undefined });
+  }
+  return out;
+}
+/** Seats: people sitting on benches already placed. */
+export function seated(e: Env, max: number): Spot[] { const out: Spot[] = []; for (const x of e.benches) for (const o of [-.62, 0, .62]) if (out.length < max && Math.abs(x.d) < 22 && e.r() < .2) { const c = Math.cos(x.ry), s = Math.sin(x.ry); out.push({ d: x.d + o * c, y: x.y, a: x.a + o * s, ry: x.ry, seat: true, lit: Math.min(1.1, e.b.light(x.d, x.y + 1, x.a, 0, 1) * .85) }); } return out; }
+/** Ticket gates and machines on a concourse floor. */
+export function gates(b: Builder, d: number, y: number, a: number, n: number, col: RGB) { for (let i = 0; i <= n; i++) b.add('paint', K.gate, d + (i - n / 2) * .95, y, a, {}); b.box('paint', d, y + 2.5, a, n * .95 + .6, .3, .25, { col }); }
+export const poly = (b: Builder, m: string, p: P3[], col: RGB, lit?: number) => { for (let i = 1; i + 1 < p.length; i += 2) b.quad(m, p[0], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)], { col, lit }); };

@@ -13,7 +13,7 @@ const LINES: Record<LineKey, { badge: string; color: string; ends: [string, stri
 const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400' };
 const ui = document.querySelector<HTMLDivElement>('#ui')!, canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const saved = (() => { try { return JSON.parse(localStorage.getItem('setup') ?? '{}'); } catch { return {}; } })();
-const S = { line: 'C10' as LineKey, rev: false, start: 0, train: 'civia465' as TrainId, hour: 9, auto: false, quality: (matchMedia('(pointer:coarse)').matches ? 'medium' : 'high') as Quality, ...saved };
+const S = { line: 'C10' as LineKey, rev: false, start: 0, train: 'civia465' as TrainId, hour: 9, auto: false, quality: (matchMedia('(pointer:coarse)').matches && !(devicePixelRatio >= 2.5 && (navigator.hardwareConcurrency || 0) >= 6) ? 'medium' : 'high') as Quality, ...saved };
 if (!(S.line in LINES)) S.line = 'C10';
 const remember = () => { try { localStorage.setItem('setup', JSON.stringify(S)); } catch { /* private mode */ } };
 const cache = new Map<string, Promise<Route>>(), routeId = () => (S.line + (S.rev ? 'R' : 'F')) as RouteId, getRoute = (id: string) => { let r = cache.get(id); if (!r) { r = Route.load(id); r.catch(() => cache.delete(id)); cache.set(id, r); } return r; };

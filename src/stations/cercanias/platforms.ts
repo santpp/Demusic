@@ -16,7 +16,7 @@ export interface Plat {
   holes: Hole[]; busy: Hole[]; main: boolean;
 }
 const ST = 5;
-export function cachedTracks(c: StationCtx) { const m = new Map<number, number[]>(); return (a: number) => { const k = Math.round(a / ST); let t = m.get(k); if (!t) m.set(k, (t = c.tracksAt(c.station.s + k * ST))); return t; }; }
+export function cachedTracks(c: StationCtx) { const m = new Map<number, number[]>(); return (a: number) => { const k = Math.round(a * 2); let t = m.get(k); if (!t) m.set(k, (t = c.tracksAt(c.station.s + k / 2))); return t; }; }
 /** Turn mapped rectangles into slabs whose edges follow the real neighbouring tracks, never overlapping one. */
 export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: number): Plat[] {
   const out: Plat[] = [], rs = rects.map(r => [...r] as PlatformRect).filter(r => r[1] - r[0] > 6);
@@ -35,11 +35,11 @@ export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: nu
     let i = 0;
     while (i < rows.length) {
       const k = rows[i].seg.length; let j = i; while (j + 1 < rows.length && rows[j + 1].seg.length === k && rows[j + 1].seg.every((s, q) => Math.abs(s[0] - rows[j].seg[q][0]) < 1.4 && Math.abs(s[1] - rows[j].seg[q][1]) < 1.4)) j++;
-      const run = rows.slice(i, j + 1), end = j + 1 < rows.length ? rows[j + 1].a : rows[j].a;
+      const run = rows.slice(i, j + 1);
       if (run.length > 1) for (let q = 0; q < k; q++) {
         const A = run.map(x => x.a), sm = (v: number[]) => v.map((x, z) => (z && z < v.length - 1 ? (v[z - 1] + 2 * x + v[z + 1]) / 4 : x)), l = sm(run.map(x => x.seg[q][0])), rr = sm(run.map(x => x.seg[q][1])), maj = (z: 2 | 3) => run.filter(x => x.seg[q][z]).length > run.length / 2;
         const at = (v: number[]) => (a: number) => { const u = Math.min(A.length - 1.0001, Math.max(0, (a - A[0]) / (A[1] - A[0]))), z = Math.floor(u); return v[z] + (v[z + 1] - v[z]) * (u - z); };
-        const L = at(l), R = at(rr), snapL = maj(2), snapR = maj(3), island = snapL && snapR, f: -1 | 1 = snapL ? -1 : 1, a0 = A[0], a1 = j + 1 < rows.length && end - A[A.length - 1] < ST * 1.5 ? end : A[A.length - 1], m = (a0 + a1) / 2, mid = (a: number) => (L(a) + R(a)) / 2;
+        const L = at(l), R = at(rr), snapL = maj(2), snapR = maj(3), island = snapL && snapR, f: -1 | 1 = snapL ? -1 : 1, a0 = A[0], a1 = A[A.length - 1], m = (a0 + a1) / 2, mid = (a: number) => (L(a) + R(a)) / 2;
         const other = (side: -1 | 1) => rs.some(o => o !== r && o[0] < m && o[1] > m && (side < 0 ? Math.abs(o[3] - L(m)) < 1 : Math.abs(o[2] - R(m)) < 1));
         out.push({ a0, a1, h, L, R, snapL, snapR, island, f, w: R(m) - L(m), mid, line: island ? mid : f < 0 ? a => Math.min(R(a) - .5, L(a) + 6.5) : a => Math.max(L(a) + .5, R(a) - 6.5), openL: !snapL && !other(-1), openR: !snapR && !other(1), holes: [], busy: [], main: Math.abs(L(m) - EDGE) < .5 || Math.abs(R(m) + EDGE) < .5 });
       }
@@ -62,9 +62,9 @@ export function buildSlab(b: Builder, p: Plat, s: SlabStyle, groundAt: (d: numbe
     if (!hole) strips(eL, eR); else { strips(eL, () => hole.d0); strips(() => hole.d1, eR); }
   }
   // faces towards the tracks: coping, shadow gap, wall
-  const base = -.42, side = (R: boolean) => (a: number): Prof => { const d = R ? p.R(a) + .04 : p.L(a) - .04, k = R ? -1 : 1, q: Prof = [[d + k * .16, base, 0, .5], [d + k * .16, h - .17, 0, .62], [d, h - .14, 0, .8], [d, h, 0, 1.25]]; return R ? q.reverse() : q; };
-  if (p.snapL) b.sweep('conc', side(false), p.a0, p.a1, { col: wall }); if (p.snapR) b.sweep('conc', side(true), p.a0, p.a1, { col: wall });
+  const base = -.42, side = (R: boolean) => (a: number): Prof => { const d = R ? p.R(a) + .04 : p.L(a) - .04, k = R ? -1 : 1, q: Prof = [[d + k * .16, base, undefined, .5], [d + k * .16, h - .17, undefined, .62], [d, h - .14, undefined, .8], [d, h, undefined, 1.25]]; return R ? q.reverse() : q; };
+  if (p.snapL) b.sweep('conc', side(false), p.a0, p.a1, { col: wall, wall: true }); if (p.snapR) b.sweep('conc', side(true), p.a0, p.a1, { col: wall, wall: true });
   // outer faces down to the ground
-  for (const R of [false, true]) if (R ? !p.snapR : !p.snapL) b.sweep('conc', a => { const d = R ? p.R(a) : p.L(a), g = Math.min(-.5, groundAt(d + (R ? 1 : -1), a) - .3), q: Prof = [[d, g], [d, h]]; return R ? q.reverse() : q; }, p.a0, p.a1, { col: wall, step: 10 });
+  for (const R of [false, true]) if (R ? !p.snapR : !p.snapL) b.sweep('conc', a => { const d = R ? p.R(a) : p.L(a), g = Math.min(-.5, groundAt(d + (R ? 1 : -1), a) - .3), q: Prof = [[d, g], [d, h]]; return R ? q.reverse() : q; }, p.a0, p.a1, { col: wall, step: 10, wall: true });
   for (const [a, e] of [[p.a0, -1], [p.a1, 1]]) { const l = p.L(a), r = p.R(a); if (e < 0) b.quad('conc', [l, base, a], [r, base, a], [r, h, a], [l, h, a], { col: wall, uv: [0, 0, (r - l) * .25, .28] }); else b.quad('conc', [r, base, a], [l, base, a], [l, h, a], [r, h, a], { col: wall, uv: [0, 0, (r - l) * .25, .28] }); }
 }

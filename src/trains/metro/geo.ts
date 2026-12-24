@@ -11,6 +11,8 @@ const N = new THREE.Vector3(), P = new THREE.Vector3(), A = new THREE.Vector3(),
 export type Bake = (p: THREE.Vector3, n: THREE.Vector3) => number;
 export class Geo {
   p: number[] = []; n: number[] = []; t: number[] = []; c: number[] = []; i: number[] = [];
+  /** When set, stores the local (x, y) of each vertex for strip reflections. */
+  lat: number[] | null = null;
   /** Baked light level by position and normal, in local coordinates (before xf). */
   bake: Bake | null = null;
   /** Final placement of a local point and normal, e.g. along a curve. */
@@ -27,7 +29,7 @@ export class Geo {
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: RGB, u = 0, w = 0) {
     P.set(x, y, z); N.set(nx, ny, nz); const m = this.stack[this.stack.length - 1];
     if (m) { P.applyMatrix4(m.m); N.applyMatrix3(m.nm); } N.normalize();
-    const k = this.bake ? this.bake(P, N) : 1; if (this.xf) this.xf(P, N);
+    const k = this.bake ? this.bake(P, N) : 1; if (this.lat) this.lat.push(P.x, P.y); if (this.xf) this.xf(P, N);
     this.p.push(P.x, P.y, P.z); this.n.push(N.x, N.y, N.z); this.t.push(u, w); this.c.push(c[0] * k, c[1] * k, c[2] * k);
     return this.p.length / 3 - 1;
   }
@@ -91,24 +93,40 @@ export class Geo {
     const g = new THREE.BufferGeometry(), n = this.p.length / 3;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, v => Math.round(v * 127)), 3, true));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2)); g.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from(this.c, v => Math.min(65535, Math.max(0, v * 32767))), 3, true));
+    if (this.lat) g.setAttribute('aLat', new THREE.Float32BufferAttribute(this.lat, 2));
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
 }
 /** Material whose vertex colour is albedo x baked light (stored at half scale). `bake` is self-lit share, `real` share for engine lights. */
-export interface BakedOpts { map?: THREE.Texture | null; rough?: number; metal?: number; level?: number; real?: number; low?: boolean; side?: THREE.Side; transparent?: boolean; opacity?: number; env?: number; depthWrite?: boolean; polygonOffset?: boolean }
+export interface BakedOpts { map?: THREE.Texture | null; rough?: number; metal?: number; level?: number; real?: number; low?: boolean; side?: THREE.Side; transparent?: boolean; opacity?: number; env?: number; depthWrite?: boolean; polygonOffset?: boolean; bump?: THREE.Texture | null; bumpScale?: number; gloss?: Gloss | null }
+/** Reflections of the light strips that run along a station: lateral positions (up to 4), their height, and the lateral axis. */
+export interface Gloss { x: THREE.Vector4; h: number; r: THREE.Vector3; k: number; spread: number }
 export type BakedMat = (THREE.MeshStandardMaterial | THREE.MeshLambertMaterial) & { userData: { level: { value: number } } };
 export function baked(o: BakedOpts = {}): BakedMat {
   const base = { vertexColors: true, map: o.map ?? null, side: o.side ?? THREE.FrontSide, transparent: o.transparent ?? false, opacity: o.opacity ?? 1, depthWrite: o.depthWrite ?? true, polygonOffset: o.polygonOffset ?? false, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
-  const m = (o.low ? new THREE.MeshLambertMaterial(base) : new THREE.MeshStandardMaterial({ ...base, roughness: o.rough ?? .6, metalness: o.metal ?? 0, envMapIntensity: o.env ?? 1 })) as BakedMat;
+  const m = (o.low ? new THREE.MeshLambertMaterial(base) : new THREE.MeshStandardMaterial({ ...base, bumpMap: o.bump ?? null, bumpScale: o.bumpScale ?? 1, roughness: o.rough ?? .6, metalness: o.metal ?? 0, envMapIntensity: o.env ?? 1 })) as BakedMat;
   const level = { value: o.level ?? 1 }, real = (o.real ?? .3).toFixed(3); m.userData.level = level;
-  m.onBeforeCompile = s => { s.uniforms.uBake = level; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uBake;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 2.0;').replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uBake; diffuseColor.rgb *= ${real};`); };
-  m.customProgramCacheKey = () => 'mbaked' + real; return m;
+  const gl = o.low ? null : o.gloss, bump = !o.low && !!o.bump;
+  m.onBeforeCompile = s => {
+    s.uniforms.uBake = level;
+    let f = s.fragmentShader, light = 'diffuseColor.rgb * uBake';
+    if (bump) light += ' * clamp(1. + 1.6 * dot(normal - nonPerturbedNormal, normalize((viewMatrix * vec4(.25, 1., .2, 0.)).xyz)), .35, 1.5)';
+    let add = `totalEmissiveRadiance += ${light}; diffuseColor.rgb *= ${real};`;
+    if (gl) {
+      Object.assign(s.uniforms, { uLx: { value: gl.x }, uLr: { value: gl.r } });
+      s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 aLat;\nvarying vec2 vLat;\nvarying vec3 vWp;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvLat = aLat; vWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      f = f.replace('void main() {', 'varying vec2 vLat;\nvarying vec3 vWp;\nuniform vec4 uLx;\nuniform vec3 uLr;\nvoid main() {');
+      add = `{ vec3 wn = inverseTransformDirection(normal, viewMatrix), vd = normalize(vWp - cameraPosition), rr = reflect(vd, wn); if (rr.y > .02) { float t = (${gl.h.toFixed(2)} - vLat.y) / rr.y, xx = vLat.x + dot(rr, uLr) * t, w = .1 + ${gl.spread.toFixed(3)} * t; vec4 d = (uLx - xx) / w; vec4 e = exp(-d * d); float fr = .12 + .88 * pow(1. - abs(dot(vd, wn)), 4.); totalEmissiveRadiance += vec3(1., .98, .94) * ((e.x + e.y + e.z + e.w) * fr * ${gl.k.toFixed(3)} * min(1., .35 / w) * uBake); } }` + add;
+    }
+    s.fragmentShader = f.replace('void main() {', 'uniform float uBake;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 2.0;').replace('#include <emissivemap_fragment>', add);
+  };
+  m.customProgramCacheKey = () => 'mbaked' + real + bump + (gl ? gl.h + '_' + gl.spread + '_' + gl.k : ''); return m;
 }
 /** Plain vertex coloured material for exterior parts lit by the engine (colours stored at half scale). */
 export function lit(o: BakedOpts = {}): BakedMat { return baked({ real: 1, level: 0, ...o }); }
-export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, opts: { repeat?: boolean; aniso?: number } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!, w, h);
+export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, opts: { repeat?: boolean; aniso?: number; k?: number } = {}) {
+  const c = document.createElement('canvas'), k = opts.k ?? 1; c.width = w * k; c.height = h * k; const g = c.getContext('2d')!; g.scale(k, k); draw(g, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opts.aniso ?? 8; if (opts.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 /** Metro de Madrid rhombus: white field, red border, blue band. */

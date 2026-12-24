@@ -76,6 +76,13 @@ export function wiper(S: Surf, u: number, v: number, len: number, blade: number,
 export function wiperPose(S: Surf, u: number, v: number, off = .02): THREE.Matrix4 {
   const [p, n] = surfPN(S, u, v, -1, off), z = new THREE.Vector3(...n), y = new THREE.Vector3(0, 1, 0).addScaledVector(z, -z.y).normalize(), x = y.clone().cross(z); return new THREE.Matrix4().makeBasis(x, y, z).setPosition(...p);
 }
+/** Offsets a surface along its outward normal. */
+export const offset = (S: Surf, out: number, d: number): Surf => (a, b) => surfPN(S, a, b, out, d)[0];
+/** Dashboard top that follows the inside of the front down to a straight back edge. */
+export function shelf(k: Build, S: Surf, U: number, v: number, y: number, zb: number, drop: number, s: Style, n = 40) {
+  let p: [number, number, number] | null = null;
+  for (let i = 0; i <= n; i++) { const q = S(-U + 2 * U * i / n, v); if (p && Math.min(p[2], q[2]) < zb) { k.quad([p[0], y, zb], [q[0], y, zb], [q[0], y, Math.min(zb, q[2])], [p[0], y, Math.min(zb, p[2])], s, undefined, [0, 1, 0]); k.quad([p[0], y - drop, zb], [q[0], y - drop, zb], [q[0], y, zb], [p[0], y, zb], s); } p = q; }
+}
 /** Driver's seat with arm rests, facing -Z. y is the floor. */
 export function driverSeat(k: Build, x: number, y: number, z: number, c: Style, h = .5) {
   k.at(x, y, z, () => { k.cyl(0, h * .4, .05, .06, h * .8, 'y', C.darkSteel, 10); k.cyl(0, .03, .05, .24, .05, 'y', C.dark, 16); k.rbox(0, h, 0, .5, .13, .5, .05, c, 3); k.rbox(0, h + .42, .27, .48, .72, .12, .05, c, 3, -.12); k.rbox(0, h + .9, .34, .3, .2, .1, .045, c, 3, -.12); for (const s of [-1, 1]) k.rbox(s * .3, h + .24, .05, .07, .06, .36, .025, C.dark, 2); });
