@@ -75,6 +75,8 @@ export interface TrainModel {
   setDoors(side: Side, open: number): void;       // 0 closed .. 1 open, animates leaf positions
   setLights(o: { head: boolean; tail: boolean; interior: number }): void;
   setDestination(line: string, text: string): void;
+  /** Driver's view on or off, for models that swap bodies between views. */
+  setView?(cab: boolean): void;
   /** 0 lowered .. 1 raised. */
   setPantograph?(up: number): void;
   update(dt: number, s: CabState): void;          // needles, displays, levers, wheels, wipers
