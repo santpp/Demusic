@@ -38,20 +38,21 @@ export function furnish(e: Env, p: Plat, idx: number) {
       default: put('help', a, .1, ry, .4, .4);
     }
   }
-  const hung: number[] = [];
   // hanging signs, departure boards, clock, loudspeakers and cameras
   for (const cv of e.covers.filter(c => c.p === p)) {
     if (off > 30 && q < 2) continue;
-    const L = cv.a1 - cv.a0, n = Math.max(1, Math.round(L / (q < 1 ? 45 : off > 24 ? 60 : 30))), top = cv.y;
+    const L = cv.a1 - cv.a0, n = Math.max(1, Math.round(L / (q < 1 ? 45 : off > 24 ? 60 : 32))), top = cv.y, md = (x: number) => (p.island ? p.mid(x) : (p.L(x) + p.R(x)) / 2), y = Math.min(top - .5, h + 3.05);
+    // keep hanging signs off the columns
+    const Z = (x: number, d = md(x)) => { for (const o of [0, .9, -.9, 1.7, -1.7]) if (!poles.some(k => k.a1 - k.a0 < 1.3 && Math.abs((k.a0 + k.a1) / 2 - x - o) < (k.a1 - k.a0) / 2 + .25 && Math.abs((k.d0 + k.d1) / 2 - d) < 1.5)) return x + o; return x; }, fit = (x: number) => x > cv.a0 + 1.2 && x < cv.a1 - 1.2;
     for (let i = 0; i < n; i++) {
-      const a = cv.a0 + (L * (i + .5)) / n, Z = (x: number) => { const md = p.island ? p.mid(x) : (p.L(x) + p.R(x)) / 2; for (const o of [0, .9, -.9, 1.7, -1.7]) if (!poles.some(k => k.a1 - k.a0 < 1.3 && Math.abs((k.a0 + k.a1) / 2 - x - o) < (k.a1 - k.a0) / 2 + .25 && Math.abs((k.d0 + k.d1) / 2 - md) < 1.5)) { hung.push(x + o); return x + o; } hung.push(x); return x; }, zb = Z(a + 4), ze = Z(a - 6), zc = i ? a : Z(a - 1), m = p.island ? p.mid(a) : (p.L(a) + p.R(a)) / 2, y = Math.min(top - .5, h + 3.05);
-      if (Math.min(wAt(p, a + 4), wAt(p, a - 5)) < 2.6) continue; { const wd = Math.min(1.9, wAt(p, a + 4) - 1.6); led(b, m, y, zb, wd); hang(e, m, zb, y + .25, top, wd); }
-      if (q || !i) { const w = Math.min(1.7, wAt(p, a - 5) - 1.4); signBox(b, m, y, ze, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, ze, y + .18, top, w); }
-      if (q) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { const d = (s < 0 ? p.L(a + 9) + 1.1 : p.R(a + 9) - 1.1); if (wAt(p, a + 9) > (j ? 5 : 2)) { signBox(b, d, y, a + 9, .56, .5, 'B', via(s, a + 9), { back: via(s, a + 9), lit: .8 }); hang(e, d, a + 9, y + .25, top, .5); hung.push(a + 9); } }); }
-      if (q) { b.add('paint', K.cctv, m, top, a + 7, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 2, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a + 12, {}); }
-      if (i === 0) { b.box('paint', m, y - .46, zc, .78, .8, .16, { col: C.dark }); b.both('led', m, y - .06, zc, .7, .7, 'B', { uv: LU.clock, lit: 1.1 }, .18); hang(e, m, zc, y + .34, top, .5); }
+      // one item every nine metres or more: board or clock, way out, track number; names sit between them
+      const a = cv.a0 + (L * (i + .5)) / n, k = Math.max(.72, Math.min(1, L / n / 32)), zb = Z(a - 11 * k), ze = Z(a - 1), zv = a + 9 * k;
+      if (fit(zb) && wAt(p, zb) > 2.6) { if (i % 2) { const m = md(zb); b.box('paint', m, y - .4, zb, .78, .8, .16, { col: C.dark }); b.both('led', m, y, zb, .7, .7, 'B', { uv: LU.clock, lit: 1 }, .18); hang(e, m, zb, y + .4, top, .5); } else { const m = md(zb), wd = Math.min(1.9, wAt(p, zb) - 1.6); led(b, m, y, zb, wd); hang(e, m, zb, y + .25, top, wd); } }
+      if ((q || !i) && fit(ze) && wAt(p, ze) > 2.6) { const m = md(ze), w = Math.min(1.7, wAt(p, ze) - 1.4); signBox(b, m, y - .1, ze, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, ze, y + .1, top, w); }
+      if (q && fit(zv)) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { if (wAt(p, zv) <= (j ? 5 : 2)) return; const d = s < 0 ? p.L(zv) + 1.1 : p.R(zv) - 1.1, z = Z(zv, d); signBox(b, d, y + .1, z, .56, .5, 'B', via(s, z), { back: via(s, z), lit: .8 }); hang(e, d, z, y + .35, top, .5); }); }
+      if (q) { const m = md(a); b.add('paint', K.cctv, m, top, a + 13 * k, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 6 * k, { ry: i % 2 ? Math.PI : 0 }); }
+      const nb = a + 4 * k; if ((!e.ug || p.island) && L > 12 && wAt(p, nb) > 1.8 && !(p.island && p.w < 4.4 && occupied(p, nb, .5))) { const d = p.island ? p.mid(nb) : p.line(nb) + f * .25, yn = Math.min(top - .4, h + 2.75); nameBoard(b, p, d, yn, nb, .86); hang(e, d, nb, yn + .28, top, 2.6, true); }
     }
-    if (!e.ug || p.island) for (let a = cv.a0 + 9; a < cv.a1 - 4; a += q < 1 ? 36 : 22) { const d = p.island ? p.mid(a) : p.line(a) + f * .25, y = Math.min(top - .4, h + 2.75); if (wAt(p, a) < 1.8 || hung.some(x => Math.abs(x - a) < 2.6) || p.island && p.w < 4.4 && occupied(p, a, .5)) continue; nameBoard(b, p, d, y, a, .86); hang(e, d, a, y + .28, top, 2.6, true); }
   }
   // name boards on posts beyond the canopies, square to the driver at both ends
   for (const [a, dir] of [[p.a0 + 5, 'F'], [p.a1 - 5, 'B']] as [number, 'F' | 'B'][]) {
@@ -62,7 +63,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
   // stopping points and door-check monitors for the driver
   for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) for (const [t, uv] of [[51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
     if (t > p.a1 - 1 || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
-    b.box('paint', d, h, t, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.box('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
+    b.box('paint', d, h, t + .075, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.box('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
   }
   fence(e, p); void dark;
 }
@@ -90,13 +91,26 @@ export function lampPosts(e: Env, p: Plat) {
     p.busy.push({ a0: a - .3, a1: a + .3, d0: d - .3, d1: d + .3 }); shadow(e, d, y, a, .7, .7);
   }
 }
-/** Waiting passengers. Those on the platform beside the player's track may board. */
+/** Waiting passengers: loose groups around entrances, benches and canopies, with empty stretches between them. */
 export function crowdSpots(e: Env): Spot[] {
-  const { r, b, cfg, q } = e, out: Spot[] = [], n = Math.round((q > 1 ? 32 : q ? 22 : 12) * Math.min(q > 1 ? 1.6 : 1.4, cfg.crowd)), W = e.plats.filter(p => p.a1 - p.a0 > 20).map(p => ({ p, w: (p.main ? 6 : 1) * Math.min(1, (p.a1 - p.a0) / 150) * (Math.abs(p.mid(0)) > 35 ? .3 : 1) })), tot = W.reduce((s, x) => s + x.w, 0) || 1, used: [number, number][] = [];
-  for (let i = 0; i < n * 6 && out.length < n; i++) {
-    let z = r() * tot, P = W[0]; for (const x of W) { if ((z -= x.w) <= 0) { P = x; break; } } if (!P) break; const p = P.p, g = (r() + r() + r()) / 3 - .5, cv = e.covers.filter(c => c.p === p), c0 = cv.length ? (cv[0].a0 + cv[0].a1) / 2 : 0, a = Math.max(p.a0 + 3, Math.min(p.a1 - 3, c0 * .5 + g * Math.min(150, p.a1 - p.a0)));
-    const eg = wAt(p, a) > 4 ? 1.75 : 1.4, lo = p.L(a) + (p.snapL ? eg : .75), hi = p.R(a) - (p.snapR ? eg : .75); if (hi < lo) continue; const d = lo + r() * (hi - lo); if (used.some(u => Math.hypot(u[0] - d, u[1] - a) < .8) || p.holes.concat(p.busy).some(o => a > o.a0 - .4 && a < o.a1 + .4 && d > o.d0 - .4 && d < o.d1 + .4)) continue;
-    used.push([d, a]); const left = p.snapL && (!p.snapR || d < p.mid(a)), mainL = Math.abs(p.L(a) - 1.65) < .5, mainR = Math.abs(p.R(a) + 1.65) < .5, base = left ? Math.PI / 2 : -Math.PI / 2; out.push({ d, y: p.h, a, ry: base + (r() - .5) * 1.3 + (r() < .22 ? (r() < .5 ? -1.1 : 1.1) : 0), lit: Math.min(1.15, b.light(d, p.h + 1.2, a, 0, 1) * .85), edge: mainL ? p.L(a) : mainR ? p.R(a) : undefined });
+  const { r, b, cfg, q } = e, out: Spot[] = [], n = Math.round((q > 1 ? 32 : q ? 22 : 12) * Math.min(q > 1 ? 1.6 : 1.4, cfg.crowd)), W = e.plats.filter(p => p.a1 - p.a0 > 20).map(p => ({ p, w: (p.main ? 6 : 1) * Math.min(1, (p.a1 - p.a0) / 150) * (Math.abs(p.mid(0)) > 35 ? .3 : 1), A: anchors(p) })), tot = W.reduce((s, x) => s + x.w, 0) || 1;
+  function anchors(p: Plat): { a: number; d?: number; s: number; w: number }[] {
+    const A: { a: number; d?: number; s: number; w: number }[] = [], lim = (a: number) => Math.max(p.a0 + 4, Math.min(p.a1 - 4, a));
+    for (const o of p.holes.concat(p.busy)) if (o.a1 - o.a0 > 4.5) A.push({ a: lim((r() < .5 ? o.a0 - 3 : o.a1 + 3)), s: 4.5, w: 2.2 });
+    for (const x of e.benches) if (x.a > p.a0 && x.a < p.a1 && x.d > p.L(x.a) && x.d < p.R(x.a) && Math.abs(x.a) < 80 && r() < .4) A.push({ a: x.a + (r() < .5 ? -1.7 : 1.7), d: x.d, s: 1, w: .8 });
+    for (const c of e.covers) if (c.p === p) for (let k = 0; k < 3; k++) A.push({ a: lim(c.a0 + (c.a1 - c.a0) * r()), s: 5, w: 1.4 });
+    A.push({ a: lim((r() - .5) * 150), s: 9, w: .7 }); return A;
+  }
+  const put = (p: Plat, d: number, a: number, ry: number) => {
+    if (a < p.a0 + 1.5 || a > p.a1 - 1.5 || out.length >= n) return false; const eg = wAt(p, a) > 4 ? 1.7 : 1.4, lo = p.L(a) + (p.snapL ? eg : .55), hi = p.R(a) - (p.snapR ? eg : .55);
+    if (d < lo || d > hi || out.some(u => Math.hypot(u.d - d, u.a - a) < .62) || p.holes.concat(p.busy).some(o => a > o.a0 - .35 && a < o.a1 + .35 && d > o.d0 - .35 && d < o.d1 + .35)) return false;
+    const mainL = Math.abs(p.L(a) - 1.65) < .5, mainR = Math.abs(p.R(a) + 1.65) < .5; out.push({ d, y: p.h, a, ry, lit: Math.min(1.15, b.light(d, p.h + 1.2, a, 0, 1) * .85), edge: mainL ? p.L(a) : mainR ? p.R(a) : undefined }); return true;
+  };
+  for (let i = 0; i < n * 12 && out.length < n; i++) {
+    let z = r() * tot, P = W[0]; for (const x of W) { if ((z -= x.w) <= 0) { P = x; break; } } if (!P) break; const p = P.p; let y = r() * P.A.reduce((s, x) => s + x.w, 0), k = P.A[0]; for (const x of P.A) { if ((y -= x.w) <= 0) { k = x; break; } }
+    const a = k.a + (r() + r() - 1) * k.s, w = wAt(p, a), left = p.snapL && (!p.snapR || r() < .5), t = Math.min(.95, .12 + r() ** .8 * .85), D = k.d !== undefined ? k.d - p.f * r() * .5 : p.island ? p.L(a) + w * (.2 + .6 * r()) : left ? p.L(a) + Math.min(w, 8) * t : p.R(a) - Math.min(w, 8) * t, track = left ? Math.PI / 2 : -Math.PI / 2, size = r();
+    if (size < .5) { const u = r(), back = !p.island && t > .8; put(p, D, a, back || u < .45 ? track + (r() - .5) * 1.7 : u < .72 ? (r() - .5) * 1.1 : Math.PI + (r() - .5) * 1.1); }
+    else { const m = size < .86 ? 2 : 3, th = r() * 6.28, R = m === 2 ? .4 : .5; for (let j = 0; j < m; j++) { const h = th + (j * 2 * Math.PI) / m + (r() - .5) * .3, dd = Math.cos(h) * R, da = Math.sin(h) * R; put(p, D + dd, a + da, Math.atan2(dd, -da) + (r() - .5) * .5); } }
   }
   return out;
 }

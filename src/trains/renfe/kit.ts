@@ -185,8 +185,8 @@ function faceN(a: V3, b: V3, c: V3): V3 {
   const n: V3 = [y * r - z * q, z * p - x * r, x * q - y * p], l = Math.hypot(...n) || 1; return [n[0] / l, n[1] / l, n[2] / l];
 }
 /** Point and outward normal on a parametric surface by finite differences. */
-export function surfPN(S: Surf, u: number, v: number, out: number, off: number): [V3, V3] {
-  const e = 2e-3, p = S(u, v), a = S(u - e, v), b = S(u + e, v), c = S(u, v - e), d = S(u, v + e);
+export function surfPN(S: Surf, u: number, v: number, out: number, off: number, e = 2e-3): [V3, V3] {
+  const p = S(u, v), a = S(u - e, v), b = S(u + e, v), c = S(u, v - e), d = S(u, v + e);
   const n = faceN([0, 0, 0], [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - c[0], d[1] - c[1], d[2] - c[2]]).map(k => k * out) as V3;
   return [[p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off], n];
 }
@@ -266,7 +266,7 @@ export function uber(u: Uni, o: THREE.MeshStandardMaterialParameters & { glass?:
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float kd = floor(vP.z * 255. + .5), rAdd = 0.;
-      vec3 em0 = diffuseColor.rgb; if (kd > 10.5 && kd < 40.5) diffuseColor.rgb *= mix(.13, .6, clamp(vEm, 0., 1.));
+      vec3 em0 = diffuseColor.rgb; if (kd > 10.5 && kd < 40.5) diffuseColor.rgb *= mix(.13, .35, clamp(vEm, 0., 1.));
       ${glass ? 'diffuseColor.a = vP.w;' : `
       if (kd == ${E.paint}.) {
         float g = n2(vec2(vL.z * 9., vL.y * .7 + vL.x)) * .6 + n2(vec2(vL.z * 1.3, vL.y * 2.5)) * .4;

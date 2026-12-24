@@ -27,7 +27,7 @@ export function finish(o: { u: Uni; cars: CarModel[]; cab: Cab; mats: Mats; text
     update(dt: number, s0: CabState) {
       const y = s0.sys ?? running(s0), s: CabState = { ...s0, sys: y, lineVolts: y.battery && y.pantoUp > .97 ? s0.lineVolts : 0 };
       t += dt; night = s.night; bat = y.battery; dip = y.head === 1; u.uWheel.value = (u.uWheel.value - s.speed / 3.6 / o.wheelR * dt * (y.reverser < 0 ? -1 : 1)) % (Math.PI * 2); lights();
-      const on = 1.1 - .25 * night, flash = Math.sin(t * 8) > 0, L = (k: number, v: boolean, blink = false) => { e[k] = bat && v && (!blink || flash) ? on : 0; }, live = bat && y.breaker && y.pantoUp > .97;
+      const on = .85 - .1 * night, flash = Math.sin(t * 8) > 0, L = (k: number, v: boolean, blink = false) => { e[k] = bat && v && (!blink || flash) ? on : 0; }, live = bat && y.breaker && y.pantoUp > .97;
       e[E.cab] = (bat && y.cabLight ? .4 : 0) + (bat && y.deskLight ? .05 * night : 0) + .03 * (1 - night) + .008; e[E.tube] = bat && y.cabLight ? 1.6 : 0; e[E.dial] = bat && y.deskLight ? .32 + .18 * (1 - night) : .015 + .1 * (1 - night);
       L(E.lDoorL, s.doors[0] > .02, s.doors[0] < .98); L(E.lDoorR, s.doors[1] > .02, s.doors[1] < .98); L(E.lLocked, s.doorsLocked); L(E.lEmg, s.emergency || y.tripped, true);
       L(E.lGreen, y.asfa && s.aspect === 'green'); L(E.lYellow, y.asfa && s.aspect === 'yellow'); L(E.lRed, y.asfa && s.aspect === 'red'); L(E.lAsfa, y.asfa); L(E.lAck, y.asfaAlert, true); L(E.lRearm, y.tripped || s.emergency, true);

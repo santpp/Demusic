@@ -83,6 +83,16 @@ export function noseShell(g: Geo, glass: Geo | null, inner = false, fine = 1) {
     g.quad(a, b, c, d, k, [0, 0, 1, 1], nn);
   }
 }
+export const PANTO = { y: 3.61, z: 4.9 };
+/** Moving part of the pantograph, relative to its hinge; the train folds it by scaling in y. */
+export function pantoArm(g: Geo) {
+  g.pos(0, -PANTO.y, 0, () => {
+    const z = PANTO.z, y0 = 3.56, k = col(0x7a2f2a);
+    for (const sx of [-1, 1]) { g.cyl([sx * .32, y0 + .05, z + .5], [sx * .28, 3.8, z - .42], .02, 6, k); g.cyl([sx * .28, 3.8, z - .42], [sx * .22, 4.0, z + .12], .015, 6, k); }
+    g.cyl([-.32, 3.8, z - .42], [.32, 3.8, z - .42], .015, 6, k); for (const o of [0, .22]) { g.box(-.5, 4.0, z + o, .5, 4.04, z + o + .05, C.dark); for (const s of [-1, 1]) g.tube([[s * .5, 4.02, z + o + .025], [s * .64, 3.98, z + o + .025], [s * .7, 3.88, z + o + .025]], .014, 5, C.dark); }
+    g.tube([[.5, 3.6, z - .6], [.5, 3.5, z - 1.3], [.3, 3.4, z - 1.6]], .018, 5, C.dark);
+  });
+}
 /** Rubber seal round the windscreen, seam between shell and front, coupler hoses and steps. */
 export function noseTrim(g: Geo, seg: number) {
   const rim: V3[] = [], n = seg * 4, lim: [number, number][] = [[GA, 1.8], [Math.PI - GA, 1.8], [Math.PI - GA, 2.76], [GA, 2.76], [GA, 1.8]]; for (let i = 0; i < 4; i++) for (let k = 0; k < n; k++) { const t = k / n, a = lim[i][0] + (lim[i + 1][0] - lim[i][0]) * t, y = lim[i][1] + (lim[i + 1][1] - lim[i][1]) * t; rim.push(nose(y, a, -.006)); } rim.push(rim[0]); g.tube(rim, .014, seg > 1 ? 7 : 5, C.rubber);
@@ -121,9 +131,6 @@ export function under(g: Geo, l: Layout, panto: boolean, low: boolean) {
   if (panto) {
     const z = l.cab ? 4.9 : 5.2, y0 = 3.56, k = col(0x7a2f2a); for (const sx of [-1, 1]) { for (const sz of [-.55, .55]) g.cyl([sx * .42, 3.32, z + sz], [sx * .42, y0, z + sz], .045, 8, col(0x6b3b2c)); g.box(sx * .42 - .025, y0, z - .62, sx * .42 + .025, y0 + .05, z + .62, k); }
     for (const sz of [-.55, .55]) g.box(-.45, y0, z + sz - .025, .45, y0 + .05, z + sz + .025, k);
-    for (const sx of [-1, 1]) { g.cyl([sx * .32, y0 + .05, z + .5], [sx * .28, 3.8, z - .42], .02, 6, k); g.cyl([sx * .28, 3.8, z - .42], [sx * .22, 4.0, z + .12], .015, 6, k); }
-    g.cyl([-.32, 3.8, z - .42], [.32, 3.8, z - .42], .015, 6, k); for (const o of [0, .22]) { g.box(-.5, 4.0, z + o, .5, 4.04, z + o + .05, C.dark); for (const s of [-1, 1]) g.tube([[s * .5, 4.02, z + o + .025], [s * .64, 3.98, z + o + .025], [s * .7, 3.88, z + o + .025]], .014, 5, C.dark); }
-    g.tube([[.5, 3.6, z - .6], [.5, 3.5, z - 1.3], [.3, 3.4, z - 1.6]], .018, 5, C.dark);
   }
   for (const s of [-1, 1]) g.box(s * .55 - .05, 3.3, l.z0 + .4, s * .55 + .05, 3.4, l.z1 - 2.6, col(0x7b8286));
   if (l.cab) g.cyl([0, 3.4, -5.6], [0, 3.52, -5.6], .04, 8, C.white);

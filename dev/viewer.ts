@@ -12,7 +12,9 @@ sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .0
 const sun = new THREE.DirectionalLight(0xfff1dd, night > .5 ? 0 : 3); sun.position.set(40, 60, -30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 200 }); sc.add(sun);
 const cam = new THREE.PerspectiveCamera(Number(q.get('fov') ?? 50), W / H, .05, 2000), Q = (q.get('q') ?? 'high') as Quality;
-const st: CabState = { speed: 72, limit: 100, target: 80, lever: .4, emergency: false, effort: .4, brakeCyl: 0, brakePipe: 5, mainRes: 8.6, lineVolts: 3120, doors: [0, 0], doorsLocked: true, headlights: true, cabLight: false, wipers: false, horn: false, nextStation: 'Recoletos', distance: 840, line: 'C-7', destination: 'Príncipe Pío', clock: '08:42', aspect: 'green', night };
+const st: CabState = { speed: 72, limit: 100, target: 80, lever: .4, emergency: false, effort: .4, brakeCyl: 0, brakePipe: 5, mainRes: 8.6, lineVolts: 3120, doors: [0, 0], doorsLocked: true, headlights: true, cabLight: false, wipers: false, horn: false, nextStation: 'Recoletos', distance: 840, line: 'C-7', destination: 'Príncipe Pío', clock: '08:42', aspect: 'green', night, sys: { battery: true, panto: true, pantoUp: 1, breaker: true, compressor: true, compressorRunning: false, reverser: 1, parking: false, sand: false, dynamic: true, cruise: null, head: 2, tail: true, cabLight: false, deskLight: true, saloon: 2, wipers: 0, climate: true, asfa: true, asfaAlert: false, tripped: false, vigilance: false, vigilanceAlert: false, mainRes: 8.6, slipping: false } };
+// &set={"speed":0,"sys":{"battery":false}} overrides any of the state above
+const set = JSON.parse(q.get('set') ?? '{}'); Object.assign(st, set, { sys: { ...st.sys, ...set.sys } });
 try {
   if (q.get('train')) {
     const { TRAINS } = await import('../src/trains');
@@ -20,7 +22,7 @@ try {
     m.cars.forEach((c, i) => { if (i) z += (m.cars[i - 1].length + c.length) / 2; c.group.position.z = z; sc.add(c.group); });
     if (Number(q.get('ground') ?? 1)) { const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.y = -.2; g.receiveShadow = true; sc.add(g); }
     m.cab.visible = q.get('cab') !== '0'; const d = Number(q.get('doors') ?? 0); m.setDoors(1, d); m.setDoors(-1, d);
-    m.setLights({ head: true, tail: true, interior: 1 }); m.setDestination('C-7', 'Príncipe Pío'); for (let i = 0; i < 40; i++) m.update(.05, { ...st, doors: [d, d] });
+    m.setLights({ head: true, tail: true, interior: 1 }); m.setDestination(st.line, st.destination); m.setPantograph?.(st.sys.pantoUp); for (let i = 0; i < 40; i++) m.update(.05, { ...st, doors: [d, d] });
     if (q.get('eye')) { cam.position.copy(m.eye); cam.lookAt(m.eye.x, m.eye.y + Number(q.get('pitch') ?? -.25) * 10, m.eye.z - 10); }
     else if (q.get('pax')) { const p = m.passengerView; cam.position.copy(p.pos).add(m.cars[p.car].group.position); cam.lookAt(cam.position.x, cam.position.y - .6, cam.position.z - 10); }
     else { cam.position.fromArray(v('cam', '7,2.6,-22')); cam.lookAt(new THREE.Vector3().fromArray(v('look', '0,1.8,-6'))); }

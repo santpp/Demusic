@@ -97,17 +97,26 @@ export class Game {
     if (was[0] !== y.breaker || was[1] !== y.panto) this.audio?.thump(); if (no) this.onSay?.(no);
   }
   onSay?: (t: string) => void;
+  /** Cab control under a finger. Tries the exact point, then a small ring round it, so little switches are easy to hit. */
+  private pick(x: number, y: number): CabAction | null {
+    const h = new THREE.Raycaster(); h.far = 4;
+    for (const [r, n] of [[0, 1], [9, 6], [18, 10]]) for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2; h.setFromCamera(new THREE.Vector2((x + Math.cos(a) * r) / innerWidth * 2 - 1, 1 - (y + Math.sin(a) * r) / innerHeight * 2), this.camera);
+      let o: THREE.Object3D | null = h.intersectObject(this.model.cab, true)[0]?.object ?? null; while (o && !o.userData.action) o = o.parent; if (o) return o.userData.action as CabAction;
+    }
+    return null;
+  }
   private pointer() {
-    const P = new Map<number, [number, number]>(); let moved = 0, pinch = 0; const c = this.canvas;
-    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; });
-    c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); this.lastInput = this.t; if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom = THREE.MathUtils.clamp(this.zoom * d / pinch, .55, 3.2); pinch = d; return; } const k = (this.cam === 1 ? .006 : -.0032) / Math.sqrt(this.zoom); this.yaw += dx * -k * (this.cam === 1 ? 1 : -1); this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (this.cam === 1 ? 1 : 1) * (this.cam === 1 ? 1 : -1) * (this.cam === 1 ? 1 : -1), -1.1, 1.1); if (this.cam === 0) this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4); });
-    const up = (e: PointerEvent) => { if (P.delete(e.pointerId) && moved < 8 && this.cam === 0) { const h = new THREE.Raycaster(); h.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), this.camera); h.far = 4; for (const x of h.intersectObject(this.model.cab, true)) { let o: THREE.Object3D | null = x.object; while (o && !o.userData.action) o = o.parent; if (o) { this.action(o.userData.action as CabAction); break; } } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => P.delete(e.pointerId));
+    const P = new Map<number, [number, number]>(); let moved = 0, pinch = 0, drag = -1; const c = this.canvas;
+    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; if (this.cam === 0 && P.size === 1 && !this.sim.auto && this.pick(e.clientX, e.clientY) === 'lever') drag = e.pointerId; });
+    c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); this.lastInput = this.t; if (drag === e.pointerId) { const v = THREE.MathUtils.clamp((this.sim.lever || 0) - dy / 130, -1, 1); this.sim.lever = v; return; } if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom = THREE.MathUtils.clamp(this.zoom * d / pinch, .55, 3.2); pinch = d; return; } const k = (this.cam === 1 ? .006 : -.0032) / Math.sqrt(this.zoom); this.yaw += dx * -k * (this.cam === 1 ? 1 : -1); this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (this.cam === 1 ? 1 : 1) * (this.cam === 1 ? 1 : -1) * (this.cam === 1 ? 1 : -1), -1.1, 1.1); if (this.cam === 0) this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4); });
+    const up = (e: PointerEvent) => { const held = drag; if (e.pointerId === drag) drag = -1; if (P.delete(e.pointerId) && moved < 8 && this.cam === 0 && e.type === 'pointerup') { const hit = this.pick(e.clientX, e.clientY); if (hit && !(held === e.pointerId && hit === 'lever')) this.action(hit); } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => P.delete(e.pointerId));
     c.addEventListener('wheel', e => { e.preventDefault(); this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(-e.deltaY * .0012), .55, 3.2); }, { passive: false });
   }
   private view(dt: number) {
     const c = this.camera, car = this.model.cars[0].group, s = this.sim, r = this.route; let fov = 56;
     if (this.cam === 0 || this.cam === 3) {
-      if (this.cam === 0 && this.t - this.lastInput > 5) { const k = Math.min(1, dt * 1.6); this.yaw -= this.yaw * k; this.pitch -= this.pitch * k; }
+      if (this.cam === 0 && this.t - this.lastInput > 14) { const k = Math.min(1, dt * 1.6); this.yaw -= this.yaw * k; this.pitch -= this.pitch * k; }
       const pv = this.model.passengerView, g = this.cam === 0 ? car : this.model.cars[pv.car].group, e = (this.cam === 0 ? this.model.eye : pv.pos).clone(); this.shake += ((s.accel * .012) - this.shake) * Math.min(1, dt * 3); e.z += this.shake; e.y += Math.sin(this.t * 9.1) * .0012 * Math.min(1, s.v / 15);
       c.position.copy(e).applyMatrix4(g.matrixWorld.compose(g.position, g.quaternion, g.scale)); c.quaternion.copy(g.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitch - (this.cam === 0 ? .055 : .04), this.yaw + (this.cam === 3 ? 0 : 0), 0, 'YXZ')));
     } else if (this.cam === 1) {

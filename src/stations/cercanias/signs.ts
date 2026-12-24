@@ -57,7 +57,7 @@ function pict(g: G, k: 'lift' | 'stairs', x: number, y: number, s: number, h = s
 export const LU = { board: [0, 0, 1, .6] as UV, clock: [.004, .614, .19, .996] as UV, info: [.4, .61, 1, 1] as UV };
 export class Board {
   readonly tex: THREE.CanvasTexture; private g!: G; private last = ''; private static now = '08:30';
-  constructor(private c: StationCtx) { this.tex = canvasTex(1024, 512, g => { g.scale(2, 2); this.g = g; }, { repeat: false, mips: false }); this.set(Board.now, ''); }
+  constructor(private c: StationCtx) { this.tex = canvasTex(1024, 512, g => { g.scale(2, 2); this.g = g; }, { repeat: false }); this.set(Board.now, ''); }
   set(clock: string, eta: string) {
     const k = clock + '|' + eta; if (k === this.last) return; this.last = k; Board.now = clock; const g = this.g, N = this.c.stationNames, dest = this.c.index === this.c.count - 1 ? 'Fin de trayecto' : N[N.length - 1];
     g.fillStyle = '#07090b'; g.fillRect(0, 0, 512, 256); g.textBaseline = 'middle'; g.fillStyle = '#ffb02e'; g.font = '700 23px "Courier New",monospace'; g.textAlign = 'left'; g.fillText('LÍNEA  DESTINO', 12, 20); g.textAlign = 'right'; g.fillText(clock, 500, 20);

@@ -16,7 +16,8 @@ export interface Plat {
   holes: Hole[]; busy: Hole[]; main: boolean; vends?: number;
 }
 const ST = 5;
-export function cachedTracks(c: StationCtx) { const m = new Map<number, number[]>(); return (a: number) => { const k = Math.round(a * 2); let t = m.get(k); if (!t) m.set(k, (t = c.tracksAt(c.station.s + k / 2))); return t; }; }
+/** Tracks beside the platforms. Lines crossing at a steep angle run at another level (C-5 at Méndez Álvaro) and are left out. */
+export function cachedTracks(c: StationCtx) { const m = new Map<number, number[]>(), at = (k: number) => { let t = m.get(k); if (!t) m.set(k, (t = c.tracksAt(c.station.s + k / 2))); return t; }, f = new Map<number, number[]>(); return (a: number) => { const k = Math.round(a * 2); let t = f.get(k); if (!t) { const A = at(k - 2), B = at(k + 2); f.set(k, (t = at(k).filter(x => A.some(y => Math.abs(x - y) < .8) || B.some(y => Math.abs(x - y) < .8)))); } return t; }; }
 /** Turn mapped rectangles into slabs whose edges follow the real neighbouring tracks, never overlapping one. */
 export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: number): Plat[] {
   const out: Plat[] = [], rs = rects.map(r => [...r] as PlatformRect).filter(r => r[1] - r[0] > 6);
@@ -39,7 +40,7 @@ export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: nu
       if (run.length > 1) for (let q = 0; q < k; q++) {
         const A = run.map(x => x.a), sm = (v: number[]) => v.map((x, z) => (z && z < v.length - 1 ? (v[z - 1] + 2 * x + v[z + 1]) / 4 : x)), l = sm(run.map(x => x.seg[q][0])), rr = sm(run.map(x => x.seg[q][1])), maj = (z: 2 | 3) => run.filter(x => x.seg[q][z]).length > run.length / 2;
         const at = (v: number[]) => (a: number) => { const u = Math.min(A.length - 1.0001, Math.max(0, (a - A[0]) / (A[1] - A[0]))), z = Math.floor(u); return v[z] + (v[z + 1] - v[z]) * (u - z); };
-        const L0 = at(l), R0 = at(rr), G = EDGE - .04, L = (a: number) => { const x = L0(a), m = (x + R0(a)) / 2; let v = x; for (const t of tr(a)) if (t < m && t + G > v) v = t + G; return v; }, R = (a: number) => { const x = R0(a), m = (L0(a) + x) / 2; let v = x; for (const t of tr(a)) if (t >= m && t - G < v) v = t - G; return v; }; while (A.length > 3 && R(A[A.length - 1]) - L(A[A.length - 1]) < 1.6) A.pop(); const snapL = maj(2), snapR = maj(3), island = snapL && snapR, f: -1 | 1 = snapL ? -1 : 1, a0 = A[0], a1 = A[A.length - 1], m = (a0 + a1) / 2, mid = (a: number) => (L(a) + R(a)) / 2;
+        const L0 = at(l), R0 = at(rr), G = EDGE - .04, L = (a: number) => { const x = L0(a), m = (x + R0(a)) / 2; let v = x; for (const z of [-2.5, 0, 2.5]) for (const t of tr(a + z)) if (t < m && t + G - Math.abs(z) * .02 > v) v = t + G - Math.abs(z) * .02; return v; }, R = (a: number) => { const x = R0(a), m = (L0(a) + x) / 2; let v = x; for (const z of [-2.5, 0, 2.5]) for (const t of tr(a + z)) if (t >= m && t - G + Math.abs(z) * .02 < v) v = t - G + Math.abs(z) * .02; return v; }; while (A.length > 3 && R(A[A.length - 1]) - L(A[A.length - 1]) < 1.6) A.pop(); const snapL = maj(2), snapR = maj(3), island = snapL && snapR, f: -1 | 1 = snapL ? -1 : 1, a0 = A[0], a1 = A[A.length - 1], m = (a0 + a1) / 2, mid = (a: number) => (L(a) + R(a)) / 2;
         const other = (side: -1 | 1) => rs.some(o => o !== r && o[0] < m && o[1] > m && (side < 0 ? Math.abs(o[3] - L(m)) < 1 : Math.abs(o[2] - R(m)) < 1));
         out.push({ a0, a1, h, L, R, snapL, snapR, island, f, w: R(m) - L(m), mid, line: island ? mid : f < 0 ? a => Math.min(R(a) - .5, L(a) + 6.5) : a => Math.max(L(a) + .5, R(a) - 6.5), openL: !snapL && !other(-1), openR: !snapR && !other(1), holes: [], busy: [], main: Math.abs(L(m) - EDGE) < .5 || Math.abs(R(m) + EDGE) < .5 });
       }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CabState, CarModel, Quality, TrainDef, TrainModel } from '../../types';
 import { baked, canvasTex, Geo, lit, rhombus, type BakedMat } from './geo';
-import { bogie, DOOR, glassPanes, hx, lamps, layout, leaf, noseShell, noseTrim, saloon, saloonBake, shell, under, wheelset, type Layout } from './body';
+import { bogie, DOOR, glassPanes, hx, lamps, layout, leaf, noseShell, noseTrim, PANTO, pantoArm, saloon, saloonBake, shell, under, wheelset, type Layout } from './body';
 import { buildCab, EYE } from './cab';
 
 /** Static decals: logo, fleet numbers, notices. */
@@ -67,6 +67,7 @@ export const m3400: TrainDef = {
       const pz: [number, number] = l.cab ? [-4.75, 4.85] : [-4.85, 4.85], pv: [number, number] = rev ? [-pz[1], -pz[0]] : pz, bogies = pv.map(z => { const b = new THREE.Group(); b.position.z = z; add(bg, dark, b); group.add(b); if (low) return { group: b, z }; const w = new THREE.InstancedMesh(wg, dark, 2); w.frustumCulled = false; b.add(w); wheels.push(w); return { group: b, z }; });
       cars.push({ group, length: l.L, pivots: pv, bogies });
     }
+    const arm = mk(g => pantoArm(g)), pantos = [0, 3].map(i => { const x = new THREE.Mesh(arm, dark), h = cars[i].group.children[0]; x.position.set(0, PANTO.y, 0); h.add(x); return x; });
     const cab = buildCab(low); cars[0].group.add(cab.group);
     const m4 = new THREE.Matrix4(), rot = new THREE.Matrix4(), qt = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), ps = new THREE.Vector3(), open: [number, number] = [-1, -1];
     const place = (side: 0 | 1, o: number) => { if (open[side] === o) return; open[side] = o; const plug = Math.min(1, o * 6) * .075, tr = Math.max(0, (o - .08) / .92) * (DOOR / 2 - .03); for (const d of doors) { const local = d.flip ? 1 - side : side, s = local ? 1 : -1; d.l.doors.forEach((z, k) => { for (const e of [0, 1]) { const f = e ? 1 : -1; m4.compose(ps.set(s * (plug - .006), 0, z + f * (DOOR / 4 + tr)), qt.setFromAxisAngle(Y, s > 0 ? 0 : Math.PI), one); d.m.setMatrixAt(local * d.l.doors.length * 2 + k * 2 + e, m4); } }); d.m.instanceMatrix.needsUpdate = true; } };
@@ -75,6 +76,7 @@ export const m3400: TrainDef = {
       cars, length: cars.reduce((a, c) => a + c.length, 0), eye: EYE.clone(), passengerView: { car: 1, pos: new THREE.Vector3(.3, 2.55, 6.4) }, cab: cab.group,
       setDoors(side, o) { place(side < 0 ? 0 : 1, Math.min(1, Math.max(0, o))); },
       setLights(o) { headM.color.setScalar(o.head ? 3 : .15); tailM.color.setScalar(o.tail ? 1.6 : .12); (inside as BakedMat).userData.level.value = .06 + o.interior * 1.0; decal.emissiveIntensity = .05 + o.interior * .22; },
+      setPantograph(up) { for (const x of pantos) x.scale.y = .16 + .84 * Math.min(1, Math.max(0, up)); },
       setDestination(l, t) { line = l; dest = t; leds(); },
       update(d, s: CabState) { { out = s.speed < .5 && s.distance < 6 ? 0 : out + s.speed / 3.6 * d; const near = s.distance < 62 || out < 62 ? .85 : .05; glow += (near - glow) * Math.min(1, d * Math.max(.6, s.speed / 14)); (paint as BakedMat).userData.level.value = glow; (dark as BakedMat).userData.level.value = glow * .45; doorGlow.value = .16 + glow * .5; } if (s.speed) { ang = (ang + s.speed / 3.6 * d / .42) % (Math.PI * 2); spin(); } if (next !== s.nextStation) { next = s.nextStation; leds(); } cab.update(d, s); },
       dispose() { trash.forEach(t => t.dispose()); cab.dispose(); wheels.forEach(w => w.dispose()); doors.forEach(d => d.m.dispose()); },
