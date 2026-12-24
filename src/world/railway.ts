@@ -102,7 +102,7 @@ export class Railway {
     // Boxes are gathered per material and drawn as instances.
     const boxes = new Map<THREE.Material, THREE.Matrix4[]>(); const box = (mat: THREE.Material, p: Pt, d: number, h: number, w: number, hh: number, l: number, roll = 0, yaw = 0) => { const q = new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-p.tx, -p.tz) + yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), l > 3 && p.s ? Math.atan((pt(p.s + 1).y - pt(p.s - 1).y) / 2) : 0)).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), roll)); let l_ = boxes.get(mat); if (!l_) boxes.set(mat, (l_ = [])); l_.push(new THREE.Matrix4().compose(at(p, d, h), q, new V3(w, hh, l))); };
     const seg = (a: THREE.Vector3, b: THREE.Vector3) => lines.push(a.x, a.y, a.z, b.x, b.y, b.z);
-    const clearOf = (s: number, d: number) => { for (const st of R.stations) for (const p of st.plats) if (s > p[0] - 4 && s < p[1] + 4 && d > p[2] - .5 && d < p[3] + .5) d = d > 0 ? p[3] + .8 : p[2] - .8; return d; };
+    const clearOf = (s: number, d: number) => this.clearOf(s, d);
     // Overhead line
     if (R.metro) { for (let s = s0; s < s1; s += 10) { const p = pt(s + 5); box(M.steel, p, 0, this.wire + .06, .07, .12, 10.05); if (!this.inShell(s + 5)) box(M.dark, p, 0, this.wire + .36, .05, .5, .06); } for (const [a, b] of nbs) box(M.steel, { ...a, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, tx: (b.x - a.x), tz: (b.z - a.z) }, 0, this.wire + .06, .07, .12, Math.hypot(b.x - a.x, b.z - a.z)); }
     else {
@@ -153,6 +153,8 @@ export class Railway {
     }
     mesh(st, this.mats.tunnel, false); mesh(fl, this.mats.conc, false);
   }
+  /** Moves a post outwards until it clears any platform. */
+  private clearOf(s: number, d: number) { for (const st of this.route.stations) for (const p of st.plats) if (s > p[0] - 4 && s < p[1] + 4 && d > p[2] - .5 && d < p[3] + .5) d = d > 0 ? p[3] + .8 : p[2] - .8; return d; }
   private structures(s0: number, s1: number, pt: (s: number) => Pt, at: (p: Pt, d: number, h: number) => THREE.Vector3, c: Chunk, box: (m: THREE.Material, p: Pt, d: number, h: number, w: number, hh: number, l: number, roll?: number, yaw?: number) => void, _n: [Pt, Pt][]) {
     const R = this.route, M = this.mats;
     for (let s = s0; s < s1; s += 10) if (R.bridge(s + 5)) { const p = pt(s + 5), cl = this.cluster(s + 5, 5.5), l = cl[0] - 3, r = cl[cl.length - 1] + 3; box(M.conc, p, (l + r) / 2, -1.45, r - l, 1.1, 10.1); for (const d of [l + .15, r - .15]) { box(M.conc, p, d, -.45, .3, 1, 10.1); box(M.steel, p, d, .75, .05, .05, 10.1); box(M.steel, pt(s), d, .4, .05, .8, .05); } if (Math.round(s / 10) % 3 === 0) { const f = R.frame(s), g = (this.terrain?.height(f.p.x, f.p.z) ?? R.ground(s)) - f.p.y - 1; if (g < -4) box(M.conc, p, (l + r) / 2, (g - 2) / 2, (r - l) * .6, Math.abs(g) - 1.8, 1.4); } }
@@ -166,8 +168,12 @@ export class Railway {
     for (const [s, v] of R.d.speeds) if (s >= s0 && s < s1 && s > 5) board(s, 2.1, .62, this.label(String(v), '#f7f5ee', '#111'));
     if (!R.metro) for (let s = Math.ceil(s0 / 1000) * 1000; s < s1; s += 1000) if (s) board(s + 4, .75, .42, this.label(String(s / 1000), '#ffffff', '#222'));
     this.sim.signals.forEach((g, i) => {
-      if (g.s < s0 || g.s >= s1) return; let d = place(g.s); const hang = !d; if (hang) d = 0; const p = pt(g.s), h = hang ? (R.metro ? 4.45 : 6.35) : R.metro ? 2.5 : 4.1, z = R.metro ? .62 : 1; if (!hang) { box(M.steel, p, d, (h - .9) / 2, .12, h + .9, .12); box(M.dark, p, d, h, .5 * z, 1.25 * z, .16); } else box(M.dark, p, d, h, 1.1 * z, .32 * z, .16);
-      const ms = [0, 1, 2].map(j => { const geo = new THREE.CircleGeometry(.12 * z, 16), x = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ toneMapped: false })), q = pt(g.s - .1); x.position.copy(hang ? at(q, d + (j - 1) * .34 * z, h) : at(q, d, h + (1 - j) * .36 * z)); x.rotation.y = Math.atan2(-q.tx, -q.tz); c.group.add(x); c.own.push(geo, x.material as THREE.Material); return x; }); this.lamps.push({ i, m: ms, k });
+      if (g.s < s0 || g.s >= s1) return; let d = place(g.s); const hang = !d; if (hang) d = R.metro ? 1.45 : 1.75; const p = pt(g.s), h = hang ? (R.metro ? 3.75 : 5.6) : R.metro ? 2.5 : 4.1, z = R.metro ? .62 : 1; if (!hang) { box(M.steel, p, d, (h - .9) / 2, .12, h + .9, .12); box(M.dark, p, d, h, .5 * z, 1.25 * z, .16); } else {
+        box(M.dark, p, d, h, .5 * z, 1.25 * z, .16); const open = !R.metro && !R.tunnel(g.s) && !this.inShell(g.s);
+        if (open) { const cl = this.cluster(g.s, 8.2).filter(x => Math.abs(x) < 26), l = this.clearOf(g.s, cl[0] - 2.75), e = this.clearOf(g.s, cl[cl.length - 1] + 2.75); for (const x of [l, e]) { box(M.steel, p, x, 3.7, .22, 9.2, .22); box(M.conc, p, x, -.7, .8, .7, .8); } for (const y of [7.7, 8.3]) box(M.steel, p, (l + e) / 2, y, e - l, .1, .1); for (let x = l + .8; x < e; x += 1.4) box(M.steel, p, x, 8, .05, .6, .05); box(M.steel, p, d, 6.95, .09, 1.5, .09); }
+        else box(M.steel, p, d, h + (R.metro ? .75 : .95), .08, R.metro ? .8 : 1, .08);
+      }
+      const ms = [0, 1, 2].map(j => { const geo = new THREE.CircleGeometry(.12 * z, 16), x = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ toneMapped: false })), q = pt(g.s - .1); x.position.copy(at(q, d, h + (1 - j) * .36 * z)); x.rotation.y = Math.atan2(-q.tx, -q.tz); c.group.add(x); c.own.push(geo, x.material as THREE.Material); return x; }); this.lamps.push({ i, m: ms, k });
     });
   }
   dispose() { for (const c of this.chunks.values()) c.own.forEach(o => o.dispose()); for (const s of this.stations.values()) s.m.dispose(); this.chunks.clear(); this.stations.clear(); this.group.removeFromParent(); }
