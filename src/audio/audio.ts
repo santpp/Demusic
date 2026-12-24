@@ -1,0 +1,66 @@
+import type { TrainId } from '../types';
+/** Sounds are synthesised unless the player loads their own recording into a slot. */
+export const SLOTS = { motor: 'Motor (loop)', rolling: 'Rolling (loop)', brake: 'Brakes (loop)', horn: 'Horn', doorWarn: 'Door warning', doorMove: 'Doors moving', chime: 'Announcement chime' } as const;
+export type Slot = keyof typeof SLOTS;
+const DB = 'madrid-sim', ST = 'sounds';
+const db = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async <T>(m: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const d = await db(); try { return await new Promise<T>((ok, no) => { const r = f(d.transaction(ST, m).objectStore(ST)); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); } finally { d.close(); } };
+export const recordings = {
+  key: (t: TrainId, s: Slot) => `${t}/${s}`,
+  list: () => tx('readonly', s => s.getAllKeys()).then(k => k.map(String)), save: (k: string, b: Blob) => tx('readwrite', s => s.put(b, k)), remove: (k: string) => tx('readwrite', s => s.delete(k)), get: (k: string) => tx<Blob | undefined>('readonly', s => s.get(k)),
+};
+/** Character of each drive. Harmonics are orders of motor speed at `ref` km/h. */
+const VOICE = {
+  civia465: { steps: [[0, 420], [9, 420], [9.1, 300], [22, 640], [22.1, 330], [42, 640], [42.1, 260], [120, 720]], carrier: .5, gear: 13.2, gearGain: .16, horn: [370, 466], beep: 1960, joint: .25, hum: 100 },
+  s446: { steps: [[0, 300], [100, 300]], carrier: .34, gear: 17.5, gearGain: .34, horn: [311, 370], beep: 1240, joint: .5, hum: 300 },
+  m3400: { steps: [[0, 760], [14, 760], [14.1, 380], [34, 900], [34.1, 420], [80, 980]], carrier: .4, gear: 21, gearGain: .22, horn: [440, 554], beep: 2350, joint: .35, hum: 150 },
+} satisfies Record<TrainId, { steps: number[][]; carrier: number; gear: number; gearGain: number; horn: number[]; beep: number; joint: number; hum: number }>;
+const lerpSteps = (a: number[][], v: number) => { for (let i = a.length - 2; i >= 0; i--) if (v >= a[i][0]) return a[i][1] + (a[i + 1][1] - a[i][1]) * Math.min(1, (v - a[i][0]) / (a[i + 1][0] - a[i][0])); return a[0][1]; };
+
+let shared: AudioContext | undefined;
+/** Call from a tap: phones only allow sound that a gesture has started. */
+export function unlockAudio() { shared ??= new AudioContext(); void shared.resume(); return shared; }
+
+export class TrainAudio {
+  readonly ctx = unlockAudio(); private out: GainNode; private bus: GainNode; private filter: BiquadFilterNode; private wet: GainNode; private noise: AudioBuffer; private n: Record<string, { g: GainNode; o?: OscillatorNode; f?: BiquadFilterNode }> = {}; private rec: Partial<Record<Slot, AudioBuffer>> = {}; private loops: Partial<Record<Slot, { s: AudioBufferSourceNode; g: GainNode }>> = {}; private hornOn: (() => void) | null = null; private jointS = 0; private warnT = 0; private comp = 0; private voice; muted = false; private ann?: SpeechSynthesisVoice;
+  constructor(readonly train: TrainId) {
+    const c = this.ctx; this.voice = VOICE[train]; this.out = c.createGain(); this.out.gain.value = .85; const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 6; this.out.connect(lim).connect(c.destination);
+    this.bus = c.createGain(); this.filter = c.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 5000; this.bus.connect(this.filter).connect(this.out);
+    const len = c.sampleRate * 2, ir = c.createBuffer(2, len, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); } const conv = c.createConvolver(); conv.buffer = ir; this.wet = c.createGain(); this.wet.gain.value = 0; this.filter.connect(conv).connect(this.wet).connect(this.out);
+    this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate); { const d = this.noise.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = .97 * b + .03 * w; d[i] = w * .35 + b * 3.2; } }
+    const osc = (k: string, type: OscillatorType, lp = 0) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = 0; let f: BiquadFilterNode | undefined; if (lp) { f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f).connect(g); } else o.connect(g); g.connect(this.bus); o.start(); this.n[k] = { g, o, f }; };
+    const nz = (k: string, type: BiquadFilterType, f0: number, q = .7) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = f0; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.bus); s.start(Math.random() * 0, Math.random() * 3); this.n[k] = { g, f }; };
+    osc('car', 'square', 2600); osc('car2', 'sawtooth', 3200); osc('sideA', 'triangle'); osc('sideB', 'triangle'); osc('gear', 'triangle'); osc('gear2', 'sawtooth', 1800); osc('hum', 'sine'); osc('hum2', 'sine');
+    nz('roll', 'lowpass', 220); nz('roll2', 'bandpass', 800, .8); nz('wind', 'highpass', 2200); nz('brk', 'bandpass', 2600, 3); nz('sq', 'bandpass', 3400, 22); nz('air', 'highpass', 3000); nz('vent', 'bandpass', 420, 1.1); nz('cmp', 'bandpass', 130, 5);
+    const pick = () => { const v = speechSynthesis.getVoices(); this.ann = v.find(x => x.lang === 'es-ES' && /natural|premium|enhanced|google/i.test(x.name)) ?? v.find(x => x.lang === 'es-ES') ?? v.find(x => x.lang.startsWith('es')); }; if ('speechSynthesis' in window) { pick(); speechSynthesis.addEventListener('voiceschanged', pick); }
+  }
+  async loadRecordings() { for (const s of Object.keys(SLOTS) as Slot[]) try { const b = await recordings.get(recordings.key(this.train, s)); if (b) this.rec[s] = await this.ctx.decodeAudioData(await b.arrayBuffer()); } catch { /* unreadable recording: keep the synthesised sound */ } }
+  private set(k: string, gain: number, freq?: number, t = .06) { const n = this.n[k], now = this.ctx.currentTime; n.g.gain.setTargetAtTime(gain, now, t); if (freq !== undefined) (n.o ? n.o.frequency : n.f!.frequency).setTargetAtTime(freq, now, .03); }
+  private loop(s: Slot, gain: number, rate: number) { const b = this.rec[s]; if (!b) return false; let l = this.loops[s]; if (!l) { const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = b; n.loop = true; g.gain.value = 0; n.connect(g).connect(this.bus); n.start(); l = this.loops[s] = { s: n, g }; } l.g.gain.setTargetAtTime(gain, this.ctx.currentTime, .08); l.s.playbackRate.setTargetAtTime(Math.max(.05, rate), this.ctx.currentTime, .05); return true; }
+  private shot(s: Slot, gain = .9) { const b = this.rec[s]; if (!b) return false; const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = b; g.gain.value = gain; n.connect(g).connect(this.bus); n.start(); return true; }
+  private tone(f: number, at: number, len: number, gain: number, type: OscillatorType = 'sine', dest: AudioNode = this.out) { const t = this.ctx.currentTime + at, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .012); g.gain.setValueAtTime(gain, t + Math.max(.015, len - .05)); g.gain.exponentialRampToValueAtTime(.0004, t + len); o.connect(g).connect(dest); o.start(t); o.stop(t + len + .02); }
+  private burst(len: number, f: number, gain: number, type: BiquadFilterType = 'highpass', q = .8) { const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), b = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = this.noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(b).connect(g).connect(this.bus); s.start(t, Math.random() * 2, len); }
+  update(dt: number, o: { v: number; effort: number; accel: number; s: number; tunnel: number; inside: boolean; doorOpen: number; curve: number; paused: boolean }) {
+    if (this.ctx.state === 'suspended' && !o.paused) void this.ctx.resume(); this.out.gain.setTargetAtTime(this.muted || o.paused ? 0 : .85, this.ctx.currentTime, .05);
+    const V = this.voice, k = o.v * 3.6, m = Math.min(1, k / 80), e = Math.abs(o.effort), on = e > .03 && (o.effort > 0 || k > 6) ? .25 + .75 * e : 0, low = 1 - .55 * Math.min(1, k / 90);
+    if (!this.loop('motor', on * .8 + m * .15, .35 + k / 70)) {
+      const f = lerpSteps(V.steps, k), c = on * V.carrier * low; this.set('car', c * .05, f); this.set('car2', c * .028, f * 2.01); const side = k * V.gear * .23; this.set('sideA', c * .11, f + side); this.set('sideB', c * .09, Math.max(40, f - side));
+      this.set('gear', V.gearGain * (.2 + on * .8) * Math.min(1, k / 22) * .24, Math.max(20, k * V.gear)); this.set('gear2', V.gearGain * (.15 + on * .6) * Math.min(1, k / 30) * .07, Math.max(20, k * V.gear * .5));
+    }
+    this.set('hum', .035, V.hum); this.set('hum2', .012, V.hum * 2);
+    if (!this.loop('rolling', m, .4 + k / 80)) { this.set('roll', Math.pow(m, 1.3) * .62 * (1 + o.tunnel * .5), 90 + k * 3.4); this.set('roll2', Math.pow(m, 1.8) * .17 * (1 + o.tunnel), 500 + k * 9); }
+    this.set('wind', Math.pow(k / 120, 2.4) * (o.inside ? .035 : .12)); const br = o.effort < -.05 && k > .6 ? e : 0;
+    if (!this.loop('brake', br * Math.max(0, 1 - k / 50), .7 + k / 90)) { this.set('brk', br * Math.max(0, 1 - k / 38) * .16, 1500 + k * 45); this.set('sq', br * Math.max(0, 1 - Math.abs(k - 7) / 8) * .55 + Math.max(0, o.curve - .35) * m * .9, 2900 + k * 24); }
+    this.set('vent', .05 + o.doorOpen * .02); this.comp = (this.comp + dt) % 95; this.set('cmp', this.comp > 70 ? .5 : 0, 118, .4);
+    this.filter.frequency.setTargetAtTime(o.inside ? 2600 + o.doorOpen * 4000 : 11000, this.ctx.currentTime, .15); this.wet.gain.setTargetAtTime(o.tunnel * (o.inside ? .16 : .5), this.ctx.currentTime, .3);
+    // Welded rail: only the occasional joint or crossing, one click per axle pair.
+    if (o.v > 2 && Math.floor(o.s / 360) !== Math.floor(this.jointS / 360)) for (let i = 0; i < 5; i++) for (const d of [0, 2.4]) { const t = (i * 17 + d) / o.v; if (t < 4) setTimeout(() => this.burst(.09, 190, V.joint * (.5 + m * .6) * (1 - i * .13), 'lowpass', 2), t * 1000); } this.jointS = o.s;
+    if (this.warnT > 0) this.warnT -= dt;
+  }
+  horn(on: boolean) { if (on && !this.hornOn) { if (this.rec.horn) { this.shot('horn'); this.hornOn = () => {}; return; } const t = this.ctx.currentTime, g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .06); const os = this.voice.horn.flatMap(h => [h, h * 2.003, h * 3.01]).map((h, i) => { const o = this.ctx.createOscillator(), a = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(h * .96, t); o.frequency.linearRampToValueAtTime(h, t + .09); a.gain.value = [1, .45, .25][i % 3]; o.connect(a).connect(f); o.start(); return o; }); f.connect(g).connect(this.bus); this.hornOn = () => { const e = this.ctx.currentTime; g.gain.setTargetAtTime(0, e, .05); os.forEach(o => o.stop(e + .4)); }; } else if (!on && this.hornOn) { this.hornOn(); this.hornOn = null; } }
+  doors(open: boolean) { if (open) { this.burst(.35, 2600, .5); if (!this.shot('doorMove')) this.burst(1.9, 520, .16, 'bandpass', 1.4); return; } if (!this.shot('doorWarn')) for (let i = 0; i < 9; i++) this.tone(this.voice.beep, i * .17, .1, .055, 'square', this.bus); setTimeout(() => { if (!this.shot('doorMove')) { this.burst(1.8, 480, .16, 'bandpass', 1.4); setTimeout(() => { this.burst(.12, 150, 1.2, 'lowpass'); this.burst(.3, 3000, .3); }, 1500); } }, 500); }
+  brakeRelease() { this.burst(.9, 2800, .28); }
+  warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }
+  announce(text: string) { if (this.muted) return; if (!this.shot('chime', .7)) { const c = this.train === 'm3400' ? [659, 523] : [523, 659, 784]; c.forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); } if (!('speechSynthesis' in window)) return; setTimeout(() => { const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 1100); }
+  dispose() { if ('speechSynthesis' in window) speechSynthesis.cancel(); void this.ctx.close(); shared = undefined; }
+}

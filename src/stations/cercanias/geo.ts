@@ -1,0 +1,171 @@
+import * as THREE from 'three';
+import type { StationCtx } from '../../types';
+
+/** Station coordinates: d = right of the player's track, y = above rail top, a = metres ahead of the station centre. */
+export type P3 = [d: number, y: number, a: number];
+export type RGB = [number, number, number];
+export type Prof = [d: number, y: number, u?: number, c?: number][];
+export type Dir = 'L' | 'R' | 'F' | 'B' | 'U' | 'D';
+export interface Lamp { d: number; y: number; a0: number; a1: number; i: number }
+/** Rectangle in an atlas, 0..1, y down. */
+export type UV = [x0: number, y0: number, x1: number, y1: number];
+export const rgb = (h: number, k = 1): RGB => [((h >> 16) & 255) / 255 * k, ((h >> 8) & 255) / 255 * k, (h & 255) / 255 * k];
+export const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const lin = (c: number) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+const LIN = new Uint8Array(1025); for (let i = 0; i < 1025; i++) LIN[i] = Math.round(lin(i / 1024) * 255);
+
+const STEP = 2.5, HALF = 340;
+/** Track-following space with cached frames. */
+export class Space {
+  private f: Float64Array; readonly n = Math.round((2 * HALF) / STEP) + 1;
+  constructor(readonly c: StationCtx) {
+    this.f = new Float64Array(this.n * 6);
+    for (let i = 0; i < this.n; i++) { const f = c.frame(c.station.s - HALF + i * STEP), rl = Math.hypot(f.r.x, f.r.z) || 1; this.f.set([f.p.x, f.p.y, f.p.z, f.r.x / rl, f.r.z / rl, 0], i * 6); }
+  }
+  /** World position. out receives x, y, z, rx, rz. */
+  at(d: number, y: number, a: number, o: number[]) {
+    const u = Math.min(this.n - 1.001, Math.max(0, (a + HALF) / STEP)), i = Math.floor(u), t = u - i, f = this.f, k = i * 6;
+    const rx = f[k + 3] + (f[k + 9] - f[k + 3]) * t, rz = f[k + 4] + (f[k + 10] - f[k + 4]) * t;
+    o[0] = f[k] + (f[k + 6] - f[k]) * t + rx * d; o[1] = f[k + 1] + (f[k + 7] - f[k + 1]) * t + y; o[2] = f[k + 2] + (f[k + 8] - f[k + 2]) * t + rz * d; o[3] = rx; o[4] = rz;
+  }
+}
+
+/** Small reusable mesh in local metres: x right, y up, z towards the rear of the train. */
+export interface Tmpl { p: number[]; n: number[]; uv: number[]; c: number[]; i: number[] }
+class Part { p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; l: number[] = []; i: number[] = []; get nv() { return this.p.length / 3; } }
+export interface Opt { col?: RGB; lit?: number; uv?: UV; cols?: RGB[] }
+
+export class Builder {
+  readonly parts = new Map<string, Part>(); private o = [0, 0, 0, 0, 0]; private o2 = [0, 0, 0, 0, 0];
+  /** While true, new faces ignore the sun and use only their baked light. */
+  indoor = false; ambient = .3; private lamps: Lamp[] = []; private grid = new Map<number, Lamp[]>();
+  constructor(readonly sp: Space, readonly q: number) {}
+  addLamp(l: Lamp) { this.lamps.push(l); for (let k = Math.floor((l.a0 - 16) / 12); k <= Math.floor((l.a1 + 16) / 12); k++) { let g = this.grid.get(k); if (!g) this.grid.set(k, (g = [])); g.push(l); } }
+  /** Baked light from strip lamps running along the track. */
+  light(d: number, y: number, a: number, nd: number, ny: number, na = 0) {
+    let e = this.ambient * (.8 + .2 * ny); const g = this.grid.get(Math.floor(a / 12)); if (!g) return e;
+    for (const l of g) {
+      const x = l.d - d, h = l.y - y, r2 = x * x + h * h + .25, over = a < l.a0 ? l.a0 - a : a > l.a1 ? a - l.a1 : 0, r = Math.sqrt(r2);
+      const cos = (x * nd + h * ny) / r, f = 1 / (1 + (over * over) / 9);
+      e += l.i * f * (Math.max(0, cos) * .85 + .15 + (na && !cos ? .35 : 0)) / (r + over * .4 + .6);
+    }
+    return Math.min(1.5, e);
+  }
+  part(m: string) { let p = this.parts.get(m); if (!p) this.parts.set(m, (p = new Part())); return p; }
+  private col(p: Part, c: RGB, lit: number) { for (let k = 0; k < 3; k++) p.c.push(LIN[Math.round(Math.min(1, Math.max(0, c[k])) * 1024)]); const l = Math.min(3, Math.max(0, lit)); p.l.push(this.indoor ? -l - .001 : l); }
+  /** Quad, counter-clockwise when seen from its front. */
+  quad(m: string, A: P3, B: P3, C: P3, D: P3, o: Opt = {}) {
+    const p = this.part(m), b = p.nv, uv = o.uv ?? [0, 0, 1, 1], pts = [A, B, C, D], w: number[] = [], tmp = this.o;
+    for (const q of pts) { this.sp.at(q[0], q[1], q[2], tmp); w.push(tmp[0], tmp[1], tmp[2]); }
+    let ux = w[3] - w[0], uy = w[4] - w[1], uz = w[5] - w[2]; const vx = w[9] - w[0], vy = w[10] - w[1], vz = w[11] - w[2];
+    if (Math.abs(ux) + Math.abs(uy) + Math.abs(uz) < 1e-6) { ux = w[6] - w[0]; uy = w[7] - w[1]; uz = w[8] - w[2]; }
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const nd = nx * tmp[3] + nz * tmp[4], na = nx * tmp[4] - nz * tmp[3];
+    const U = [uv[0], uv[2], uv[2], uv[0]], V = [uv[3], uv[3], uv[1], uv[1]];
+    for (let k = 0; k < 4; k++) { const q = pts[k]; p.p.push(w[k * 3], w[k * 3 + 1], w[k * 3 + 2]); p.n.push(nx, ny, nz); p.uv.push(U[k], 1 - V[k]); this.col(p, o.cols?.[k] ?? o.col ?? [1, 1, 1], o.lit ?? this.light(q[0], q[1], q[2], nd, ny, na)); }
+    p.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  /** Extrude a cross-section along the track. The visible side is on the left when walking along the profile (looking ahead, right is +d). */
+  sweep(m: string, prof: Prof | ((a: number) => Prof), a0: number, a1: number, o: { col?: RGB; step?: number; vs?: number; v0?: number; smooth?: boolean; lit?: number } = {}) {
+    if (a1 - a0 < .01) return; const fn = typeof prof === 'function' ? prof : () => prof, P = this.part(m), seg = Math.max(1, Math.ceil((a1 - a0) / ((o.step ?? 5) * (this.q < 1 ? 1.8 : 1)) - .01)), vs = o.vs ?? .25, col = o.col ?? [1, 1, 1], tmp = this.o;
+    const base = P.nv; let row = 0;
+    for (let s = 0; s <= seg; s++) {
+      const a = a0 + ((a1 - a0) * s) / seg, q = fn(a), n = q.length, N: [number, number][] = [];
+      for (let k = 0; k + 1 < n; k++) { const x = q[k + 1][0] - q[k][0], y = q[k + 1][1] - q[k][1], l = Math.hypot(x, y) || 1; N.push([-y / l, x / l]); }
+      let u = 0; row = 0;
+      for (let k = 0; k + 1 < n; k++) for (let e = 0; e < 2; e++) {
+        const c = q[k + e]; let nn = N[k];
+        if (o.smooth) { const m2 = N[Math.min(n - 2, Math.max(0, e ? k + 1 : k - 1))], x = nn[0] + m2[0], y = nn[1] + m2[1], l = Math.hypot(x, y) || 1; nn = [x / l, y / l]; }
+        if (e) u += Math.hypot(c[0] - q[k][0], c[1] - q[k][1]) * vs;
+        this.sp.at(c[0], c[1], a, tmp); P.p.push(tmp[0], tmp[1], tmp[2]); P.n.push(nn[0] * tmp[3], nn[1], nn[0] * tmp[4]); P.uv.push(c[2] ?? u, (a + (o.v0 ?? 0)) * vs);
+        const kc = c[3] ?? 1; this.col(P, [col[0] * kc, col[1] * kc, col[2] * kc], o.lit ?? this.light(c[0], c[1], a, nn[0], nn[1])); row++;
+      }
+      if (s) for (let k = 0; k < row; k += 2) { const p0 = base + (s - 1) * row + k, p1 = base + s * row + k; P.i.push(p0, p0 + 1, p1 + 1, p0, p1 + 1, p1); }
+    }
+  }
+  /** Add a template with its origin at the given point; ry in radians (0 faces the way the train travels). */
+  add(m: string, t: Tmpl, d: number, y: number, a: number, o: { ry?: number; sc?: number | [number, number, number]; col?: RGB; lit?: number } = {}) {
+    const P = this.part(m), b = P.nv, w = this.o2, c = Math.cos(o.ry ?? 0), s = Math.sin(o.ry ?? 0), S = typeof o.sc === 'number' ? [o.sc, o.sc, o.sc] : o.sc ?? [1, 1, 1], T = o.col ?? [1, 1, 1];
+    this.sp.at(d, y, a, w); const rx = w[3], rz = w[4], ox = w[0], oy = w[1], oz = w[2]; // right = (rx, rz), back = (-rz, rx)
+    for (let k = 0; k < t.p.length; k += 3) {
+      const x0 = t.p[k] * S[0], y0 = t.p[k + 1] * S[1], z0 = t.p[k + 2] * S[2], x = x0 * c + z0 * s, z = -x0 * s + z0 * c, nx0 = t.n[k], nz0 = t.n[k + 2], nx = nx0 * c + nz0 * s, nz = -nx0 * s + nz0 * c, ny = t.n[k + 1];
+      P.p.push(ox + x * rx - z * rz, oy + y0, oz + x * rz + z * rx); P.n.push(nx * rx - nz * rz, ny, nx * rz + nz * rx);
+      this.col(P, [t.c[k] * T[0], t.c[k + 1] * T[1], t.c[k + 2] * T[2]], o.lit ?? this.light(d + x, y + y0, a - z, nx, ny, nz));
+    }
+    for (const u of t.uv) P.uv.push(u); for (const i of t.i) P.i.push(b + i);
+  }
+  /** Axis-aligned box; y is its base. uvs in metres * us. */
+  box(m: string, d: number, y: number, a: number, w: number, h: number, l: number, o: { col?: RGB; ry?: number; lit?: number; us?: number; skip?: string } = {}) { this.add(m, boxT(w, h, l, o.us ?? 0, o.skip ?? ''), d, y, a, o); }
+  /** Beam between two points in station coordinates. */
+  beam(m: string, A: P3, B: P3, w: number, h: number, o: { col?: RGB; lit?: number } = {}) {
+    const lat = Math.abs(B[0] - A[0]) >= Math.abs(B[2] - A[2]), e = w / 2, k = h / 2, s = (p: P3, x: number, y: number): P3 => (lat ? [p[0], p[1] + y, p[2] + x] : [p[0] + x, p[1] + y, p[2]]);
+    const vert = Math.abs(B[1] - A[1]) > Math.max(Math.abs(B[0] - A[0]), Math.abs(B[2] - A[2])) * 2.2, f = vert ? (p: P3, x: number, y: number): P3 => [p[0] + x, p[1], p[2] + y] : s;
+    const c: P3[] = [], C: [number, number][] = [[-e, -k], [e, -k], [e, k], [-e, k]]; for (const [x, y] of C) c.push(f(A, x, y)); for (const [x, y] of C) c.push(f(B, x, y));
+    // orient so that faces point outwards
+    const ax = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], u = [c[1][0] - c[0][0], c[1][1] - c[0][1], c[1][2] - c[0][2]], v = [c[3][0] - c[0][0], c[3][1] - c[0][1], c[3][2] - c[0][2]];
+    const det = ax[0] * (u[1] * v[2] - u[2] * v[1]) - ax[1] * (u[0] * v[2] - u[2] * v[0]) + ax[2] * (u[0] * v[1] - u[1] * v[0]);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (det < 0) this.quad(m, c[i], c[j], c[j + 4], c[i + 4], o); else this.quad(m, c[j], c[i], c[i + 4], c[j + 4], o); }
+  }
+  /** Upright flat panel centred on (d, y, a) facing a direction. */
+  panel(m: string, d: number, y: number, a: number, w: number, h: number, dir: Dir, o: Opt = {}) {
+    const e = w / 2, k = h / 2;
+    if (dir === 'R') this.quad(m, [d, y - k, a - e], [d, y - k, a + e], [d, y + k, a + e], [d, y + k, a - e], o);
+    else if (dir === 'L') this.quad(m, [d, y - k, a + e], [d, y - k, a - e], [d, y + k, a - e], [d, y + k, a + e], o);
+    else if (dir === 'B') this.quad(m, [d - e, y - k, a], [d + e, y - k, a], [d + e, y + k, a], [d - e, y + k, a], o);
+    else if (dir === 'F') this.quad(m, [d + e, y - k, a], [d - e, y - k, a], [d - e, y + k, a], [d + e, y + k, a], o);
+    else if (dir === 'U') this.quad(m, [d - e, y, a - k], [d + e, y, a - k], [d + e, y, a + k], [d - e, y, a + k], o);
+    else this.quad(m, [d + e, y, a - k], [d - e, y, a - k], [d - e, y, a + k], [d + e, y, a + k], o);
+  }
+  both(m: string, d: number, y: number, a: number, w: number, h: number, dir: Dir, o: Opt = {}, gap = .06) {
+    const op: Dir = dir === 'R' ? 'L' : dir === 'L' ? 'R' : dir === 'F' ? 'B' : 'F', s = dir === 'R' ? [1, 0] : dir === 'L' ? [-1, 0] : dir === 'F' ? [0, 1] : [0, -1], g = gap / 2;
+    this.panel(m, d + s[0] * g, y, a + s[1] * g, w, h, dir, o); this.panel(m, d - s[0] * g, y, a - s[1] * g, w, h, op, o);
+  }
+  tris() { let n = 0; for (const p of this.parts.values()) n += p.i.length / 3; return n; }
+  meshes(mat: (k: string) => THREE.Material | null, shadow: (k: string) => boolean): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    for (const [k, p] of this.parts) {
+      const m = mat(k); if (!m || !p.i.length) continue; const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.p), 3)); const n = new Int8Array(p.n.length); for (let i = 0; i < n.length; i++) n[i] = Math.round(p.n[i] * 127);
+      g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.uv), 2));
+      g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(p.c), 3, true)); g.setAttribute('lit', new THREE.BufferAttribute(new Float32Array(p.l), 1));
+      g.setIndex(p.nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(p.i), 1) : new THREE.BufferAttribute(new Uint16Array(p.i), 1)); g.computeBoundingSphere();
+      const me = new THREE.Mesh(g, m); me.name = k; me.castShadow = shadow(k); me.receiveShadow = true; me.matrixAutoUpdate = false; out.push(me);
+    }
+    return out;
+  }
+}
+
+const boxCache = new Map<string, Tmpl>();
+/** Box template with its base at y = 0. skip lists faces to omit: u d l r f b. */
+export function boxT(w: number, h: number, l: number, us = 0, skip = ''): Tmpl {
+  const key = `${w.toFixed(3)},${h.toFixed(3)},${l.toFixed(3)},${us},${skip}`, hit = boxCache.get(key); if (hit) return hit;
+  const x = w / 2, z = l / 2, t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] };
+  const F: [string, number[], number[], number, number][] = [
+    ['b', [0, 0, 1], [-x, 0, z, x, 0, z, x, h, z, -x, h, z], w, h], ['f', [0, 0, -1], [x, 0, -z, -x, 0, -z, -x, h, -z, x, h, -z], w, h],
+    ['r', [1, 0, 0], [x, 0, z, x, 0, -z, x, h, -z, x, h, z], l, h], ['l', [-1, 0, 0], [-x, 0, -z, -x, 0, z, -x, h, z, -x, h, -z], l, h],
+    ['u', [0, 1, 0], [-x, h, z, x, h, z, x, h, -z, -x, h, -z], w, l], ['d', [0, -1, 0], [-x, 0, -z, x, 0, -z, x, 0, z, -x, 0, z], w, l]];
+  for (const [k, n, p, a, b] of F) {
+    if (skip.includes(k)) continue; const o = t.p.length / 3; t.p.push(...p); for (let i = 0; i < 4; i++) { t.n.push(...n); t.c.push(1, 1, 1); }
+    const U = us ? a * us : 1, V = us ? b * us : 1; t.uv.push(0, 0, U, 0, U, V, 0, V); t.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  if (boxCache.size > 4000) boxCache.clear(); boxCache.set(key, t); return t;
+}
+/** Lathe template: profile [radius, y] bottom to top. */
+export function latheT(prof: [number, number][], seg = 10, flat = false, c: RGB = [1, 1, 1]): Tmpl {
+  const t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] };
+  for (let k = 0; k + 1 < prof.length; k++) {
+    const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], sl = Math.hypot(y1 - y0, r0 - r1) || 1, ny = (r0 - r1) / sl, nr = (y1 - y0) / sl, b = t.p.length / 3;
+    for (let s = 0; s <= seg; s++) { const a = (s / seg) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a); t.p.push(x * r0, y0, z * r0, x * r1, y1, z * r1); for (let q = 0; q < 2; q++) { t.n.push(x * nr, ny, z * nr); t.c.push(...c); } t.uv.push(s / seg * 2, y0 * .5, s / seg * 2, y1 * .5); }
+    for (let s = 0; s < seg; s++) { const o = b + s * 2; t.i.push(o, o + 1, o + 3, o, o + 3, o + 2); }
+  }
+  void flat; return t;
+}
+export function merge(list: { t: Tmpl; x?: number; y?: number; z?: number; ry?: number; rx?: number; s?: [number, number, number]; c?: RGB }[]): Tmpl {
+  const o: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), e = new THREE.Euler();
+  for (const L of list) {
+    const b = o.p.length / 3, s = L.s ?? [1, 1, 1]; m.compose(v.set(L.x ?? 0, L.y ?? 0, L.z ?? 0), new THREE.Quaternion().setFromEuler(e.set(L.rx ?? 0, L.ry ?? 0, 0)), new THREE.Vector3(...s)); nm.getNormalMatrix(m); const c = L.c ?? [1, 1, 1];
+    for (let k = 0; k < L.t.p.length; k += 3) { v.set(L.t.p[k], L.t.p[k + 1], L.t.p[k + 2]).applyMatrix4(m); o.p.push(v.x, v.y, v.z); v.set(L.t.n[k], L.t.n[k + 1], L.t.n[k + 2]).applyMatrix3(nm).normalize(); o.n.push(v.x, v.y, v.z); o.c.push(L.t.c[k] * c[0], L.t.c[k + 1] * c[1], L.t.c[k + 2] * c[2]); }
+    o.uv.push(...L.t.uv); for (const i of L.t.i) o.i.push(b + i);
+  }
+  return o;
+}

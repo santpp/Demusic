@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+import type { Quality } from '../types';
+const lerp = THREE.MathUtils.lerp, sm = THREE.MathUtils.smoothstep;
+/** Sky dome, sun, ambient light and fog for a clock time, faded out in tunnels. */
+export class Sky {
+  readonly dome: THREE.Mesh; readonly sun = new THREE.DirectionalLight(0xffffff, 3); readonly hemi = new THREE.HemisphereLight(0xbfd8f2, 0x8d7f66, 1); private mat: THREE.ShaderMaterial; private fog: THREE.Fog; private dir = new THREE.Vector3(); night = 0; private envT = -1e9; private env?: THREE.WebGLRenderTarget; private pm: THREE.PMREMGenerator; private hz = new THREE.Color();
+  constructor(private scene: THREE.Scene, private r: THREE.WebGLRenderer, private q: Quality) {
+    this.pm = new THREE.PMREMGenerator(r); this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { sun: { value: this.dir }, top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 }, under: { value: 0 } },
+      vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
+      fragmentShader: `varying vec3 d;uniform vec3 sun,top,hor,glow;uniform float night,under;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
+      void main(){vec3 v=normalize(d);float e=max(v.y,0.);vec3 c=mix(hor,top,pow(1.-exp(-e*4.2),.85));float s=max(dot(v,sun),0.);c+=glow*(pow(s,7.)*.32+pow(s,90.)*.55);c+=vec3(1.,.95,.85)*smoothstep(.99955,.9998,s)*6.*(1.-night);
+      if(v.y>.015){vec2 p=v.xz/(v.y+.09);float k=smoothstep(.56,.86,fb(p*.75+3.))*.62*smoothstep(.015,.2,v.y);c=mix(c,mix(hor*1.12+glow*.12,vec3(1.),.35*(1.-night))*(1.-night*.85),k);float st=step(.9975,h(floor(v.xz/(v.y+.4)*230.)));c+=st*night*.6*(1.-k);}
+      gl_FragColor=vec4(c*(1.-under),1.);#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`.replace('#include <tonemapping', '\n#include <tonemapping') });
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = -100; this.fog = new THREE.Fog(0xffffff, 200, 16000); scene.fog = this.fog; scene.add(this.dome, this.sun, this.sun.target, this.hemi);
+    this.sun.castShadow = q !== 'low'; this.sun.shadow.mapSize.setScalar(q === 'high' ? 2048 : 1024); Object.assign(this.sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 420 }); this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .06;
+  }
+  update(sec: number, under: number, focus: THREE.Vector3) {
+    // Madrid, late September: solar noon near 13:50 local time.
+    const h = ((sec / 3600 % 24) - 13.85) / 24 * Math.PI * 2, lat = 40.4 * Math.PI / 180, dec = -1.5 * Math.PI / 180, el = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(h); this.dir.set(-Math.sin(h) * Math.cos(dec), el, Math.sin(lat) * Math.cos(dec) * Math.cos(h) - Math.cos(lat) * Math.sin(dec)).normalize();
+    const day = sm(el, -.08, .22), low = sm(el, -.12, .02) * (1 - sm(el, .08, .4)); this.night = 1 - sm(el, -.07, .07); const u = this.mat.uniforms;
+    u.top.value.setRGB(lerp(.004, .09, day), lerp(.007, .24, day), lerp(.02, .62, day)); this.hz.setRGB(lerp(.02, .56, day) + low * .38, lerp(.024, .7, day) + low * .12, lerp(.04, .86, day) - low * .1); u.hor.value.copy(this.hz); u.glow.value.setRGB(1 * (low + day * .5), .5 * low + .45 * day, .2 * low + .32 * day); u.night.value = this.night; u.under.value = under;
+    const out = 1 - under; this.sun.color.setRGB(1, lerp(.55, .95, sm(el, 0, .35)), lerp(.25, .86, sm(el, 0, .4))); this.sun.intensity = 3.4 * sm(el, -.02, .16) * out; this.hemi.intensity = (lerp(.42, 1.05, day) * out + .22 * under); this.hemi.color.copy(this.hz).lerp(new THREE.Color(1, 1, 1), .3).lerp(new THREE.Color(1, .82, .62), under); this.scene.environmentIntensity = lerp(.3, .6, day) * out + .09 * under;
+    this.fog.color.copy(this.hz).multiplyScalar(out * .92); this.fog.near = lerp(260, 30, under); this.fog.far = lerp(19000, 900, sm(under, .5, 1)); if (under < .5 && this.night > .5) this.fog.far = 7000;
+    this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(el > .02 ? this.dir : new THREE.Vector3(0, 1, 0), 200); this.sun.visible = this.sun.intensity > .01;
+    if (Math.abs(sec - this.envT) > 900) { this.envT = sec; const s = new THREE.Scene(), d = this.dome.clone(); const m = this.mat.clone(); m.uniforms.under.value = 0; m.vertexShader = 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'; d.material = m; d.scale.setScalar(50); const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, .27, .22).multiplyScalar(lerp(.05, 1, day)) })); g.rotation.x = -Math.PI / 2; g.position.y = -2; s.add(d, g); const tm = this.r.toneMapping; this.r.toneMapping = THREE.NoToneMapping; const e = this.pm.fromScene(s, .02, .1, 100); this.r.toneMapping = tm; this.env?.dispose(); this.env = e; this.scene.environment = e.texture; m.dispose(); g.geometry.dispose(); }
+  }
+  dispose() { this.env?.dispose(); this.pm.dispose(); this.mat.dispose(); this.dome.geometry.dispose(); void this.q; }
+}

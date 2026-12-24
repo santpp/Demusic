@@ -1,0 +1,86 @@
+import type * as THREE from 'three';
+
+/*
+ * Conventions
+ * World: metres, +X east, +Y up, -Z north. Large coordinates never reach the GPU: every
+ * group is built around a local origin and the engine rebases the scene near the camera.
+ * Vehicles: y = 0 is top of rail, -Z is forward, +X is right, x = 0 is the track centre.
+ * "Side" is -1 for left and +1 for right, facing the direction of travel.
+ */
+export type Quality = 'low' | 'medium' | 'high';
+export type Side = -1 | 1;
+export type TrainId = 'civia465' | 's446' | 'm3400';
+export type RouteId = 'C7F' | 'C7R' | 'C10F' | 'C10R' | 'L2F' | 'L2R';
+
+export interface TrainPerf {
+  massKg: number; powerW: number; maxSpeedKmh: number;
+  accel: number;          // m/s2, starting
+  serviceBrake: number;   // m/s2
+  emergencyBrake: number; // m/s2
+  jerk: number;           // m/s3
+}
+
+/** Live values the model may display. Speeds in km/h, pressures in bar. */
+export interface CabState {
+  speed: number; limit: number; target: number;
+  /** -1 full service brake .. 0 coast .. +1 full power */
+  lever: number; emergency: boolean; effort: number; // effort: -1..1 actually applied
+  brakeCyl: number; brakePipe: number; mainRes: number; lineVolts: number; // V: 3000 or 600
+  doors: [number, number]; doorsLocked: boolean; // openness 0..1 left, right
+  headlights: boolean; cabLight: boolean; wipers: boolean; horn: boolean;
+  nextStation: string; distance: number; line: string; destination: string;
+  clock: string; aspect: 'green' | 'yellow' | 'red'; night: number; // 0 day .. 1 night or tunnel
+}
+
+/** Set mesh.userData.action on cab controls so taps on them work. */
+export type CabAction = 'doorsL' | 'doorsR' | 'horn' | 'lights' | 'cabLight' | 'wipers' | 'emergency' | 'lever';
+
+export interface CarModel {
+  /** Origin at the centre of the car on the track centre line, y = 0 at rail top. */
+  group: THREE.Group;
+  length: number;                 // over couplers / gangways
+  /** Bogie pivots in car-local z (front is negative). The engine places the car on them. */
+  pivots: [number, number];
+  /** Bogie groups are children of `group`; the engine sets rotation.y. Shared (Jacobs) bogies belong to one car. */
+  bogies: { group: THREE.Group; z: number }[];
+}
+export interface TrainModel {
+  cars: CarModel[];               // cars[0] leads
+  length: number;
+  /** Driver's eye in cars[0] local space, and a default passenger viewpoint (car index + position, facing -Z). */
+  eye: THREE.Vector3;
+  passengerView: { car: number; pos: THREE.Vector3 };
+  /** Detailed cab, child of cars[0].group. Engine toggles visibility: only shown in cab view or close by. */
+  cab: THREE.Group;
+  setDoors(side: Side, open: number): void;       // 0 closed .. 1 open, animates leaf positions
+  setLights(o: { head: boolean; tail: boolean; interior: number }): void;
+  setDestination(line: string, text: string): void;
+  update(dt: number, s: CabState): void;          // needles, displays, levers, wheels, wipers
+  dispose(): void;
+}
+export interface TrainDef { id: TrainId; name: string; perf: TrainPerf; build(q: Quality): TrainModel }
+
+/** [s0, s1, d0, d1]: along-track range and lateral range from the player's track centre (right positive), metres. */
+export type PlatformRect = [number, number, number, number];
+export interface StationData { name: string; s: number; ug: boolean; plats: PlatformRect[] }
+
+/** Track-following frame, relative to the station's origin. */
+export interface Frame { p: THREE.Vector3; t: THREE.Vector3; r: THREE.Vector3 } // position at rail top, tangent, right
+export interface StationCtx {
+  station: StationData; line: 'C-7' | 'C-10' | 'Línea 2'; route: RouteId;
+  index: number; count: number; stationNames: string[]; // in running order
+  frame(s: number): Frame;
+  /** Lateral offsets of every track (incl. player's 0) at s, right positive. */
+  tracksAt(s: number): number[];
+  /** Ground height relative to rail top at (s, d). Not meaningful underground. */
+  groundAt(s: number, d: number): number;
+  quality: Quality;
+}
+export interface StationModel {
+  group: THREE.Group;
+  /** Range in which the station supplies its own tunnel/cavern walls and roof. null when open air. */
+  shell: [number, number] | null;
+  /** Clock, next-train boards, passengers. open: doors open, 0..1. */
+  update(dt: number, o: { clock: string; eta: string; open: number; night: number; trainS: number }): void;
+  dispose(): void;
+}
