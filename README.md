@@ -14,6 +14,7 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 
 - Lever on the left: power up, brake down. Everything in the cab can also be tapped, and the sliders button opens a panel with every system.
 - Drag to look around, pinch to zoom. The camera button changes between cab, outside, trackside and passenger views.
+- The pause menu turns the cab movement and the phone vibration on or off. Phone vibration works in Android browsers; iPhones allow at most a light tick on taps.
 
 ## What is real and what is estimated
 
