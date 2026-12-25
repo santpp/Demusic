@@ -17,7 +17,9 @@ export type SimEvent = { type: 'depart' | 'arrive' | 'doorsOpen' | 'doorsClose' 
 export class Sim {
   s: number; v = 0; lever = 0; effort = 0; accel = 0; emergency = false; auto = false;
   doors: [number, number] = [0, 0]; private doorWant: [boolean, boolean] = [false, false];
-  time: number; readonly t0: number; stops: Stop[]; next: number; dwell = 0; overspeed = false; private overT = 0; finished = false; score = 100;
+  time: number; readonly t0: number; stops: Stop[]; next: number; dwell = 0; overspeed = false; private overT = 0; finished = false; score = 100; private first = 0; /** Stops within a metre of the mark in a row. */ streak = 0;
+  /** Hold-to-drive controls: 1 while power is held, -1 while the brake is held, 0 to coast. Null leaves the lever alone. */
+  pedal: number | null = null;
   readonly sys = new Systems(this); signals: Signal[] = []; private announced = -1; private emitted: SimEvent[] = [];
   constructor(readonly route: Route, readonly train: TrainDef, readonly length: number, start: number, clock: number) {
     const base = TIMES[route.d.id]?.map(m => m * 60) ?? (() => { let t = 0; return route.stations.map((st, i) => (i ? (t += 38 + (st.s - route.stations[i - 1].s) / 11.5) : 0)); })();
@@ -27,7 +29,7 @@ export class Sim {
       const on = st.halt ?? adj, mid = on ? (on[0] + on[1]) / 2 : st.s, end = on ? on[1] - 2.5 : st.s + length / 2;
       return { st, stop: Math.min(mid + length / 2, Math.max(end, mid)), side: adj && adj[2] + adj[3] < 0 ? -1 : 1, due: this.t0 + base[i] + 25, state: i < start ? 'served' : 'ahead' };
     });
-    this.next = start; this.s = this.stops[start].stop;
+    this.next = this.first = start; this.s = this.stops[start].stop;
     const gap = route.metro ? 380 : 1400;
     this.stops.forEach((p, i) => {
       const exit = Math.max(p.stop, ...p.st.plats.filter(a => Math.min(Math.abs(a[2]), Math.abs(a[3])) < 3).map(a => a[1])) + 12;
@@ -37,6 +39,8 @@ export class Sim {
     this.signals.sort((a, b) => a.s - b.s); this.updateSignals();
   }
   get stopNow() { return this.stops[this.next] as Stop | undefined; }
+  /** Still at the station the journey began from, so there is nothing to stop for. */
+  get leaving() { return this.next === this.first; }
   get distance() { return this.stopNow ? this.stopNow.stop - this.s : 0; }
   get limit() { let l = Infinity; for (let d = 0; d <= this.length; d += 20) l = Math.min(l, this.route.limit(Math.max(0, this.s - d))); return Math.min(l, this.train.perf.maxSpeedKmh, this.sys.way < 0 ? 20 : 999); }
   get atPlatform() { return !!this.stopNow && this.v < .05 && Math.abs(this.distance) < STOP_WINDOW; }
@@ -47,7 +51,7 @@ export class Sim {
     if (this.doorWant[i]) { this.doorWant[i] = false; this.emit('doorsClose'); return true; }
     if (this.v > .05 || !this.sys.battery) return false;
     if (!this.atPlatform || this.stopNow!.side !== side) { this.doorWant[i] = true; this.score -= 5; this.emit('wrongSide'); return true; }
-    this.doorWant[i] = true; this.dwell = 0; const p = this.stopNow!; p.error = this.distance; this.emit('doorsOpen', p); return true;
+    this.doorWant[i] = true; this.dwell = 0; const p = this.stopNow!; p.error = this.distance; this.streak = Math.abs(p.error) < 1 ? this.streak + 1 : 0; this.emit('doorsOpen', p); return true;
   }
   setEmergency() { if (!this.emergency) { this.emergency = true; this.emit('emergency'); } }
   private emit(type: SimEvent['type'], stop?: Stop, error?: number) { this.emitted.push({ type, stop, error }); }
@@ -84,8 +88,23 @@ export class Sim {
     if (this.distance < 25 && this.v < 1 && e > 0) want = Math.min(want, .25);
     this.lever += Math.max(-1.6 * dt, Math.min(1.2 * dt, want - this.lever));
   }
+  /** The lever follows the held control and springs back to coast; at rest the brake keeps the train still. */
+  private follow(dt: number) {
+    const k = this.pedal!, y = this.sys; if (k > 0) y.cruise = null; const want = k || (this.v < .05 ? -.4 : 0);
+    this.lever += Math.max(-6 * dt, Math.min(6 * dt, want - this.lever)); if (!k && y.cruise !== null && this.lever < 0 && this.v > .05) this.lever = 0;
+  }
+  /** Metres the train still runs if the service brake is held from this moment. */
+  brakingDistance() {
+    const p = this.train.perf, y = this.sys, rate = p.jerk / Math.max(p.accel, .1), dt = .1; let v = this.v, e = this.effort, d = 0;
+    for (let i = 0; i < 900 && v > .01; i++) {
+      e = Math.max(-1, e - rate * dt); const k = v * 3.6, g = G * this.route.gradient(Math.max(10, Math.min(this.route.length - 10, this.s + d - this.length / 2)));
+      let a = e > 0 ? e * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(v, 1))) : e * p.serviceBrake * (y.dynamic ? 1 : .82); if (y.wet && !y.sand && e < -.75 && v > 3) a *= .6;
+      const w = Math.max(0, v + (a - g * y.way - .012 - .00012 * k - .0000045 * k * k) * dt); d += (v + w) / 2 * dt; v = w;
+    }
+    return d;
+  }
   step(dt: number) {
-    dt = Math.min(dt, .1); this.time += dt; this.sys.step(dt); if (this.auto) this.drive(dt);
+    dt = Math.min(dt, .1); this.time += dt; this.sys.step(dt); if (this.auto) this.drive(dt); else if (this.pedal !== null) this.follow(dt);
     const p = this.train.perf, stopped = this.v < .02;
     for (const i of [0, 1] as const) {
       const was = this.doors[i]; this.doors[i] = Math.max(0, Math.min(1, was + (this.doorWant[i] ? dt / 2.2 : -dt / 2.6)));
@@ -115,7 +134,7 @@ export class Sim {
       if (this.announced !== this.next && this.distance < Math.max(500, this.v * 28) && this.distance > 60) { this.announced = this.next; this.emit('approach', st); }
       if (this.distance < -45) { // too far past to set back
         if (this.next === this.stops.length - 1) this.finished = true;
-        st.state = 'missed'; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st);
+        const left = this.next === this.first; st.state = left ? 'served' : 'missed'; if (left) { this.next++; this.updateSignals(); this.emit('depart', st); return; } this.streak = 0; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st);
       }
     }
     const end = this.route.d.id === 'C7R' ? this.route.stations[this.route.stations.length - 1].s + 54 : this.route.length - 5; /* Alcalá: a bay with a buffer stop */ if (this.s > end) { this.s = end; this.v = 0; } const low = Math.min(this.length + 2, this.stops[0].stop); if (this.s < low) { this.s = low; this.v = 0; }

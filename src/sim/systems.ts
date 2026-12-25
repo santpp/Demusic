@@ -46,7 +46,7 @@ export class Systems implements TrainSystems {
       case 'climate': this.climate = !this.climate; break;
       case 'asfa': if (!this.battery) return 'Switch the battery on first'; this.asfa = !this.asfa; this.asfaAlert = false; break;
       case 'asfaAck': this.asfaAlert = false; break;
-      case 'rearm': if (!still) return 'Stop before rearming'; if (s.lever > 0) return 'Move the lever out of power first'; this.tripped = s.emergency = false; break;
+      case 'rearm': if (!still) return 'Stop before rearming'; if (s.lever > 0) return 'Let go of the accelerator first'; this.tripped = s.emergency = false; break;
       case 'vigilance': this.vigilance = !this.vigilance; this.pedal(); break;
       case 'pedal': this.pedal(); break;
       case 'emergency': s.setEmergency(); break;

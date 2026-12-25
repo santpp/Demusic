@@ -81,7 +81,7 @@ export class Game {
     {
       const d = this.paused ? 0 : dt, t = this.traffic, a = r.frame(Math.max(0, sim.s - 12)).t, b = r.frame(Math.min(r.length, sim.s + 12)).t; this.passing = !!t?.on && t.s < sim.s + 4 && t.s + t.m.length > sim.s;
       this.motion.update(d, { s: sim.s, v: sim.v, accel: sim.accel, power: Math.abs(sim.effort), bend: (a.z * b.x - a.x * b.z) / 24 * -1, passing: this.passing, metro: r.metro }); this.arc?.update(d, { v: sim.v, effort: sim.effort, contact: y.live, rain: this.sky.rain * (1 - this.under) }); if (this.terrain && !this.paused && feel.motion) this.terrain.mat.wind.value += dt * (1 + this.sky.rain);
-      const n = Math.round(sim.lever * 8); if (n !== this.notch) { this.notch = n; if (!sim.auto && !this.paused) haptics.tick(n === 0 ? 22 : 10); }
+      const n = Math.abs(sim.lever) < .5 ? 0 : Math.sign(sim.lever); if (n !== this.notch) { this.notch = n; if (!sim.auto && !this.paused) haptics.tick(n === 0 ? 22 : 10); }
     } this.press.update(dt, this.camera);
     this.rail.tick(dt, { clock: this.clock, night: dark, open: Math.max(...sim.doors), s: sim.s }); this.view(dt); this.rain?.update(this.paused ? 0 : dt, this.camera.position, f.t.clone().multiplyScalar(this.cam === 2 ? 0 : sim.v * y.way), 1 - this.under);
     if ((y.asfaAlert || y.vigilanceAlert) && this.t > this.alertAt) { this.alertAt = this.t + .4; this.audio?.alert(); haptics.alarm(); }
@@ -99,6 +99,11 @@ export class Game {
   }
   doors() { const s = this.sim, side: Side = s.doors[0] > 0 ? -1 : s.doors[1] > 0 ? 1 : s.stopNow?.side ?? 1; return s.toggleDoors(side); }
   setHorn(on: boolean, low = false) { if (on !== this.horn) haptics.horn(on); this.horn = on; this.audio?.horn(on, low); }
+  /** Where the stopping mark is on the screen, in pixels, or null when it is not in view from the driver's seat. */
+  markAt(): [number, number] | null {
+    const st = this.sim.stopNow; if (!st || this.cam !== 0) return null; const f = this.route.frame(st.stop, this.origin), p = f.p.clone().addScaledVector(f.r, st.side * 2.2).add(new V3(0, 3.7, 0)).project(this.camera);
+    return p.z > 1 || Math.abs(p.x) > .96 || Math.abs(p.y) > .9 ? null : [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight];
+  }
   setCam(i: number) { this.cam = i % CAMS.length; this.yaw = this.cam === 1 ? 2.62 : 0; this.pitch = 0; this.zoom = 1; this.flyS = -1e9; }
   /** Works any control, from the cab or the panel. Tells the driver why when it can't be used. */
   action(a: CabAction) {
@@ -110,7 +115,7 @@ export class Game {
       case 'sand': y.sand = true; setTimeout(() => (y.sand = false), 4000); break;
       case 'announce': this.event({ type: 'approach', stop: s.stopNow }); break;
       case 'announceDoors': this.audio?.announce('Atención, cierre de puertas.'); break;
-      case 'lever': s.lever = 0; break;
+      case 'lever': break; // drag it; it springs back
       default: no = y.use(a);
     }
     if (was[0] !== y.breaker || was[1] !== y.panto) { this.audio?.thump(); haptics.thud(); if (was[1] && !y.panto && this.sim.sys.breaker) this.arc?.strike(1.4); } if (no) this.onSay?.(no);
@@ -128,8 +133,8 @@ export class Game {
   private pointer() {
     const P = new Map<number, [number, number]>(); let moved = 0, pinch = 0, drag = -1; const c = this.canvas;
     c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; pinch = 0; if (this.cam === 0 && P.size === 1 && !this.sim.auto && this.pick(e.clientX, e.clientY) === 'lever') drag = e.pointerId; });
-    c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); this.lastInput = this.t; if (drag === e.pointerId) { const v = THREE.MathUtils.clamp((this.sim.lever || 0) - dy / 130, -1, 1); this.sim.lever = v; return; } if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom = THREE.MathUtils.clamp(this.zoom * d / pinch, .55, 3.2); pinch = d; return; } const k = (this.cam === 1 ? .006 : -.0032) / Math.sqrt(this.zoom); this.yaw += dx * -k * (this.cam === 1 ? 1 : -1); this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (this.cam === 1 ? 1 : 1) * (this.cam === 1 ? 1 : -1) * (this.cam === 1 ? 1 : -1), -1.1, 1.1); if (this.cam === 0) this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4); });
-    const up = (e: PointerEvent) => { const held = drag; if (e.pointerId === drag) drag = -1; if (P.delete(e.pointerId) && moved < 8 && this.cam === 0 && e.type === 'pointerup') { const hit = this.pick(e.clientX, e.clientY); if (hit && !(held === e.pointerId && hit === 'lever')) { haptics.tap(); this.press.at(this.model.cars[0].group, this.hitAt); this.action(hit); } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => P.delete(e.pointerId));
+    c.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); this.lastInput = this.t; if (drag === e.pointerId) { this.sim.pedal = THREE.MathUtils.clamp((this.sim.pedal ?? 0) - dy / 90, -1, 1); return; } if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom = THREE.MathUtils.clamp(this.zoom * d / pinch, .55, 3.2); pinch = d; return; } const k = (this.cam === 1 ? .006 : -.0032) / Math.sqrt(this.zoom); this.yaw += dx * -k * (this.cam === 1 ? 1 : -1); this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (this.cam === 1 ? 1 : 1) * (this.cam === 1 ? 1 : -1) * (this.cam === 1 ? 1 : -1), -1.1, 1.1); if (this.cam === 0) this.yaw = THREE.MathUtils.clamp(this.yaw, -2.4, 2.4); });
+    const up = (e: PointerEvent) => { const held = drag; if (e.pointerId === drag) { drag = -1; this.sim.pedal = 0; } if (P.delete(e.pointerId) && moved < 8 && this.cam === 0 && e.type === 'pointerup') { const hit = this.pick(e.clientX, e.clientY); if (hit && !(held === e.pointerId && hit === 'lever')) { haptics.tap(); this.press.at(this.model.cars[0].group, this.hitAt); this.action(hit); } } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => { if (e.pointerId === drag) { drag = -1; this.sim.pedal = 0; } P.delete(e.pointerId); });
     c.addEventListener('wheel', e => { e.preventDefault(); this.zoom = THREE.MathUtils.clamp(this.zoom * Math.exp(-e.deltaY * .0012), .55, 3.2); }, { passive: false });
   }
   private view(dt: number) {

@@ -72,10 +72,11 @@ export function furnish(e: Env, p: Plat, idx: number) {
   }
   if (!e.ug && cfg.lamp !== 'own') for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
   // stopping points and door-check monitors for the driver
-  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) for (const [t, uv] of [[51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
-    if (t > p.a1 - 1 || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
+  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) { const near = Math.abs(side < 0 ? p.L(0) : p.R(0)) < 2.5, ours = near && e.c.stop !== undefined ? e.c.stop - e.c.station.s + 1.6 : 0; // on the player's track the board stands where the train must stop
+    for (const [t, uv] of [[ours || 51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
+    if (uv === U.stop10 && ours && Math.abs(t - ours) < 4 || t > p.a1 - (ours ? 0 : 1) || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
     b.rbox('paint', d, h, t + .075, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.rbox('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
-  }
+  } }
   // passengers stop at a barrier at each end; relay cabinets stand behind it
   if (!e.ug) for (const s of [-1, 1]) {
     const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
@@ -119,7 +120,7 @@ function fence(e: Env, p: Plat) {
     // what is left gets a fence, its rails bent with the platform and its panels straight between posts
     shut.sort((x, y) => x[0] - y[0]); const runs: [number, number][] = []; let c = p.a0; for (const [x, y] of shut) { if (x > c + .4) runs.push([c, x]); c = Math.max(c, y); } if (p.a1 > c + .4) runs.push([c, p.a1]);
     for (const [r0, r1] of runs) {
-      retain(e, h, at, s, r0, r1); const d = (a: number) => at(a) - s * .12, st = q < 1 ? 6 : b.sp.sharp(r0, r1) > 1 / 700 ? 2 : 3, n = Math.max(1, Math.round((r1 - r0) / st)), T = kind === 'rail' ? 1.1 : 1.92;
+      retain(e, h, at, s, r0, r1); if (kind === 'own') continue; const d = (a: number) => at(a) - s * .12, st = q < 1 ? 6 : b.sp.sharp(r0, r1) > 1 / 700 ? 2 : 3, n = Math.max(1, Math.round((r1 - r0) / st)), T = kind === 'rail' ? 1.1 : 1.92;
       if (kind === 'wall') b.sweep('conc', a => { const x = d(a), P: [number, number][] = [[x + .08, h], [x + .08, h + .93], [x + .11, h + .95], [x + .1, h + 1.02], [x - .1, h + 1.02], [x - .11, h + .95], [x - .08, h + .93], [x - .08, h]]; return P.reverse(); }, r0, r1, { col: C.grey, wall: true });
       else for (const y of kind === 'rail' ? [.35, .7, 1.1] : b.fine ? [.12, 1.92] : [1.92]) b.tube('paint', d, h + y, r0, r1, y > 1 ? .027 : .02, { col });
       for (let i = 0; i <= n; i++) {

@@ -12,7 +12,8 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 
 ## Controls
 
-- Lever on the left: power up, brake down. Everything in the cab can also be tapped, and the sliders button opens a panel with every system.
+- Two hold buttons: brake on the left, accelerate on the right. Let go to coast. Near a platform a guide shows where the train would stop if you held the brake now; keep its arrow on the green mark. Within 1 m is a perfect stop.
+- Everything in the cab can also be tapped, and the sliders button opens a panel with every system.
 - Drag to look around, pinch to zoom. The camera button changes between cab, outside, trackside and passenger views.
 - Only the driver applies the emergency brake. Signals, speed and vigilance give warnings.
 - The pause menu turns the cab movement and the phone vibration on or off. Phone vibration works in Android browsers; iPhones allow at most a light tick on taps.
