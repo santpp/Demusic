@@ -91,7 +91,9 @@ const crest = (e: Env, d: number, a: number, w = 1.2) => { let g = -9; for (cons
 /** Low retaining wall where the ground stands higher than the paving behind a platform. */
 function retain(e: Env, h: number, d: (a: number) => number, s: number, a0: number, a1: number) {
   const n = Math.max(2, Math.ceil((a1 - a0) / 4)), G = Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return crest(e, d(a) + s * .8, a); }), at = (a: number) => { const u = Math.min(n - 1e-4, Math.max(0, (a - a0) / (a1 - a0) * n)), i = Math.floor(u); return G[i] + (G[i + 1] - G[i]) * (u - i); };
-  for (let i = 0; i < n; i++) { if (Math.max(G[i], G[i + 1]) < h - .04) continue; e.b.sweep('conc', a => { const x = d(a), y = Math.max(h + .1, at(a) + .16), q: [number, number][] = [[x - s * .02, h - .1], [x - s * .02, y - .03], [x + s * .01, y], [x + s * .24, y], [x + s * .27, y - .03], [x + s * .27, -.8]]; return s > 0 ? q : q.reverse(); }, a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n, { col: C.grey, wall: true }); }
+  const up = (i: number) => i >= 0 && i < n && Math.max(G[i], G[i + 1]) >= h - .04;
+  for (let i = 0; i <= n; i++) if (up(i) !== up(i - 1)) { const a = a0 + (a1 - a0) * i / n, y = Math.max(h + .1, G[i] + .16) + .05; e.b.rbox('conc', d(a) + s * .125, -.8, a, .34, y + .8, .3, { col: C.grey, r: .03 }); } // a pier closes each end
+  for (let i = 0; i < n; i++) { if (!up(i)) continue; e.b.sweep('conc', a => { const x = d(a), y = Math.max(h + .1, at(a) + .16), q: [number, number][] = [[x - s * .02, h - .1], [x - s * .02, y - .03], [x + s * .01, y], [x + s * .24, y], [x + s * .27, y - .03], [x + s * .27, -.8]]; return s > 0 ? q : q.reverse(); }, a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n, { col: C.grey, wall: true }); }
 }
 /** Closes the outer side of a platform: paving up to a building, otherwise a fence. */
 function fence(e: Env, p: Plat) {
