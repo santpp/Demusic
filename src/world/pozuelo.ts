@@ -2,6 +2,8 @@
 type Place = { x: number; y: number; ux: number; uy: number; rail: number };
 /** Station centres in world metres (east, north), unit vectors along the line towards Madrid and rail heights. */
 const ARV: Place = { x: -7277.453, y: 952.347, ux: .9988, uy: .04899, rail: 642.09 }, BAR: Place = { x: -9106.6135, y: 2832.8895, ux: .977876, uy: -.209187, rail: 677.29 };
+/** The same for Pozuelo, whose own file draws the walls round the yard. */
+const POZ: Place = { x: -8465.66, y: 830.63, ux: .819138, uy: -.573596, rail: 649.47 };
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const line = (T: number[][], x: number) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x < T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (x - a) / (b - a); } return T[T.length - 1][1]; };
 const local = (P: Place, x: number, y: number): [number, number] => { const e = x - P.x, n = y - P.y; return [e * P.ux + n * P.uy, e * P.uy - n * P.ux]; };
@@ -34,7 +36,7 @@ export function pozueloLevel(x: number, y: number, h: number) {
   return h;
 }
 /** Mapped walls and fences that the station files draw themselves, by their middle. */
-export function pozueloFence(x: number, y: number) { const [a, d] = local(ARV, x, y); if (a > -112 && a < 112 && d > -24 && d < 90) return true; const [A, D] = local(BAR, x, y); return A > -100 && A < 78 && D > 6 && D < 64; }
+export function pozueloFence(x: number, y: number) { { const [a, d] = local(POZ, x, y); if (a > -36 && a < 97 && d > 10 && d < 36) return true; } const [a, d] = local(ARV, x, y); if (a > -112 && a < 112 && d > -24 && d < 90) return true; const [A, D] = local(BAR, x, y); return A > -100 && A < 78 && D > 6 && D < 64; }
 /** Kerbs where no car stands: the platform edge below Calle Alsasua, the square of El Barrial, the street that the Aravaca file draws. */
 export function pozueloKerb(x: number, y: number) { const [a, d] = local(BAR, x, y); if ((a > -130 && a < 60 && d > -13 && d < -5) || (a > -46 && a < 8 && d > 58 && d < 74)) return true; const [A, D] = local(ARV, x, y); return (A > 60 && A < 86 && D > -36 && D < 40) || (A > -8 && A < 56 && D > -35 && D < -28); }
 /** Stretches of street whose surface and markings the station files draw. */

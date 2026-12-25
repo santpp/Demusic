@@ -10,6 +10,7 @@ import { GROUND_HEAD, GROUND_MAP, layers, noField, noiseTex, Paint, paintMat, st
 import { bridgeLevel, throatKerb, throatLevel, throatScrub } from './chamartinthroat';
 import { Bridges } from './bridges';
 import { paseoLevel } from './paseorey';
+import { entreviasLevel } from './entrevias';
 import { pozueloFence, pozueloKerb, pozueloLevel, pozueloStreet } from './pozuelo';
 import { barkTex, BAYS, bayTex, canvas, facadeTex, foliageTex, grassTex, normalFrom, rng, surfaceTex } from './textures';
 
@@ -64,6 +65,7 @@ export class Tile {
     this.H = u16(d.h); this.origin = new THREE.Vector3(tx * TS, 600, -ty * TS); if (tx >= 11 && tx <= 12 && ty >= -14 && ty <= -12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((streetLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= -5 && tx <= -3 && ty >= -5 && ty <= -3) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((paseoLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= -19 && tx <= -14 && ty >= 1 && ty <= 5) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((pozueloLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
+    if (tx >= 4 && tx <= 5 && ty >= -14 && ty <= -12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((entreviasLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 1 && tx <= 5 && ty >= 5 && ty <= 12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((throatLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     const pos = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2), idx: number[] = [];
     for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) { const k = j * NV + i; pos.set([i * CELL, this.H[k] / 20 - 100, -j * CELL], k * 3); uv.set([i / (NV - 1), j / (NV - 1)], k * 2); }

@@ -1,0 +1,9 @@
+/* The line at Entrevías was buried under a planted boulevard; the elevation model still has the old ground, which would lie inside the station. */
+/** Middle of the C-7 track towards Madrid every 25 m, from 240 m before the station: east, north, rail level. */
+const AX = [[2872, 6673.4, 618.12], [2854, 6656, 617.84], [2835.8, 6638.9, 617.56], [2817.7, 6621.7, 617.29], [2800.1, 6603.9, 617.04], [2783.4, 6585.3, 616.89], [2766.9, 6566.5, 616.84], [2750.5, 6547.6, 616.82], [2734.7, 6528.3, 616.82], [2720, 6508.1, 616.82], [2705.5, 6487.7, 616.82], [2691.1, 6467.2, 616.82], [2676.7, 6446.8, 616.82], [2663.2, 6425.8, 616.81], [2650.8, 6404.1, 616.76], [2638.7, 6382.2, 616.61], [2626.6, 6360.3, 616.4], [2614.5, 6338.4, 616.16], [2602.4, 6316.6, 615.91], [2590.3, 6294.7, 615.64], [2578.3, 6272.7, 615.36], [2567, 6250.5, 615.06], [2556, 6228, 614.74]].map(([x, y, h]) => [x, -y, h]);
+const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Lifts the ground over the covered tracks and lets it run out into the streets on both sides. */
+export function entreviasLevel(x: number, y: number, h: number) {
+  let best = 1e9, a = 0, d = 0, r = 0; for (let i = 0; i + 1 < AX.length; i++) { const [ax, ay, ah] = AX[i], [bx, by, bh] = AX[i + 1], ux = bx - ax, uy = by - ay, L = Math.hypot(ux, uy), t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / (L * L))), px = x - ax - ux * t, py = y - ay - uy * t, q = Math.hypot(px, py); if (q < best) { best = q; a = -240 + (i + t) * 25; d = (px * uy - py * ux) / L; r = ah + (bh - ah) * t; } }
+  if (best > 64) return h; const o = Math.abs(d + 3), half = 13 + 13 * (1 - sm(34, 60, Math.abs(a))), w = sm(-203, -190, a) * (1 - sm(270, 286, a)) * (1 - sm(half, half + 34, o)); return h + Math.max(0, r + 7.4 - h) * w;
+}

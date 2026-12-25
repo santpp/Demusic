@@ -11,6 +11,11 @@ import { vallecas } from './vallecas';
 import { pinar } from './pinar';
 import { aravaca } from './aravaca';
 import { barrial } from './barrial';
+import { pozuelo } from './pozuelo';
+import { villalba } from './villalba';
+import { alcala } from './alcala';
+import { asamblea } from './asamblea';
+import { nuevosMinisterios } from './nuevosministerios';
 
 const clampA = (p: Plat, a: number) => Math.max(p.a0, Math.min(p.a1, a));
 /** Outer limits of the station from platforms and tracks near the centre. */
@@ -52,7 +57,7 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar, aravaca, barrial,
+  pinar, aravaca, barrial, pozuelo, villalba, alcala,
   atocha: atochaCercanias,
   /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
   recoletos(e) {
@@ -64,26 +69,8 @@ export const BESPOKE: Record<string, Fn> = {
       b.sweep('slat', a => { const x = ed(a), y = bk(a), m: [number, number][] = [[x, 4.7], [x + (y - x) * .5, 4.35], [y, 4.0]]; return f < 0 ? m.reverse() : m; }, p.a0, p.a1, { col: rgb(0xe8eae8), vs: .8 }); b.sweep('slat', a => { const x = ed(a), y = bk(a), m: [number, number][] = [[x, 4.78], [y, 4.08]]; return f < 0 ? m : m.reverse(); }, p.a0, p.a1, { col: rgb(0xb9bcba), vs: .8 }); b.sweep('paint', a => { const x = ed(a); return f < 0 ? [[x, 4.6], [x, 4.86]] : [[x, 4.86], [x, 4.6]]; }, p.a0, p.a1, { col: rgb(0xd0d3d2) }); e.covers.push({ p, a0: p.a0, a1: p.a1, y: 4.25 }); }
     wallDecor(e, 2.55);
   },
-  /** Wide hall with one very broad platform between the inner tracks, flat ceiling and rows of clad columns. */
-  nm(e) {
-    const { b, q } = e; b.ambient = .24; const [a0, a1] = e.tf.ra([-108, 108]), y = 6.9; for (const p of e.plats) { const n = p.w > 10 ? 4 : p.w > 6 ? 2 : 1; for (let i = 0; i < n; i++) lightLine(b, a => p.L(a) + p.w * ((i + .5) / n), 4.52, p.a0, p.a1, .3, n > 2 ? 1.8 : 2.3, [2.4, .8]); }
-    const T = e.tr(0).filter(t => Math.abs(t) < 32), wl = Math.min(...T); void wl; cavern(e, [-108, 108], { bands: [{ y0: 3.3, y1: y, m: 'conc', col: rgb(0x9a9a98) }, { y0: 2.85, y1: 3.3, m: 'paint', col: C.blue }, { y0: 0, y1: 2.85, m: 'panel', col: rgb(0xe6e6e0), vs: .42 }, { y0: -.5, y1: 0, m: 'conc', col: C.grey }], ceil: [[0, y], [1, y]], ceilMat: 'conc', ceilCol: rgb(0x8f8e8b), portal: [true, true], portalCol: rgb(0x8b8984) });
-    for (const p of e.plats) {
-      const x0 = (a: number) => p.L(a) + (p.snapL ? .5 : .02), x1 = (a: number) => p.R(a) - (p.snapR ? .5 : .02), n = Math.max(1, Math.round(p.w / 2)); b.sweep('slat', a => Array.from({ length: n + 1 }, (_, i) => [x1(a) + ((x0(a) - x1(a)) * i) / n, 4.55]), p.a0, p.a1, { col: rgb(0xeceeec), vs: 1 }); for (const [s, at] of [[-1, x0], [1, x1]] as [number, typeof x0][]) b.sweep('paint', a => (s < 0 ? [[at(a), 4.45], [at(a), 5]] : [[at(a), 5], [at(a), 4.45]]), p.a0, p.a1, { col: rgb(0xd6d9da) }); e.covers.push({ p, a0: p.a0, a1: p.a1, y: 4.55 });
-      const rows = p.w > 10 ? [.3, .7] : p.w > 6 && p.island ? [.5] : []; for (let a = p.a0 + 5; a < p.a1 - 3; a += 9) for (const t of rows) { const d = p.L(a) + p.w * t; column(b, d, p.h, a, .42, 4.55 - p.h, rgb(0xdadcdb), 'panel', q < 1 ? 8 : 20); b.add('paint', ring, d, p.h, a, { col: C.steel }); b.add('paint', ring, d, p.h + 2.45, a, { col: C.blue }); p.busy.push({ a0: a - .5, a1: a + .5, d0: d - .5, d1: d + .5 }); }
-    }
-    for (const x of midGaps(e)) for (let a = a0 + 4; a < a1; a += 6) b.box('conc', x, -.4, a, .5, y + .4, .8, { col: rgb(0xa9a7a1), us: .25 });
-    for (let a = a0 + 3; a < a1; a += q < 1 ? 12 : 6) { const B = bounds(e); b.box('conc', (B.wl(a) + B.wr(a)) / 2, y - .5, a, B.wr(a) - B.wl(a), .5, .5, { col: rgb(0x9b9995), us: .25 }); }
-    for (const p of e.plats) if (p.w > 9) for (const [z, s] of [[-34, 1], [34, -1]] as [number, 1 | -1][]) { const d = p.mid(z), foot = z, end = stairs(b, d, foot, s, p.h, 4.5, 3.2, { glass: true }); p.busy.push({ a0: Math.min(foot, end) - .8, a1: Math.max(foot, end) + .8, d0: d - 1.8, d1: d + 1.8 }); b.panel('paint', d, 4.53, end + s * -1.6, 3.3, 3.4, 'D', { col: [.6, .6, .59], lit: .55 }); }
-    wallDecor(e, 2.3);
-  },
-  asamblea(e) {
-    const { b } = e, y = 7.4; b.ambient = .26; const [a0, a1] = e.tf.ra([-113, 113]); for (const p of e.plats) { lightLine(b, a => p.mid(a) - p.f * .2, 4.55, a0, a1, .24, 2.7, [2.4, .9]); e.covers.push({ p, a0: p.a0, a1: p.a1, y: 4.6 }); }
-    const m = (e.tr(0)[0] + e.tr(0)[1]) / 2; b.addLamp({ d: m, y: 6.8, a0, a1, i: 1.5 });
-    cavern(e, [-113, 113], { bands: [{ y0: 3.5, y1: y, m: 'conc', col: rgb(0xc3bfb5) }, { y0: 3.15, y1: 3.5, m: 'paint', col: C.red }, { y0: 0, y1: 3.15, m: 'tile', col: rgb(0xe9e5da), vs: .5 }, { y0: -.5, y1: 0, m: 'conc', col: C.grey }], ceil: [[0, y], [1, y]], ceilMat: 'conc', ceilCol: rgb(0xb5b2a9), portal: [true, true] });
-    for (let a = a0 + 4; a < a1; a += 8) { const t = e.tr(a), c = t.length > 1 ? (t[0] + t[1]) / 2 : m; if (t.length > 1 && t[1] - t[0] > 5.2) column(b, c, -.4, a, .32, y - .2, rgb(0xcbc7bc)); const B = bounds(e); b.box('conc', (B.wl(a) + B.wr(a)) / 2, y - .6, a, B.wr(a) - B.wl(a), .6, .5, { col: rgb(0xbcb8ae), us: .25 }); }
-    trays(e); wallDecor(e, 2.45);
-  },
+  nm: nuevosMinisterios,
+  asamblea,
   piramides(e) { pasillo(e, [-95, 95], true, true); },
   /** Covered at the Pirámides end, then open to the sky. */
   delicias(e) { pasillo(e, [-139.5, -50], true, false); const { b, tf } = e, s = tf.s, [a0, a1] = tf.ra([-134, -69]), B = bounds(e); building(b, { a: [a0, a1], d: [B.wl(0) - 1, B.wr(0) + 1], y0: 7.2, h: 11.5, wall: 'brick', tint: [1, .95, .9], trim: rgb(0xe3dccb), win: 'arch', roof: 'flat', sign: false }); const z = tf.a(-50); b.box('conc', (B.wl(z) + B.wr(z)) / 2, 6.3, z + s * .2, B.wr(z) - B.wl(z) + 2, 1.5, .5, { col: rgb(0xc9c4b7), us: .25 }); signBox(b, (B.wl(z) + B.wr(z)) / 2, 7.1, z + s * .52, 6, .88, s > 0 ? 'F' : 'B', U.name, { lit: .9 }); obelisk(e, tf.a(-60), B.wr(0) + 9); },
@@ -106,8 +93,7 @@ export const BESPOKE: Record<string, Fn> = {
   vallecas,
   pio: principepio,
 };
-const ring = latheT([[.43, 0], [.45, .01], [.45, .2], [.43, .21]], 20), pole = latheT([[.16, 0], [.16, .02], [.12, .03], [.12, 1]], 12);
-const midGaps = (e: Env) => { const T = e.tr(0), o: number[] = []; for (let i = 0; i + 1 < T.length; i++) if (T[i + 1] - T[i] > 4.1 && T[i + 1] - T[i] < 5.4 && Math.abs(T[i]) < 34) o.push((T[i] + T[i + 1]) / 2); return e.ug ? o.filter(() => false) : o; };
+const pole = latheT([[.16, 0], [.16, .02], [.12, .03], [.12, 1]], 12);
 /** Suspended lighting trays above side platforms. */
 function trays(e: Env) { for (const p of e.plats) { const f = p.f, a0 = p.a0, a1 = p.a1; e.b.sweep('slat', a => (f < 0 ? [[Math.min(p.R(a), p.L(a) + 3.6), 4.6], [p.L(a) + .7, 4.6]] : [[p.R(a) - .7, 4.6], [Math.max(p.L(a), p.R(a) - 3.6), 4.6]]), a0, a1, { col: rgb(0xe6e8e6), vs: 1 }); e.b.sweep('paint', a => { const d = f < 0 ? p.L(a) + .7 : p.R(a) - .7; return f < 0 ? [[d, 4.5], [d, 4.95]] : [[d, 4.95], [d, 4.5]]; }, a0, a1, { col: C.steel }); } }
 /** Stations of the Pasillo Verde line: concrete box with tiled walls and a green band. */

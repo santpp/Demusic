@@ -1,0 +1,56 @@
+import { type P3, rgb } from './geo';
+import { C } from './kit';
+import type { Env } from './furnish';
+import { P, V, east, platAt, roof } from './east';
+
+/*
+ * Alcalá de Henares. Outlines, tracks, footbridge and square from the open map; from Adif's works notice: the brick house of two floors stays and
+ * gets a new single-storey hall beside it, a new canopy along the whole front, and lifts next to the stairs of the underpass. Plaza 11 de Marzo, with
+ * the memorial, lies west of it. Materials and colours are estimates: no photograph was at hand. Frame: C-7 towards Madrid, a ahead, d to the right.
+ */
+export function alcala(e: Env) {
+  const w = east(e, { name: 'Alcalá de Henares', lines: ['C2', 'C7'], memorial: ['11 M', 'En memoria de las', 'víctimas del 11 de', 'marzo de 2004'], way: 'Andenes 1 a 6' }), { b, tf, q } = e, { quad, beam, box, rbox, span, face, wall, G, sign, F } = w, H = .68;
+  const main = platAt(e, -6.6), mid = platAt(e, 3.7), far = platAt(e, 19.5), TILE = rgb(0xb0603f), STONE = rgb(0xd8d2c4), GREEN = rgb(0x2f4a43);
+  // the two islands: broad pitched sheets on forked posts; along the house a slim flat roof hung in front of the wall
+  for (const [p, x] of [[mid, [-60, 50]], [far, [-60, 50]]] as const) roof(e, p, x as [number, number], { prof: [[0, 4.55], [.5, 4.18], [1, 4.55]], th: .16, post: 'fork', t: [.5], pitch: 9.2, paint: GREEN, edge: P.white, edgeH: .1, topCol: rgb(0xaeb4b4), botCol: rgb(0xe4e1d8), light: 'line' });
+  roof(e, main, [-44, 40], { prof: [[0, 4.5], [.6, 4.62], [1, 4.7]], th: .22, post: 'twin', t: [.52], pitch: 7.8, paint: P.dark, edge: P.dark, edgeH: .06, topCol: rgb(0x8b9192), bot: 'slat', botCol: rgb(0xb98a5c), light: 'line', depth: 5.4, rib: 0 });
+
+  b.sp.rigid(tf.a(0), () => {
+    w.solid([-9.6, 29.3], [-20.6, -6.6]); const Y = H;
+    // brick house, five bays by two floors, and the clock
+    w.bld({ a: [6, 29.3], d: [-20.6, -6.6], y0: Y, h: Y + 8.3, floors: 2, wall: 'brick', tint: [1, .95, .9], trim: STONE, roof: 'hip', roofCol: TILE, win: 'arch', base: rgb(0xcfc8ba) }); span('conc', [-20.8, -6.45], [-1.6, Y], [5.9, 29.5], P.pale, { us: .3 });
+    for (const [s, d] of [['S', -6.42], ['N', -20.78]] as const) { rbox('paint', d, Y + 6.4, 17.6, .12, 1.3, 1.3, STONE, .05); sign([s, d + (s === 'S' ? .1 : -.1), Y + 4.35, 17.6, 9.6, .85], V.name, .7, P.white, .08); }
+    // new hall: glass between white frames under a deep flat roof
+    const x0 = -9.6, x1 = 6, n0 = -20.6, n1 = -6.6, T = Y + 4.3; span('conc', [n0 - .1, n1 + .1], [-1.6, Y], [x0 - .1, x1], P.pale, { us: .3 }); const glaze = (dir: 'N' | 'S' | 'W', c: number, z: number, L: number, k: number) => { const out = dir === 'S' || dir === 'W' ? (dir === 'S' ? 1 : -1) : -1, X = dir === 'W'; face('room', dir, X ? c : z, Y + 1.95, X ? z : c, L, 3.7, { col: [.42, .66, .42], uv: [k, 3.8, k + L, .1] }); face('glass', dir, X ? c : z + out * .05, Y + 1.95, X ? z + out * .05 : c, L, 3.7, { col: P.glass }); };
+    glaze('S', -1.8, n1 - .1, x1 - x0 - .4, 2); glaze('N', -1.8, n0 + .1, x1 - x0 - .4, 41); glaze('W', -13.6, x0 + .1, n1 - n0 - .4, 78);
+    const mull = (d: number, a: number, h = 4) => rbox('paint', d, Y, a, .12, h, .12, P.white, .015); for (let i = 0; i <= 8; i++) { mull(n1 - .02, x0 + .1 + i * (x1 - x0 - .2) / 8); mull(n0 + .02, x0 + .1 + i * (x1 - x0 - .2) / 8); mull(n0 + .1 + i * (n1 - n0 - .2) / 8, x0 + .02); }
+    for (const [d, a, l, k] of [[n1, -1.8, .1, 15.6], [n0, -1.8, .1, 15.6]] as const) rbox('paint', d, Y + 2.62, a, l, .1, k, P.white); rbox('paint', -13.6, Y + 2.62, x0, 14, .1, .1, P.white);
+    span('paint', [n0 - 1.1, n1 + .5], [T, T + .62], [x0 - 2.6, x1 - .02], rgb(0xc9cbc7), { skip: 'f' }); span('slat', [n0 - 1.05, n1 + .45], [T - .04, T], [x0 - 2.55, x1 - .03], rgb(0xb98a5c), { us: .8 }); span('conc', [n0, n1 - 1], [T + .62, T + 1.2], [x0 + 3, x1 - 1], rgb(0xa5a7a4), { us: .3 }); for (const d of [-18, -13.6, -9.2]) box('paint', d, T - .1, x0 - 1.3, 1.6, .05, .16, [1, 1, .95], { lit: 2.6 });
+    sign(['W', -13.6, T + .31, x0 - 2.62, 6.6, .56], V.red, .95); sign(['S', n1 + .52, T + .31, -2, 6.2, .54], V.wide, .95); face('win', 'W', -13.6, Y + 1.15, x0 - .03, 2.6, 2.25, { col: rgb(0x2c3a42) }); for (const d of [-14.95, -13.6, -12.25]) rbox('paint', d, Y, x0 - .05, .07, 2.4, .1, P.dark, .01);
+    // landing, steps and ramp to the square
+    const gy = G(-13.6, -15) + .06; rbox('wsl', -13.6, gy - .5, -11.6, 9, Y - gy + .5, 4, STONE, .02); for (let i = 1; i < 4; i++) { const y = gy + (Y - gy) * (1 - i / 4); rbox('wsl', -13.6, gy - .5, -11.6 - i * .17, 9 - .01 * i, y - gy + .5, 4 + i * .34, STONE, .015); } for (const d of [-17.6, -13.6, -9.6]) w.rail([[d, Y, -13.4], [d, gy, -14.6]], .95, [.95], 3, P.steel); w.deck([-8.5, Y, -12.4], [-8.5, gy, -20.5], 1.5, P.pale, { h: .95, th: .12 });
+
+    // ---- Plaza 11 de Marzo
+    w.sheet('wsl', [-78, -13], [-21, -11.7], rgb(0xcdbfaa), .55, { up: .06 }); w.sheet('wsl', [-78, 40], [-23.4, -21], rgb(0xbdb7ab), .8, { up: .1 });
+    for (let a = -70; a < -20; a += 12) { w.tree(-19, a, .95 + (a % 5) * .02); w.bench(-16.8, a + 6, 1); } for (const a of [-64, -40]) w.lamp(-14.6, a, G(-14.6, a), 5.4); w.bin(-17, -31); w.bollards([-21.4, -76], [-21.4, -14], 3.1);
+    // memorial: dark slab on a low plinth among flowers
+    { const d = -15.2, a = -49, y = G(d, a) + .06; rbox('conc', d, y, a, 3.4, .34, 5.2, STONE, .03); rbox('stone', d, y + .34, a, .5, 2.6, 2.9, rgb(0x55585a), .03); for (const s of ['N', 'S'] as const) sign([s, d + (s === 'S' ? .26 : -.26), y + 1.75, a, 2.3, 1.4], V.mem, .35); for (let i = 0; i < 9; i++) w.plant('bush', d + 1.2 * (i % 2 ? 1 : -1), y + .3, a - 2.2 + i * .55, i % 3 ? P.leaf : rgb(0xc87a86), .5); }
+    // covered bicycle stand, totem, bus stop and taxi rank along the street
+    { const d = -14.4, a = -70; for (const z of [-3.6, 0, 3.6]) { rbox('paint', d - 1.3, G(d, a), a + z, .1, 2.4, .1, P.dark, .01); beam('paint', [d - 1.3, G(d, a) + 2.36, a + z], [d + 1.2, G(d, a) + 2.62, a + z], .08, .1, P.dark); } quad('glass', [d - 1.5, G(d, a) + 2.42, a - 4], [d + 1.3, G(d, a) + 2.7, a - 4], [d + 1.3, G(d, a) + 2.7, a + 4], [d - 1.5, G(d, a) + 2.42, a + 4], { col: C.glass }); w.racks(d, a - 3.4, 8); }
+    w.totem(-18.2, -16.4); w.shelter(-20.6, -58, -1); w.board(-20.5, -30, 'W', V.taxi, 1.1, .5); w.board(-13.2, -24, 'W', V.map, 1.1, 1.5); w.racks(-22, 33, 7); for (let i = 0; i < 4; i++) w.car(-22.6 - .2, G(-22.8, -34 + i * 6) + .12, -34 + i * 6, 0, 0, 1);
+    // low wall between the square and the platform, with the station name towards the square
+    for (let a = -78; a < -21; a += 6) { const z = Math.min(-21, a + 6), g = Math.min(G(-11.9, a), G(-11.9, z)); span('brick', [-11.95, -11.7], [g - .4, H + .5], [a, z], [1, .95, .9], { us: .5 }); span('conc', [-12, -11.65], [H + .5, H + .6], [a, z], P.pale); } sign(['N', -11.97, H + .1, -36, 6, .55], V.name, .6);
+
+    // ---- footbridge of concrete with long ramps at both ends
+    const B = -78, y = 6.75, CB = rgb(0xc3bfb5); w.deck([-13, y, B], [42.7, y, B], 2.6, CB, { th: .55, rail: P.steel }); const T0 = e.tr(tf.a(B)).map(v => tf.d(v)); for (const d of [-12.6, 6.9, 28.2, 42]) if (T0.every(t => Math.abs(t - d) > 2.6)) { rbox('conc', d, -1.6, B, .8, y + 1.05, .8, CB, .05); rbox('conc', d, y - .95, B, 1, .42, 2.3, CB, .05); }
+    for (const [d, s] of [[-14.4, 1], [44.1, 1]] as const) { const g = G(d, B - 36), n: P3[] = [[d, y, B], [d, (y + g) / 2, B - 34], [d - 2.3 * (d < 0 ? 1 : -1), (y + g) / 2, B - 34], [d - 2.3 * (d < 0 ? 1 : -1), g + .1, B - 2]]; void s; w.deck([d - (d < 0 ? 1.5 : -1.5), y, B], [d + (d < 0 ? 1.5 : -1.5), y, B], 2.6, CB, { th: .3, h: .02 }); w.deck([n[0][0], n[0][1], B - 1.2], n[1], 2, CB, { th: .3 }); w.deck([d + (d < 0 ? 1 : -1), n[1][1], B - 35], [d - (d < 0 ? 3.3 : -3.3), n[1][1], B - 35], 2.2, CB, { th: .3, h: 1.05 }); w.deck(n[2], n[3], 2, CB, { th: .3 }); for (const [k, a] of [[.32, B - 11.5], [.66, B - 23], [1, B - 35]] as const) { const h = y + ((y + g) / 2 - y) * k - .3; rbox('conc', d, g - .5, a, .5, h - g + .5, .5, CB, .04); if (k > .5) rbox('conc', d - (d < 0 ? 2.3 : -2.3), g - .5, a, .5, ((y + g) / 2) * (k > .9 ? 1 : .68) - g + .1, .5, CB, .04); } }
+
+    // ---- south side: paved strip of the service yard, car park and its trees
+    const sy = 47.5; w.sheet('wtar', [-100, -46], [46.5, 108], P.tar, .17, { up: .06, step: 8 }); w.sheet('wtar', [-46, -10], [57, 108], P.tar, .17, { up: .06, step: 8 }); void sy; for (const [d, x, f] of [[62, [-96, -14], 1], [67.2, [-96, -14], -1], [80, [-96, -14], 1], [85.2, [-96, -14], -1], [98, [-96, -14], 1]] as const) w.bays(x as [number, number], d, f, { fill: .7 }); w.bays([-96, -50], 50, 1, { fill: .8, det: 0 });
+    for (const a of [-90, -60, -30]) for (const d of [72.6, 90.6]) w.lamp(d, a, G(d, a), 7, 'arm');
+    if (q) for (let a = 12; a < 100; a += 11) w.plant('tree', 31.5 + Math.sin(a) * .7, G(31.5, a), a, P.leaf, .9);
+    void F; void wall;
+  });
+  // stairs of the underpass on the islands with a glazed lift beside them
+  for (const p of [main, mid, far]) if (p) { const m = p === main ? -9.4 : tf.d(p.mid(tf.a(-26))); w.elev(m, -26, H, H + 3, 'E', P.white, 1.7, 1.9); }
+}

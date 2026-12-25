@@ -1,4 +1,4 @@
-import { type Builder, type P3, type Prof, type RGB, latheT, rgb, rng } from './geo';
+import { type Builder, type P3, type Prof, type RGB, type UV, latheT, rgb, rng } from './geo';
 import { C, signBox } from './kit';
 import { U } from './signs';
 
@@ -34,7 +34,7 @@ export function building(b: Builder, x: Bldg) {
     if (x.quoin) for (const e of [0, len - .5]) Rq(b, 'stone', at, e, y0, e + .5, h, .05, trim, .7);
     const fh = (h - g) / fl, sh = k.charCodeAt(0) * 3.7;
     if (win === 'curtain' || win === 'band') {
-      for (let f = 0; f < fl; f++) { const lo = g + f * fh + (win === 'band' ? 1.1 : .25), hi = g + (f + 1) * fh - .55, n = Math.max(1, Math.round((len - .8) / (low ? 3 : 1.6))); for (let i = 0; i < n; i++) { const u = .4 + ((len - .8) * i) / n, v = .4 + ((len - .8) * (i + 1)) / n; vista(b, at, u + .03, lo, v - .03, hi, .075, g + f * fh, g + f * fh + Math.min(fh, 4.2), sh + f * 23); if (!low) surround(b, at, u + .035, lo, v - .035, hi, .035, .14, C.steel, 'LR'); } Rq(b, 'paint', at, .4, lo - .1, len - .4, hi + .1, .035, C.dark); if (!low) surround(b, at, .4, lo, len - .4, hi, .12, .2, trim); if (win === 'curtain') { const z = lo + (hi - lo) * .7; Rq(b, 'paint', at, .4, z - .035, len - .4, z + .035, .13, C.steel); } }
+      for (let f = 0; f < fl; f++) { const lo = g + f * fh + (win === 'band' ? 1.1 : .25), hi = g + (f + 1) * fh - .55, n = Math.max(1, Math.round((len - .8) / (low ? 3 : 1.6))); for (let i = 0; i < n; i++) { const u = .4 + ((len - .8) * i) / n, v = .4 + ((len - .8) * (i + 1)) / n; if (k === 'F' || k === 'B') pane(b, at, u + .03, lo, v - .03, hi, .075, .9, .5); else vista(b, at, u + .03, lo, v - .03, hi, .075, g + f * fh, g + f * fh + Math.min(fh, 4.2), sh + f * 23); if (!low) surround(b, at, u + .035, lo, v - .035, hi, .035, .14, C.steel, 'LR'); } Rq(b, 'paint', at, .4, lo - .1, len - .4, hi + .1, .035, C.dark); if (!low) surround(b, at, .4, lo, len - .4, hi, .12, .2, trim); if (win === 'curtain') { const z = lo + (hi - lo) * .7; Rq(b, 'paint', at, .4, z - .035, len - .4, z + .035, .13, C.steel); } }
     } else if (win !== 'none') {
       const n = Math.max(1, Math.round((len - 1) / (x.bay ?? 3.4))), bw = (len - 1) / n, ww = Math.min(1.35, bw * .45);
       for (let f = 0; f < fl; f++) for (let i = 0; i < n; i++) {
@@ -50,7 +50,7 @@ export function building(b: Builder, x: Bldg) {
   else {
     const S = 1 / 1.6, m = x.wall === 'corr' || rf === 'mono' || rf === 'vault' ? 'corr' : 'roof', T = h + rise, fan = (p: P3[]) => { const w = Math.hypot(p[1][0] - p[0][0], p[1][2] - p[0][2]), l = Math.hypot(rise, Math.min(D1 - D0, A1 - A0) / 2); if (p.length === 4) b.quad(m, p[0], p[1], p[2], p[3], { col: rc, uv: [0, 0, w * S, l * S] }); else b.quad(m, p[0], p[1], p[2], p[2], { col: rc, uv: [0, 0, w * S, l * S] }); };
     if (rf === 'mono') { fan([[D0, h, A0], [D1, T, A0], [D1, T, A1], [D0, h, A1]]); b.quad('paint', [D0, h - .15, A1], [D1, T - .15, A1], [D1, T - .15, A0], [D0, h - .15, A0], { col: trim }); }
-    else if (rf === 'vault') { const n = 10, q: Prof = Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * (i / n); return [(D0 + D1) / 2 - Math.cos(t) * (D1 - D0) / 2, h + Math.sin(t) * rise]; }); b.sweep('corr', q, A0, A1, { col: rc, vs: 1, smooth: true, step: 12 }); for (const z of [A0, A1]) for (let i = 0; i < n; i++) { const u: P3 = [q[i][0], q[i][1], z], v: P3 = [q[i + 1][0], q[i + 1][1], z], c: P3 = [(D0 + D1) / 2, h, z]; if (z === A0) b.quad('corr', c, v, u, u, { col: rc, uv: [0, 0, 1.6, .8] }); else b.quad('corr', c, u, v, v, { col: rc, uv: [0, 0, 1.6, .8] }); } }
+    else if (rf === 'vault') { const n = 10, q: Prof = Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * (i / n); return [(D0 + D1) / 2 - Math.cos(t) * (D1 - D0) / 2, h + Math.sin(t) * rise]; }); b.sweep('corr', q, A0, A1, { col: rc, vs: 1, smooth: true, step: 12 }); for (const z of [A0, A1]) for (let i = 0; i < n; i++) { const [u, y] = q[i], [v, Y] = q[i + 1], uv: UV = [u * .625, 0, v * .625, .8]; if (z === A0) b.quad('corr', [u, h, z], [v, h, z], [v, Y, z], [u, y, z], { col: rc, uv }); else b.quad('corr', [v, h, z], [u, h, z], [u, y, z], [v, Y, z], { col: rc, uv }); } }
     else {
       const ins = rf === 'hip' ? Math.min((D1 - D0) / 2, (A1 - A0) / 2) : rf === 'mansard' ? 1.3 : 0;
       if (rf === 'mansard') { const i = ins; fan([[D0, h, A0], [D1, h, A0], [D1 - i, T, A0 + i], [D0 + i, T, A0 + i]]); fan([[D1, h, A1], [D0, h, A1], [D0 + i, T, A1 - i], [D1 - i, T, A1 - i]]); fan([[D1, h, A0], [D1, h, A1], [D1 - i, T, A1 - i], [D1 - i, T, A0 + i]]); fan([[D0, h, A1], [D0, h, A0], [D0 + i, T, A0 + i], [D0 + i, T, A1 - i]]); b.quad('paint', [D0 + i, T, A0 + i], [D1 - i, T, A0 + i], [D1 - i, T, A1 - i], [D0 + i, T, A1 - i], { col: rc }); }
