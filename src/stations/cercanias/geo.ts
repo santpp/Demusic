@@ -17,7 +17,7 @@ const LIN = new Uint8Array(1025); for (let i = 0; i < 1025; i++) LIN[i] = Math.r
 const STEP = 1, HALF = 340;
 /** Track-following space with cached frames. */
 export class Space {
-  private f: Float64Array; private k: Float32Array; private lock: number[] | null = null; readonly n = Math.round((2 * HALF) / STEP) + 1;
+  private f: Float64Array; private k: Float32Array; private lock: number[] | null = null; /** Lets unbend work inside rigid as well. */ exact = false; readonly n = Math.round((2 * HALF) / STEP) + 1;
   constructor(readonly c: StationCtx) {
     this.f = new Float64Array(this.n * 6); this.k = new Float32Array(this.n);
     for (let i = 0; i < this.n; i++) { const f = c.frame(c.station.s - HALF + i * STEP), rl = Math.hypot(f.r.x, f.r.z) || 1; this.f.set([f.p.x, f.p.y, f.p.z, f.r.x / rl, f.r.z / rl, 0], i * 6); }
@@ -33,8 +33,8 @@ export class Space {
   rigid(a: number, f: () => void) { const o = [0, 0, 0, 0, 0], p = [0, 0, 0, 0, 0]; this.lock = null; this.at(0, 0, a + 2, p); this.at(0, 0, a, o); this.lock = [...o, a, (p[1] - o[1]) / 2]; f(); this.lock = null; }
   /** Bent coordinates of a point given on the straight axes through a. */
   unbend(d: number, a: number, at: number): [d: number, a: number] {
-    const o = [0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0]; this.at(0, 0, at, o); const x = o[0] + o[3] * d + o[4] * (a - at), z = o[2] + o[4] * d - o[3] * (a - at); let s = a;
-    for (let i = 0; i < 4; i++) { this.at(0, 0, s, q); s += (x - q[0]) * q[4] - (z - q[2]) * q[3]; } this.at(0, 0, s, q); return [(x - q[0]) * q[3] + (z - q[2]) * q[4], s];
+    const L = this.lock; if (this.exact) this.lock = null; const o = [0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0]; this.at(0, 0, at, o); const x = o[0] + o[3] * d + o[4] * (a - at), z = o[2] + o[4] * d - o[3] * (a - at); let s = a;
+    for (let i = 0; i < 4; i++) { this.at(0, 0, s, q); s += (x - q[0]) * q[4] - (z - q[2]) * q[3]; } this.at(0, 0, s, q); this.lock = L; return [(x - q[0]) * q[3] + (z - q[2]) * q[4], s];
   }
   /** World position. out receives x, y, z, rx, rz. */
   at(d: number, y: number, a: number, o: number[]) {

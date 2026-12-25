@@ -41,3 +41,10 @@ export function pozueloFence(x: number, y: number) { { const [a, d] = local(POZ,
 export function pozueloKerb(x: number, y: number) { const [a, d] = local(BAR, x, y); if ((a > -130 && a < 60 && d > -13 && d < -5) || (a > -46 && a < 8 && d > 58 && d < 74)) return true; const [A, D] = local(ARV, x, y); return (A > 60 && A < 86 && D > -36 && D < 40) || (A > -8 && A < 56 && D > -35 && D < -28); }
 /** Stretches of street whose surface and markings the station files draw. */
 export function pozueloStreet(x: number, y: number) { const [a, d] = local(ARV, x, y); if (a > 62 && a < 82 && d > -32 && d < 36.5) return true; const [A, D] = local(BAR, x, y); return A > -97 && A < 99 && D > -21.6 && D < -10; }
+/** El Pozo: its square on the ground of a car park, and the two roofs that carry the contact line instead of masts. */
+const EPO: Place = { x: 3703.386, y: -7101.299, ux: -.985958, uy: .166993, rail: 622.84 };
+export function stationSquare(x: number, y: number) { const [a, d] = local(EPO, x, y); return a > -45 && a < 60 && d > -34 && d < -4; }
+/** Ground laid by a station, where no wild grass grows. */
+export function stationGround(x: number, y: number) { const [a, d] = local(EPO, x, y); return a > -50 && a < 60 && d > -34 && d < 19; }
+/** Foot and top of a bracket held by a station roof at this place, if there is one. */
+export function roofMast(x: number, y: number) { const [a, d] = local(EPO, x, y); return a > -41 && a < 23.2 && d > -12 && d < -5.4 ? [5.5, 6.9] : a > -49.4 && a < 41.8 && d > 1.8 && d < 9 ? [4.7, 7.3] : undefined; }

@@ -5,5 +5,5 @@ const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min
 /** Lifts the ground over the covered tracks and lets it run out into the streets on both sides. */
 export function entreviasLevel(x: number, y: number, h: number) {
   let best = 1e9, a = 0, d = 0, r = 0; for (let i = 0; i + 1 < AX.length; i++) { const [ax, ay, ah] = AX[i], [bx, by, bh] = AX[i + 1], ux = bx - ax, uy = by - ay, L = Math.hypot(ux, uy), t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / (L * L))), px = x - ax - ux * t, py = y - ay - uy * t, q = Math.hypot(px, py); if (q < best) { best = q; a = -240 + (i + t) * 25; d = (px * uy - py * ux) / L; r = ah + (bh - ah) * t; } }
-  if (best > 64) return h; const o = Math.abs(d + 3), half = 13 + 13 * (1 - sm(34, 60, Math.abs(a))), w = sm(-203, -190, a) * (1 - sm(270, 286, a)) * (1 - sm(half, half + 34, o)); return h + Math.max(0, r + 7.4 - h) * w;
+  if (best > 64) return h; const o = Math.abs(d + 3), half = 13 + 13 * sm(-120, -98, a) * (1 - sm(34, 60, a)), w = sm(-203, -190, a) * (1 - sm(270, 286, a)) * (1 - sm(half, half + 34, o)); return h + Math.max(0, r + 7.4 - h) * w;
 }

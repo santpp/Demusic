@@ -11,7 +11,7 @@ import { type BridgeStyle, C } from './kit';
 export interface Cfg {
   lines: string[]; h?: number; pave?: RGB; canopies?: { a: [number, number]; d: number; s: string; lift?: number }[];
   bridge?: { a: number; ext: [number, number]; style: BridgeStyle; col: RGB; lifts?: boolean; out?: boolean }[]; road?: { a: number; w: number }[]; sub?: { a: number; dir: 1 | -1 }[]; shelters?: { a: number; d: number }[];
-  bldgs?: Bldg[]; over?: (Bldg & { stair: number })[]; crowd: number; accent: RGB; lamp?: 'post' | 'fernando' | 'own'; /* own: lamps and name boards come from the station's own file */ fence?: 'mesh' | 'rail' | 'wall'; extra?: PlatformRect[]; infer?: [number, number]; bespoke?: string;
+  bldgs?: Bldg[]; over?: (Bldg & { stair: number })[]; crowd: number; accent: RGB; lamp?: 'post' | 'fernando' | 'own'; /* own: lamps and name boards come from the station's own file */ fence?: 'mesh' | 'rail' | 'wall' | 'own'; extra?: PlatformRect[]; infer?: [number, number]; bespoke?: string;
 }
 const EAST = ['C-2', 'C-7'], WEST = ['C-7', 'C-10'], NW = ['C-7', 'C-8'], SIERRA = ['C-8', 'C-10'], CORE = ['C-1', 'C-2', 'C-7', 'C-10'];
 const granite = rgb(0xcfc8ba), cream = rgb(0xe9dfc8), brickT: RGB = [1, .95, .9], white = rgb(0xeeefec), tile = rgb(0xb0603f), slate = rgb(0x5d6670);
@@ -25,8 +25,8 @@ export const CFG: Record<string, Cfg> = {
   Vicálvaro: { lines: EAST, crowd: 1.3, accent: C.steel, canopies: [{ a: [-56, 63], d: 3.6, s: 'wing' }, { a: [-57, 62], d: 14.5, s: 'wing' }], bridge: [{ a: 66, out: true, ext: [2, 27], style: 'glass', col: C.steel }], bldgs: [{ a: [-39, 42], d: [21.2, 44], h: 5.9, floors: 1, wall: 'panel', tint: rgb(0xd8dad6), win: 'curtain', roof: 'flat', trim: C.dark, sign: true }] },
   'Santa Eugenia': { lines: EAST, crowd: 1.1, accent: C.steel, canopies: [{ a: [-120, -1], d: 5, s: 'wing' }, { a: [-62, -20], d: -8, s: 'wing' }], sub: [{ a: 16, dir: -1 }], bldgs: [{ a: [-94, -65], d: [-27.5, -10.8], h: 5.2, floors: 1, wall: 'brick', tint: brickT, trim: cream, roof: 'flat', win: 'band', sign: true }], bespoke: 'memorial' },
   Vallecas: { lines: ['C-2', 'C-7', 'C-8'], crowd: 1.1, accent: C.steel, bespoke: 'vallecas', lamp: 'own', pave: rgb(0xa5a39c) },
-  'El Pozo': { lines: EAST, crowd: 1, accent: rgb(0x4d6d8c), canopies: [{ a: [-49, 41], d: 4, s: 'flat' }], sub: [{ a: 54, dir: 1 }], bespoke: 'pozo' },
-  'Asamblea de Madrid-Entrevías': { lines: EAST, crowd: 1.1, accent: C.red, extra: [[-105, 105, -11.7, -7.6]], bespoke: 'asamblea', pave: rgb(0xd2cfc7) },
+  'El Pozo': { lines: EAST, crowd: 1, accent: rgb(0x6f7a80), lamp: 'own', bespoke: 'pozo' },
+  'Asamblea de Madrid-Entrevías': { lines: EAST, crowd: 1.35, accent: C.red, extra: [[-105, 105, -11.7, -7.6], [-105, 105, 1.68, 5.72]], bespoke: 'asamblea', pave: rgb(0xb9b6ad) },
   Atocha: { lines: ['C-1', 'C-2', 'C-3', 'C-4', 'C-5', 'C-7', 'C-8', 'C-10'], crowd: 2.6, accent: C.dark, bespoke: 'atocha', infer: [-58, 13], pave: [1, 1, 1] },
   Recoletos: { lines: CORE, crowd: 1.5, accent: C.steel, bespoke: 'recoletos', pave: rgb(0xdcdad3) },
   'Nuevos Ministerios': { lines: ['C-1', 'C-2', 'C-3', 'C-4', 'C-7', 'C-8', 'C-10'], crowd: 2.4, accent: C.red, bespoke: 'nm', extra: [[-99.5, 99.6, 25.3, 30.8]], pave: rgb(0xe4e0d6) },
@@ -47,7 +47,7 @@ export const CFG: Record<string, Cfg> = {
   'Pinar de Las Rozas': { lines: SIERRA, crowd: .7, accent: C.steel, bespoke: 'pinar', lamp: 'own', fence: 'rail', pave: rgb(0x9b9a95) },
   Pirámides: { lines: ['C-1', 'C-7', 'C-10'], crowd: 1, accent: C.green, bespoke: 'piramides', pave: rgb(0xd3d0c8) },
   Delicias: { lines: ['C-1', 'C-7', 'C-10'], crowd: .9, accent: C.green, bespoke: 'delicias', canopies: [{ a: [-44, 40], d: 3.6, s: 'wing' }, { a: [-44, 40], d: -6.5, s: 'wing' }], fence: 'wall' },
-  'Méndez Álvaro': { lines: ['C-1', 'C-5', 'C-7', 'C-10'], crowd: 1.5, accent: C.steel, canopies: [{ a: [-86, 30], d: 4, s: 'wing' }, { a: [-86, 30], d: -8.5, s: 'wing' }], over: [{ a: [38, 69], d: [-12, 36], y0: 6.8, h: 13.4, floors: 2, wall: 'brick', tint: brickT, win: 'band', roof: 'flat', trim: rgb(0xd5d2c8), sign: true, stair: -1 }], bldgs: [{ a: [23, 37], d: [-23, -12.4], h: 5.5, floors: 1, wall: 'brick', tint: brickT, win: 'band', roof: 'flat', trim: rgb(0xd5d2c8) }] },
+  'Méndez Álvaro': { lines: ['C-1', 'C-10'], crowd: 1.5, accent: rgb(0x767f84), fence: 'own', bespoke: 'mendez', pave: rgb(0xb9b7b1) },
 };
 const DEF: Cfg = { lines: ['C-7'], crowd: 1, accent: C.steel, canopies: [{ a: [-40, 40], d: 4, s: 'wing' }] };
 export const cfgFor = (n: string) => CFG[n] ?? DEF;

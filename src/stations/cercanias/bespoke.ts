@@ -13,7 +13,9 @@ import { aravaca } from './aravaca';
 import { barrial } from './barrial';
 import { pozuelo } from './pozuelo';
 import { villalba } from './villalba';
+import { mendezAlvaro } from './mendezalvaro';
 import { alcala } from './alcala';
+import { pozo } from './pozo';
 import { asamblea } from './asamblea';
 import { nuevosMinisterios } from './nuevosministerios';
 
@@ -57,7 +59,7 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar, aravaca, barrial, pozuelo, villalba, alcala,
+  pinar, aravaca, barrial, pozuelo, villalba, mendez: mendezAlvaro, alcala, pozo,
   atocha: atochaCercanias,
   /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
   recoletos(e) {
@@ -80,13 +82,6 @@ export const BESPOKE: Record<string, Fn> = {
       b.addLamp({ d: p.line(0), y: 4.4, a0: x0, a1: x1, i: 1.2 }); sw('panel', p.h, 3.9, rgb(0xe4e5e2)); sw('paint', 3.0, 3.18, C.blue, .02); b.sweep('conc', a => { const d = W(a); return f < 0 ? [[d - .08, 3.9], [d - .08, 4.05], [d + .3, 4.05], [d + .3, -1]] : [[d - .3, -1], [d - .3, 4.05], [d + .08, 4.05], [d + .08, 3.9]]; }, x0, x1, { col: rgb(0xb8b4aa), vs: .25 }); e.solid.push({ a0: x0, a1: x1, d0: W(0) - .5, d1: W(0) + .5 }); }
   },
   /** Large inclined steel roof over the building and the platform beside it. */
-  pozo(e) {
-    const { b, tf, q } = e, [a0, a1] = tf.ra([-40, 22]), Y = (c: number) => 5.1 + ((-5.7 - c) / 22.4) * 4.9, P = (c: number, y: number): [number, number] => [tf.d(c), y], blue = rgb(0x8fa3b0), top: [number, number][] = [P(-28.1, Y(-28.1) + .3), P(-17, Y(-17) + .3), P(-5.7, 5.4)], bot: [number, number][] = [P(-28.1, Y(-28.1)), P(-22, Y(-22)), P(-14, Y(-14)), P(-9, Y(-9)), P(-5.7, 5.1)], flip = tf.s < 0; if (flip) { top.reverse(); bot.reverse(); }
-    b.addLamp({ d: tf.d(-7.5), y: 5, a0, a1, i: 1.8 }); b.addLamp({ d: tf.d(-16), y: 6.6, a0, a1, i: 1.6 }); b.sweep('corr', top, a0 - 1, a1 + 1, { col: blue, vs: 1 }); b.sweep('slat', bot.reverse(), a0 - 1, a1 + 1, { col: rgb(0xdfe4e6), vs: .8 });
-    for (const [z, k] of [[a0 - 1, 1], [a1 + 1, 0]]) { const u: P3[] = [[top[0][0], top[0][1] - .3, z], [top[2][0], top[2][1] - .3, z], [top[2][0], top[2][1], z], [top[0][0], top[0][1], z]]; if (k) b.quad('paint', u[0], u[1], u[2], u[3], { col: C.dark }); else b.quad('paint', u[1], u[0], u[3], u[2], { col: C.dark }); }
-    for (let a = a0 + 1; a <= a1; a += q < 1 ? 12 : 6) { b.beam('paint', [tf.d(-27.6), Y(-27.6) - .2, a], [tf.d(-5.9), Y(-5.9) - .2, a], .16, .36, { col: C.steel }); for (const c of [-9.1, -20]) b.add('paint', pole, tf.d(c), c > -10 ? .68 : -.5, a, { sc: [1, Y(c) - .3 - (c > -10 ? .68 : -.5), 1], col: C.steel }); for (const p of e.plats) if (Math.abs(p.mid(a) - tf.d(-7)) < 3) p.busy.push({ a0: a - .3, a1: a + .3, d0: tf.d(-9.1) - .3, d1: tf.d(-9.1) + .3 }); b.box('paint', tf.d(-7), Y(-7) - .1, a + 2.5, .14, .08, 1.5, { col: [1, 1, 1], lit: 2.6 }); }
-    building(b, { a: tf.ra([-38, 20]), d: tf.rd([-26, -10.4]), h: 4.9, wall: 'panel', tint: rgb(0xe2e4e2), win: 'curtain', trim: C.steel, roof: 'flat', sign: true }); { const A = tf.ra([-38, 20]), D = tf.rd([-26, -10.4]); e.solid.push({ a0: A[0], a1: A[1], d0: D[0], d1: D[1] }); } const p = e.plats.find(x => Math.abs(x.mid(0) - tf.d(-7)) < 3); if (p) e.covers.push({ p, a0, a1, y: 5 });
-  },
   /** A plain upright stone beside the building. */
   memorial(e) { const { b, tf } = e; b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 1.1, 3.4, .5, { col: rgb(0xb9b5ab), us: .5 }); b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 3, .5, 2.4, { col: rgb(0xa5a199), us: .5 }); },
   chamartin,

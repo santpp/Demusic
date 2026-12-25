@@ -28,7 +28,7 @@ export interface Front {
 const DARK = rgb(0x24282b), WHITE = rgb(0xeceeec), GREY = rgb(0x9aa1a4);
 
 export function nw(e: Env, words: Word[], more?: (g: G2) => void) {
-  const { b, tf, q } = e, F = q > 1, mats = westMats(F, sheetOf(words, more)); e.own = u => { const t = slateTex(), m = bake(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .62, metalness: .1 }), u); m.addEventListener('dispose', () => t.dispose()); return { ...mats(u), nsl: m }; }; setFine(b, true);
+  const { b, tf, q } = e, F = q > 1, mats = westMats(F, sheetOf(words, more)); e.own = u => { const t = slateTex(), m = bake(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .62, metalness: .1 }), u); m.addEventListener('dispose', () => t.dispose()); return { ...mats(u), nsl: m }; }; setFine(b, true); b.sp.exact = true;
   const w = west(e), O = tf.a(0);
   /** Flat polygon seen from its counter-clockwise side, texture in metres * k: along the horizontal, up the slope. */
   const poly = (m: string, P: P3[], col: RGB, k = .5, lit?: number) => {

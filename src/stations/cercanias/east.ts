@@ -7,12 +7,12 @@ import { coneT, lampT, rodT, west, westMats } from './west';
 import { adifLogo, cercLogo, emblem, pill } from '../../world/screens';
 
 /* Tools shared by the stations between Alcalá and Santa Eugenia: platform roofs of several kinds, footbridges with ramps, squares, street furniture and one sign atlas each. Reference frame as in west.ts. */
-const A2 = 2048, B2 = 1024, r2 = (x: number, y: number, w: number, h: number): UV => [(x + 1) / A2, (y + 1) / B2, (x + w - 1) / A2, (y + h - 1) / B2];
+const A2 = 2048, B2 = 1024; export const r2 = (x: number, y: number, w: number, h: number): UV => [(x + 1) / A2, (y + 1) / B2, (x + w - 1) / A2, (y + h - 1) / B2];
 export const V = {
   name: r2(0, 0, 1500, 132), red: r2(0, 140, 1000, 120), wide: r2(1010, 140, 1000, 120), ring: r2(0, 270, 256, 256), park: r2(260, 270, 128, 128), bus: r2(260, 400, 128, 126), map: r2(400, 270, 190, 256), post: r2(600, 270, 190, 256), post2: r2(800, 270, 190, 256), pills: r2(1510, 0, 300, 90), taxi: r2(1510, 94, 200, 40),
   mem: r2(1000, 270, 420, 256), metro: r2(1430, 270, 256, 170), pap: r2(1700, 270, 256, 170), exit: r2(1430, 446, 526, 80), shop: Array.from({ length: 8 }, (_, i) => r2((i % 4) * 512, 540 + (i >> 2) * 104, 512, 96)), way: r2(0, 760, 900, 110),
 };
-export interface Signs { name: string; lines: string[]; shops?: [text: string, bg: string, fg: string][]; memorial?: string[]; way?: string }
+export interface Signs { name: string; lines: string[]; shops?: [text: string, bg: string, fg: string][]; memorial?: string[]; way?: string; /** More drawing on the atlas (free below y 880) and on the transparent sheet of 512 x 400. */ extra?: (g: CanvasRenderingContext2D) => void; decal?: (g: CanvasRenderingContext2D) => void }
 const atlas = (o: Signs) => (g: CanvasRenderingContext2D) => {
   const RED = '#d5202c'; g.fillStyle = '#c4c6c4'; g.fillRect(0, 0, A2, B2); g.textBaseline = 'middle'; g.textAlign = 'left';
   { const q = g.createLinearGradient(0, 0, 0, 132); q.addColorStop(0, '#f1f2f2'); q.addColorStop(1, '#dfe2e3'); g.fillStyle = q; g.fillRect(0, 0, 1500, 132); } g.fillStyle = '#23282d'; g.font = '700 84px Arial, sans-serif'; g.fillText(o.name, 40, 70, 1130); emblem(g, 1262, 66, 44, RED, '#ffffff'); adifLogo(g, 1350, 26, 80, '#2f8f5b');
@@ -25,7 +25,7 @@ const atlas = (o: Signs) => (g: CanvasRenderingContext2D) => {
   g.fillStyle = '#ffffff'; g.fillRect(1430, 270, 256, 170); g.fillStyle = '#d3202c'; g.beginPath(); g.moveTo(1440, 355); g.lineTo(1558, 280); g.lineTo(1676, 355); g.lineTo(1558, 430); g.fill(); g.fillStyle = '#1b4fa0'; g.fillRect(1452, 332, 212, 46); g.fillStyle = '#fff'; g.font = '800 40px Arial, sans-serif'; g.fillText('METRO', 1558, 357, 200);
   g.fillStyle = '#e8e6de'; g.fillRect(1700, 270, 256, 170); g.fillStyle = '#777'; for (let y = 284; y < 430; y += 12) g.fillRect(1712, y, 60 + r() * 160, 4); g.fillStyle = '#2b3036'; g.fillRect(1430, 446, 526, 80); g.fillStyle = '#fff'; g.font = '700 44px Arial, sans-serif'; g.fillText('Salida  Way out', 1693, 488, 500);
   (o.shops ?? []).slice(0, 8).forEach(([t, bg, fg], i) => { const x = (i % 4) * 512, y = 540 + (i >> 2) * 104; g.fillStyle = bg; g.fillRect(x, y, 512, 96); g.fillStyle = fg; g.font = `${i % 3 === 1 ? 'italic ' : ''}700 56px ${i % 3 === 2 ? 'Georgia, serif' : 'Arial, sans-serif'}`; g.fillText(t, x + 256, y + 52, 470); });
-  g.fillStyle = '#2b3036'; g.fillRect(0, 760, 900, 110); g.fillStyle = '#fff'; g.font = '700 54px Arial, sans-serif'; g.textAlign = 'left'; g.fillText(o.way ?? 'Acceso a andenes', 130, 818, 740); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.moveTo(96, 815); g.lineTo(28, 815); g.moveTo(56, 787); g.lineTo(28, 815); g.lineTo(56, 843); g.stroke();
+  g.fillStyle = '#2b3036'; g.fillRect(0, 760, 900, 110); g.fillStyle = '#fff'; g.font = '700 54px Arial, sans-serif'; g.textAlign = 'left'; g.fillText(o.way ?? 'Acceso a andenes', 130, 818, 740); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.moveTo(96, 815); g.lineTo(28, 815); g.moveTo(56, 787); g.lineTo(28, 815); g.lineTo(56, 843); g.stroke(); o.extra?.(g);
 };
 export const P = { steel: rgb(0x9aa2a6), white: rgb(0xeceeeb), dark: rgb(0x2a2e32), frame: rgb(0xb9bfbf), glass: rgb(0x34424a), pale: rgb(0xd6d1c5), conc: rgb(0xb9b7b0), tar: rgb(0x77757a), pave: rgb(0xc4bfb3), red: rgb(0xc4202c), leaf: rgb(0x6d8a45), olive: rgb(0x8a8c4e), totem: rgb(0xc63423), kerb: rgb(0xb4b1a9), line: rgb(0xe9e9e4), brick: rgb(0xb8654c) };
 const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
@@ -65,7 +65,7 @@ export const platAt = (e: Env, d: number, a = 0) => e.plats.filter(p => tfIn(e, 
 const tfIn = (e: Env, p: Plat, a: number) => { const x = e.tf.a(a); return x > p.a0 - 5 && x < p.a1 + 5; };
 
 export function east(e: Env, S: Signs) {
-  const { b, tf, q } = e, F = q > 1; e.own = westMats(F, atlas(S)); setFine(b, true); const w = west(e), { quad, box, rbox, span, add, face, wall, land, G, cut, rail, sign, pipe, beam, plant, car, folk, T } = w;
+  const { b, tf, q } = e, F = q > 1; e.own = westMats(F, atlas(S), S.decal); setFine(b, true); b.sp.exact = true; const w = west(e), { quad, box, rbox, span, add, face, wall, land, G, cut, rail, sign, pipe, beam, plant, car, folk, T } = w;
   const bld = (x: Bldg) => building(b, { ...x, a: tf.ra(x.a), d: tf.rd(x.d), ...(x.faces && tf.s < 0 ? { faces: x.faces.replace(/[LRFB]/g, c => ({ L: 'R', R: 'L', F: 'B', B: 'F' } as Record<string, string>)[c]) } : {}) });
   /** Keeps the platform fence away from what stands behind it. */
   const solid = (a: [number, number], d: [number, number]) => { const A = tf.ra(a), D = tf.rd(d); e.solid.push({ a0: A[0], a1: A[1], d0: D[0], d1: D[1], at: tf.a(0) }); }, busy = (d: number, a: number, x: number, z: number) => { const A = tf.a(a), D = tf.d(d); for (const p of e.plats) if (A > p.a0 && A < p.a1 && D > p.L(A) - 1 && D < p.R(A) + 1) p.busy.push({ a0: A - z, a1: A + z, d0: D - x, d1: D + x }); };

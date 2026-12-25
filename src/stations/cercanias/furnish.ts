@@ -72,7 +72,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
   }
   if (!e.ug && cfg.lamp !== 'own') for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
   // stopping points and door-check monitors for the driver
-  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) { const near = Math.abs(side < 0 ? p.L(0) : p.R(0)) < 2.5, ours = near && e.c.stop !== undefined ? e.c.stop - e.c.station.s + 1.6 : 0; // on the player's track the board stands where the train must stop
+  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) { const near = Math.abs(side < 0 ? p.L(0) : p.R(0)) < 2.5, ours = near && e.c.stop !== undefined ? Math.min(e.c.stop - e.c.station.s + 1.6, p.a1 - .2) : 0; // on the player's track the board stands where the train must stop
     for (const [t, uv] of [[ours || 51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
     if (uv === U.stop10 && ours && Math.abs(t - ours) < 4 || t > p.a1 - (ours ? 0 : 1) || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
     b.rbox('paint', d, h, t + .075, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.rbox('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
