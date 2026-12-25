@@ -14,12 +14,17 @@ import { barrial } from './barrial';
 import { pozuelo } from './pozuelo';
 import { villalba } from './villalba';
 import { lasRozas } from './lasrozas';
+import { majadahonda } from './majadahonda';
+import { lasMatas } from './lasmatas';
 import { mendezAlvaro } from './mendezalvaro';
 import { alcala } from './alcala';
 import { torrejon } from './torrejon';
 import { coslada } from './coslada';
 import { vicalvaro } from './vicalvaro';
 import { santaEugenia } from './santaeugenia';
+import { sanFernando } from './sanfernando';
+import { garena } from './garena';
+import { soto } from './soto';
 import { pozo } from './pozo';
 import { asamblea } from './asamblea';
 import { nuevosMinisterios } from './nuevosministerios';
@@ -65,7 +70,7 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, pozo,
+  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, majadahonda, lasMatas, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, sanFernando, garena, soto, pozo,
   atocha: atochaCercanias,
   /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
   recoletos(e) {

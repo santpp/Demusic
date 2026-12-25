@@ -32,7 +32,9 @@ export class Space {
   /** Everything built inside f stands on straight axes, tangent to the track at a: buildings and bridges are not bent. */
   rigid(a: number, f: () => void) { const o = [0, 0, 0, 0, 0], p = [0, 0, 0, 0, 0]; this.lock = null; this.at(0, 0, a + 2, p); this.at(0, 0, a, o); this.lock = [...o, a, (p[1] - o[1]) / 2]; f(); this.lock = null; }
   /** Bent coordinates of a point given on the straight axes through a. */
-  unbend(d: number, a: number, at: number): [d: number, a: number] {
+  /** Origin of the straight axes in use, for stations that ask for exact places. */
+  get origin() { return this.exact && this.lock ? this.lock[5] : undefined; }
+  unbend(d: number, a: number, at: number): [d: number, a: number] { if (this.exact && this.lock) at = this.lock[5];
     const L = this.lock; if (this.exact) this.lock = null; const o = [0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0]; this.at(0, 0, at, o); const x = o[0] + o[3] * d + o[4] * (a - at), z = o[2] + o[4] * d - o[3] * (a - at); let s = a;
     for (let i = 0; i < 4; i++) { this.at(0, 0, s, q); s += (x - q[0]) * q[4] - (z - q[2]) * q[3]; } this.at(0, 0, s, q); this.lock = L; return [(x - q[0]) * q[3] + (z - q[2]) * q[4], s];
   }
