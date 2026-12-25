@@ -14,6 +14,7 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 
 - Lever on the left: power up, brake down. Everything in the cab can also be tapped, and the sliders button opens a panel with every system.
 - Drag to look around, pinch to zoom. The camera button changes between cab, outside, trackside and passenger views.
+- Only the driver applies the emergency brake. Signals, speed and vigilance give warnings.
 - The pause menu turns the cab movement and the phone vibration on or off. Phone vibration works in Android browsers; iPhones allow at most a light tick on taps.
 
 ## What is real and what is estimated
@@ -21,6 +22,7 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 - Real: track positions, platforms, tunnels, buildings, streets and heights (OpenStreetMap, Overture Maps, Terrarium), stations and timetables (Renfe and Metro open data).
 - Estimated: speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
 - Station screens follow the design of Adif's own passenger monitors and use Renfe's timetable for one weekday (`tools/map/boards.py`). Atocha's afternoon Ouigo and iryo departures, and the platforms on boards where none was known, are made up or left blank.
+- Vallecas, Príncipe Pío, Atocha, Pinar de Las Rozas, Aravaca and El Barrial were modelled after street photographs. Parts no photograph shows, such as most platform furniture at Aravaca and El Barrial and the ground outside Atocha, are estimated, and so are the details of the tracks on both sides of Chamartín.
 - Shops, chains, building outlines and many heights come from Overture Maps; other building heights, parked cars, street trees and lamps are filled in.
 - Trains are modelled in code from public dimensions and photographs.
 
@@ -29,9 +31,14 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 The game looks for optional packs in `public/private/`, which git ignores. They belong to their authors, so they are never committed. Without them the game uses its own models and generated sounds.
 
 - `private/civia/`: detailed Civia (`civia.bin`, `civia-rgb.webp`, `civia-a.webp`, `credits.json`).
+- `private/m6000/`, `private/m6000-sound/`: Metro series 6000. `private/s102/`: AVE series 102.
 - `private/s446-sound/` and `private/civia465-sound/`: the pack's `.sms` scripts, its sound files and an `index.json`. The scripts are played as written: which recording, at what speed, how loud.
 - `private/brand/`: Adif's typeface and logo, line and train-product logos, and sheets with company logos (`signs.webp`, `ads.webp`, `adsm.webp`). Without them signs and screens use plain lettering.
 
 ## Map data
 
 `tools/map/` holds the scripts that built `public/data/`. They are one-off scripts run by hand in order: fetch (`fetch*.py`, `dem.py`), city and shops (`city.py`, `brands.py`), Atocha's high-speed tracks (`ave.py`, `ave2.py`), tiles (`tiles2.py`, `pack.py`), routes (`routejson.py`, `export.py`) and timetable (`boards.py`).
+
+## Textures
+
+`public/tex/` holds surface scans from Poly Haven, released under CC0.

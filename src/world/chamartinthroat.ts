@@ -6,7 +6,7 @@ import type { Quality } from '../types';
 import { type Stand, Standing } from '../trains/standing';
 import { loadJson } from './load';
 import type { Route } from './route';
-import { rng } from './textures';
+import { canvas, rng } from './textures';
 
 interface Data { a0: number; ref: number[]; r0: number; rows: number[][] }
 const N0 = -1118, N1 = -1397, S0 = 815, NEW = 776;
@@ -47,7 +47,7 @@ const M30: [number, number][] = [[-1094, -1067], [-1064, -1047], [-1044, -1018]]
 const skew = (d: number) => (35 - d) * .37, deckTop = 7.4;
 const onDeck = (a: number, d: number) => d > -34 && d < 40 && a - skew(d) > M30[0][0] && a - skew(d) < M30[2][1];
 /** Height of a motorway bridge at a world position, for the traffic on it. */
-export function bridgeLevel(x: number, z: number): number | null { const q = site?.find(x, -z); if (!q || !onDeck(q[0], q[1])) return null; return site!.at(q[0], 0)[2] + deckTop; }
+export function bridgeLevel(x: number, z: number): number | null { const q = site?.find(x, -z); if (q && q[0] > 326 && q[0] < 450 && q[1] > -104 && q[1] < 90) return site!.at(q[0], 0)[2] + 7.35; if (!q || !onDeck(q[0], q[1])) return null; return site!.at(q[0], 0)[2] + deckTop; }
 /** Ground: level across the tracks, banks at the sides, cover above the tunnels. The elevation model has roofs and embankments smeared over the line. */
 export function throatLevel(x: number, y: number, h: number) {
   const S = site, q = S?.find(x, y); if (!S || !q) return h; const [a, d] = q; if (a < -1940 || a > 950 || (a > -338 && a < 200)) return h;
@@ -55,15 +55,19 @@ export function throatLevel(x: number, y: number, h: number) {
   if (a >= 200) {
     if (a < 452) low(-110, 91, .95); else if (a < 770) { let l = 1e9, u = -1e9; for (const k of [-24, -12, 0, 12, 24]) { const [p, w] = S.span(Math.min(772, Math.max(330, a + k))); l = Math.min(l, p); u = Math.max(u, w); } low(l - 6, u + 6, .62); }
     else if (a < 827) { const c = newMid(a); d > 21 ? low(c - 11, c + 11, .7) : low(-28, 12.5, .7); }
-    else { cover(Math.max(-27 - d, d - 14), 7.6, .4); cover(Math.abs(d - newMid(a)) - 13, 7.6, .4); }
+    else { cover(Math.abs(d) - 75, 7.8, .3); }
   } else if (a > -1000) { let l = 1e9, u = -1e9; for (const k of [-24, -12, 0, 12, 24]) { const [p, w] = S.span(Math.max(-1000, Math.min(-338, a + k))); l = Math.min(l, p); u = Math.max(u, w); } low(l - 7, u + 7, .5); }
   else if (a > N0 - 9) { low(-11.5, 14, 1.05); const k = a - skew(d), w = sm(M30[0][0] - 22, M30[0][0] - 2, k) * (1 - sm(M30[2][1] + 2, M30[2][1] + 22, k)), o = Math.max(-20 - d, d - 24); if (o > 0 && w > 0) v += (Math.max(v, deckTop - .25 - Math.max(0, o - 20) * .045) - v) * w * Math.min(1, o / 8); }
-  else if (a > N1 + 9) cover(Math.abs(d + 2) - 15, 7.5, .3);
+  else if (a > N1 + 9) cover(Math.abs(d + 2) - 26, 7.6, .3);
   else if (a > -1860) low(-10.5, 6.5, 1.1);
   return r + v;
 }
 /** Where the track bed of the yard lies: nothing grows there. */
 export function throatBed(x: number, z: number) { const q = site?.find(x, -z); if (!q || q[0] > 830 || q[0] < N0 || (q[0] > -338 && q[0] < 325)) return false; const [l, u] = site!.span(q[0]); return q[1] > l - 6 && q[1] < u + 6; }
+/** Streets of the map that run over or under the line here: no car is parked on the tracks. */
+export function throatKerb(x: number, y: number) { const q = site?.find(x, y); if (!q) return false; const [a, d] = q; return (a > 200 && a < 470 && d > -112 && d < 92) || (a > 470 && a < 776 && throatBed(x, -y)) || (a < -338 && a > N0 && throatBed(x, -y)) || (a <= N0 && a > -1860 && d > -14 && d < 10); }
+/** Waste ground beside the yard towards the M-30, with scrub and a few trees. */
+export function throatScrub(x: number, y: number) { const q = site?.find(x, y); if (!q || q[0] < N0 || q[0] > -560) return false; const [l, u] = site!.span(Math.max(-1000, q[0])); return (q[1] < l - 9 && q[1] > l - 150) || (q[1] > u + 9 && q[1] < u + 45); }
 /** Position of a route point in the yard, or null when it is elsewhere. */
 export function throatPlace(p: { x: number; z: number }) { const q = site?.find(p.x, -p.z); return q && Math.abs(q[1]) < 60 && q[0] > -1950 && q[0] < 940 ? q[0] : null; }
 /** Portals across all tracks stand here. */
@@ -75,15 +79,22 @@ type RGB = [number, number, number];
 const hex = (c: number): RGB => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
 const CONC = hex(0xb9b4a8), DARKC = hex(0x8f8b82), SOFF = hex(0x8b8880), STEEL = hex(0x7d868b), WHITE = hex(0xdadbd8), BLACK = hex(0x101112), RED = hex(0x86332a), YEL = hex(0xd9a11c), RUST = hex(0x74503c), GREY = hex(0x5f656a), ASPH = hex(0x4c4b4a), GREEN = hex(0x5b6b52);
 type Kind = 'conc' | 'paint' | 'bed' | 'lamp' | 'glow';
+/** Board-marked concrete, pale, with a pour joint, tie holes and faint water marks; tiles without a visible pattern. */
+const plainTex = () => canvas(512, 512, c => {
+  const r = rng(77); c.fillStyle = '#cfccc4'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { const v = r() > .5; c.fillStyle = v ? 'rgba(255,255,250,.05)' : 'rgba(70,66,58,.045)'; c.fillRect(r() * 512, r() * 512, 1 + r() * 5, 1 + r() * 4); }
+  for (let y = 0; y < 512; y += 16) { c.fillStyle = `rgba(80,76,68,${.02 + r() * .04})`; c.fillRect(0, y, 512, 1 + r()); }
+  for (let i = 0; i < 34; i++) { const x = r() * 500, w = 3 + r() * 14, g = c.createLinearGradient(x, 0, x + w, 0), a = .02 + r() * .045; g.addColorStop(0, 'rgba(84,78,66,0)'); g.addColorStop(.5, `rgba(84,78,66,${a})`); g.addColorStop(1, 'rgba(84,78,66,0)'); c.fillStyle = g; c.fillRect(x, 0, w, 512); }
+  c.fillStyle = 'rgba(70,66,60,.28)'; c.fillRect(0, 0, 2, 512); c.fillRect(0, 0, 512, 1.5); c.fillStyle = 'rgba(60,56,50,.3)'; for (const x of [128, 384]) for (const y of [128, 384]) { c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill(); }
+});
 class Buf { p: number[] = []; n: number[] = []; u: number[] = []; c: number[] = []; }
 type V = [number, number, number];
 
 export class Throat {
-  readonly group = new THREE.Group(); private own: { dispose(): void }[] = []; private S = site!; private o: V; private cur = new Map<Kind, Buf>(); private mats: Record<Kind, THREE.Material>; private lamp: THREE.MeshBasicMaterial; private yard?: Standing; private dark = { value: 0 };
-  static make(q: Quality, conc: THREE.MeshStandardMaterial, ballast: THREE.MeshStandardMaterial) { return site ? new Throat(q, conc, ballast) : null; }
-  private constructor(private q: Quality, conc: THREE.MeshStandardMaterial, ballast: THREE.MeshStandardMaterial) {
-    this.o = this.S.at(0, 0); const vc = (m: THREE.MeshStandardMaterial) => { const k = m.clone(); k.vertexColors = true; k.color.set(0xffffff); k.side = THREE.FrontSide; this.own.push(k); return k; }, paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65, metalness: .1 }); this.lamp = new THREE.MeshBasicMaterial({ color: 0x404040, toneMapped: false }); const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.own.push(paint, this.lamp, glow);
-    this.mats = { conc: vc(conc), paint, bed: vc(ballast), lamp: this.lamp, glow }; this.group.name = 'throat';
+  readonly group = new THREE.Group(); private own: { dispose(): void }[] = []; private S = site!; private o: V; private cur = new Map<Kind, Buf>(); private mats: Record<Kind, THREE.Material>; private lamp: THREE.MeshBasicMaterial; /** Plain concrete of the walls and portals. */ readonly wall: THREE.MeshStandardMaterial; private yard?: Standing; private dark = { value: 0 };
+  static make(q: Quality, ballast: THREE.MeshStandardMaterial) { return site ? new Throat(q, ballast) : null; }
+  private constructor(private q: Quality, ballast: THREE.MeshStandardMaterial) {
+    this.o = this.S.at(0, 0); const vc = (m: THREE.MeshStandardMaterial) => { const k = m.clone(); k.vertexColors = true; k.color.set(0xffffff); k.side = THREE.FrontSide; this.own.push(k); return k; }, plain = plainTex(), paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65, metalness: .1 }); this.lamp = new THREE.MeshBasicMaterial({ color: 0x404040, toneMapped: false }); const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.own.push(paint, this.lamp, glow);
+    this.wall = new THREE.MeshStandardMaterial({ map: plain, color: 0xc4c0b6, roughness: .95 }); const wall = this.wall.clone(); wall.vertexColors = true; wall.color.setScalar(1.3); this.own.push(plain, this.wall, wall); this.mats = { conc: wall, paint, bed: vc(ballast), lamp: this.lamp, glow }; this.group.name = 'throat';
     this.bed(); this.covered(); this.mouths(); this.motorway(); this.box(); if (q !== 'low') { this.fittings(); this.wagons(); } this.stabled();
   }
   /** Bed height drawn for the whole set of absolute positions relative to the station centre. */
@@ -91,7 +102,7 @@ export class Throat {
   private buf(k: Kind) { let b = this.cur.get(k); if (!b) this.cur.set(k, (b = new Buf())); return b; }
   private quad(k: Kind, a: V, b: V, c: V, e: V, col: RGB, uv?: number[]) {
     const B = this.buf(k), x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = e[0] - a[0], Y = e[1] - a[1], Z = e[2] - a[2]; let nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    const f = (p: V): [number, number] => (Math.abs(ny) > .7 ? [p[0] / 5, p[2] / 5] : [(Math.abs(nx) > Math.abs(nz) ? p[2] : p[0]) / 5, p[1] / 5]), U = uv ?? [...f(a), ...f(b), ...f(c), ...f(e)]; [a, b, c, a, c, e].forEach((p, i) => { const j = [0, 1, 2, 0, 2, 3][i]; B.p.push(...p); B.n.push(nx, ny, nz); B.u.push(U[j * 2], U[j * 2 + 1]); B.c.push(...col); });
+    const f = (p: V): [number, number] => (Math.abs(ny) > .7 ? [p[0] / 9, p[2] / 9] : [(Math.abs(nx) > Math.abs(nz) ? p[2] : p[0]) / 9, p[1] / 9]), U = uv ?? [...f(a), ...f(b), ...f(c), ...f(e)]; [a, b, c, a, c, e].forEach((p, i) => { const j = [0, 1, 2, 0, 2, 3][i]; B.p.push(...p); B.n.push(nx, ny, nz); B.u.push(U[j * 2], U[j * 2 + 1]); B.c.push(...col); });
   }
   /** Turn what has been gathered into meshes. */
   private flush(shadow = true) { for (const [k, b] of this.cur) { if (!b.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = shadow && (k === 'conc' || k === 'paint'); m.receiveShadow = true; this.group.add(m); this.own.push(g); } this.cur.clear(); }
@@ -146,9 +157,9 @@ export class Throat {
   }
   /** Mouths of the two tunnels to Nuevos Ministerios and of the high-speed one. */
   private mouths() {
-    const bore = (mid: (a: number) => number, a1: number, w: number, tr: number[], slab: RGB) => { const l = (a: number) => mid(a) - w, r = (a: number) => mid(a) + w; this.run('conc', NEW, a1, a => l(a) - .6, l, -1.4, 6.5, DARKC); this.run('conc', NEW, a1, r, a => r(a) + .6, -1.4, 6.5, DARKC); this.run('conc', NEW, a1, a => l(a) - 5, a => r(a) + 5, 6.45, 7.3, SOFF, { top: hex(0x8d8768) }); this.run('conc', NEW, a1, l, r, -.6, -.22, slab); this.run('paint', a1 - .3, a1, l, r, -.3, 6.5, BLACK);
+    const bore = (mid: (a: number) => number, a1: number, w: number, tr: number[], slab: RGB, near = 1e9) => { const l = (a: number) => mid(a) - w, r = (a: number) => mid(a) + w; this.run('conc', NEW, a1, a => l(a) - .6, l, -1.4, 6.5, DARKC); this.run('conc', NEW, a1, r, a => r(a) + .6, -1.4, 6.5, DARKC); this.run('conc', NEW, a1, a => l(a) - 5, a => Math.min(near, r(a) + 5), 6.45, 7.3, SOFF, { top: hex(0x8d8768) }); this.run('conc', NEW, a1, l, r, -.6, -.22, slab); this.run('paint', a1 - .3, a1, l, r, -.3, 6.5, BLACK);
       for (const t of tr) for (const g of [-.87, .87]) this.run('paint', NEW - 6, a1, a => mid(a) + t + g - .04, a => mid(a) + t + g + .04, -.22, 0, RUST, { top: hex(0xb9bcc0) }); for (let a = NEW + 12; a < a1 - 6; a += 16) this.block('glow', a, l(a) + .12, 3, .08, .12, 1, [.95, 1, 1]); for (const g of [-1, 1]) this.run('conc', NEW, a1, a => mid(a) + g * (w - .45) - .45, a => mid(a) + g * (w - .45) + .45, -.5, .25, DARKC); };
-    bore(newMid, 838, 4.9, [-2, 2], hex(0x9c988f)); bore(aveMid, 838, 4.9, [-2, 2], hex(0xaaa69c)); this.front(NEW, newMid(NEW), 4.9, 6.2, 24, 48, 8.4); this.front(NEW, aveMid(NEW), 4.9, 6.2, -28, -7.4, 8.4);
+    bore(newMid, 838, 4.9, [-2, 2], hex(0x9c988f)); bore(aveMid, 838, 4.9, [-2, 2], hex(0xaaa69c), -7.5); this.front(NEW, newMid(NEW), 4.9, 6.2, 24, 48, 8.4); this.front(NEW, aveMid(NEW), 4.9, 6.2, -28, -7.4, 8.4);
     // the older mouth, set back between the other two: retaining walls and cover; the opening itself is part of the line
     this.run('conc', NEW, S0 + 1, -8.2, -7.4, -1.5, 8.4, CONC); this.run('conc', NEW, S0 + 1, -8.35, -7.25, 8.4, 8.68, WHITE); this.run('conc', S0 + .9, 838, -10, 14, 6.9, 7.4, SOFF, { top: hex(0x8d8768) });
     const h = (a: number) => lerpT([[768, 1.4], [S0, 8.4]], a); this.run('conc', 768, S0 + 1, 10.6, 11.3, -1.5, h, CONC); this.run('conc', 768, S0 + 1, 10.45, 11.45, h, a => h(a) + .25, WHITE); this.run('conc', S0, S0 + 1, 7.5, 24, -1.5, 8.4, CONC); this.run('conc', S0 - .1, S0 + 1.1, -8.3, 24, 8.68, 8.95, WHITE);
@@ -177,7 +188,7 @@ export class Throat {
       for (let a = a0 + 14; a < a1; a += 31) { const [l, u] = S.span(a), d = r() < .5 ? l - 4.9 : u + 4.8; if (!S.clear(a, d, 2.5)) continue; const n = 1 + (r() * 3 | 0); for (let i = 0; i < n; i++) this.block('paint', a + i * 1.15, d, -.7, .55, 1.45, .9, r() < .3 ? GREEN : WHITE); }
       this.flush();
       // point machines and heating boxes where two tracks run together
-      let seen: [number, number][] = []; for (let a = a0; a < a1; a += 5) { const A = S.row(a), B = S.row(a + 5); if (A.length === B.length) continue; const long = A.length > B.length ? A : B; for (let i = 0; i + 1 < long.length; i++) if (long[i + 1] - long[i] < 1.9 && !seen.some(([x, y]) => Math.abs(x - a) < 14 && Math.abs(y - long[i]) < 4)) { seen.push([a, long[i]]); const d = long[i] - 1.75; this.block('paint', a, d, -.35, .55, .34, 1.1, GREY); this.run('paint', a - .05, a + .05, d, d + 2.4, -.2, -.12, GREY, { step: 1 }); this.block('paint', a + 1.5, d - .1, -.4, .4, .75, .4, YEL); } } seen = [];
+      let seen: [number, number][] = []; for (let a = a0; a < a1; a += 5) { const A = S.row(a), B = S.row(a + 5); if (A.length === B.length) continue; const long = A.length > B.length ? A : B; for (let i = 0; i + 1 < long.length; i++) if (long[i + 1] - long[i] < 1.9 && !seen.some(([x, y]) => Math.abs(x - a) < 14 && Math.abs(y - long[i]) < 4)) { seen.push([a, long[i]]); const d = long[i] - 1.75; this.block('paint', a, d, -.35, .55, .34, 1.1, GREY); this.run('paint', a - .05, a + .05, d, d + 2.4, -.2, -.12, GREY, { step: 1 }); this.block('paint', a + 1.5, d - .1, -.4, .3, .42, .26, WHITE); } } seen = [];
       // colour light signals on posts between the tracks
       for (let a = a0 + 60; a < a1 - 20; a += hi ? 67 : 134) { const T = S.row(a); for (let i = 0; i + 1 < T.length; i += 2) { const d = (T[i] + T[i + 1]) / 2; if (T[i + 1] - T[i] < 4.7 || T[i] > -2 && T[i] < 1 || !S.clear(a, d, 2.1)) continue; const f = i % 4 ? 1 : -1; this.block('paint', a, d, -.5, .13, 4.2, .13, STEEL); this.block('paint', a, d, 3.4, .46, 1.3, .16, BLACK); this.block('glow', a + f * .1, d, 3.62, .17, .17, .03, i % 6 ? [2, .12, .06] : [.1, 1.6, .5]); this.block('paint', a, d, 1.8, .4, .5, .06, WHITE); } }
       // concrete cable troughs and the fence along the edge

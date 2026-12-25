@@ -83,7 +83,7 @@ export function chamartin(e: Env) {
   const sw = b.sweep.bind(b); b.sweep = (m, p, a0, a1, o) => sw(m === 'pave' ? 'conc' : m, p, a0, a1, o);
   // concourse over the tracks: dark soffit on columns, open at the north end
   const w0 = tf.rd([-100, 123.5]), yS = 6.15, [h0, h1] = tf.ra([-331, -208.4]), in0 = b.inside; b.inside = (a, y) => (a > h0 && a < h1 && y < yS + .02) || !!in0?.(a, y); for (const p of main) { const x0 = Math.max(h0, p.a0), x1 = Math.min(h1, p.a1); if (x1 - x0 > 3) { for (const t of p.w > 7 ? [.27, .73] : [.5]) lightLine(b, a => p.L(a) + p.w * t, 5.25, x0, x1, .2, 2.2, [2.4, 1.6]); e.covers.push({ p, a0: x0, a1: x1, y: 5.3 }); } }
-  hall(b, { a0: h0, a1: h1, wl: () => w0[0], wr: () => w0[1], tracks: e.tr, bands: [{ y0: -.5, y1: yS, m: 'conc', col: rgb(0xb1ada4) }], ceil: [[0, yS], [1, yS]], ceilMat: 'conc', ceilCol: rgb(0x8f8d88), portal: s > 0 ? [true, false] : [false, true] }); e.shell = s > 0 ? [h0, h1 + 1] : [h0 - 1, h1];
+  hall(b, { a0: h0, a1: h1, wl: () => w0[0], wr: () => w0[1], tracks: e.tr, bands: [{ y0: -.5, y1: yS, m: 'conc', col: rgb(0xb1ada4) }], ceil: [[0, yS], [1, yS]], ceilMat: 'conc', ceilCol: rgb(0x8f8d88), portal: [false, false] /* goes on as the covered throat */ }); e.shell = s > 0 ? [h0, h1 + 1] : [h0 - 1, h1];
   e.floors.push({ a0: h0, a1: h1, lo: () => w0[0], hi: () => w0[1] });
   const slabs: S[] = [];
   for (const p of main) { slabs.push({ p, a0: p.a0, a1: p.a1, h: p.h, L: a => p.L(Math.max(p.a0, Math.min(p.a1, a))), R: a => p.R(Math.max(p.a0, Math.min(p.a1, a))) }); if (Math.abs(p.mid(0)) < 90) p.openL = p.openR = false; }
