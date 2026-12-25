@@ -13,11 +13,17 @@ import { aravaca } from './aravaca';
 import { barrial } from './barrial';
 import { pozuelo } from './pozuelo';
 import { villalba } from './villalba';
+import { lasRozas } from './lasrozas';
 import { mendezAlvaro } from './mendezalvaro';
 import { alcala } from './alcala';
+import { torrejon } from './torrejon';
+import { coslada } from './coslada';
+import { vicalvaro } from './vicalvaro';
+import { santaEugenia } from './santaeugenia';
 import { pozo } from './pozo';
 import { asamblea } from './asamblea';
 import { nuevosMinisterios } from './nuevosministerios';
+import { delicias } from './delicias';
 
 const clampA = (p: Plat, a: number) => Math.max(p.a0, Math.min(p.a1, a));
 /** Outer limits of the station from platforms and tracks near the centre. */
@@ -59,7 +65,7 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar, aravaca, barrial, pozuelo, villalba, mendez: mendezAlvaro, alcala, pozo,
+  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, pozo,
   atocha: atochaCercanias,
   /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
   recoletos(e) {
@@ -75,7 +81,7 @@ export const BESPOKE: Record<string, Fn> = {
   asamblea,
   piramides(e) { pasillo(e, [-95, 95], true, true); },
   /** Covered at the Pirámides end, then open to the sky. */
-  delicias(e) { pasillo(e, [-139.5, -50], true, false); const { b, tf } = e, s = tf.s, [a0, a1] = tf.ra([-134, -69]), B = bounds(e); building(b, { a: [a0, a1], d: [B.wl(0) - 1, B.wr(0) + 1], y0: 7.2, h: 11.5, wall: 'brick', tint: [1, .95, .9], trim: rgb(0xe3dccb), win: 'arch', roof: 'flat', sign: false }); const z = tf.a(-50); b.box('conc', (B.wl(z) + B.wr(z)) / 2, 6.3, z + s * .2, B.wr(z) - B.wl(z) + 2, 1.5, .5, { col: rgb(0xc9c4b7), us: .25 }); signBox(b, (B.wl(z) + B.wr(z)) / 2, 7.1, z + s * .52, 6, .88, s > 0 ? 'F' : 'B', U.name, { lit: .9 }); obelisk(e, tf.a(-60), B.wr(0) + 9); },
+  delicias,
   /** Platforms in a cutting, partly below the street-level building: plain light panel walls behind them. */
   mirasierra(e) {
     const { b, tf } = e, [a0, a1] = tf.ra([-124, -19]); for (const p of e.plats) { if (p.island) continue; const f = p.f, W = (a: number) => (f < 0 ? p.R(a) + .02 : p.L(a) - .02), x0 = Math.max(a0, p.a0), x1 = Math.min(a1, p.a1), sw = (m: string, y0: number, y1: number, col: RGB, o = 0) => b.sweep(m, a => { const d = W(a) + f * o; return f < 0 ? [[d, y0], [d, y1]] : [[d, y1], [d, y0]]; }, x0, x1, { col, wall: true, vs: .42 }); void 0;
@@ -99,5 +105,4 @@ function pasillo(e: Env, r: [number, number], lo: boolean, hi: boolean) {
   const B = bounds(e); for (let a = a0 + 3; a < a1; a += 6) { b.box('conc', (B.wl(a) + B.wr(a)) / 2, y - .65, a, B.wr(a) - B.wl(a), .65, .5, { col: rgb(0xb3b0a6), us: .25 }); for (const p of e.plats) if (a > p.a0 && a < p.a1) { const d = p.f < 0 ? p.R(a) - .14 : p.L(a) + .14; b.box('conc', d, p.h, a, .28, y - .65 - p.h, .5, { col: rgb(0xc6c2b7), us: .25 }); } }
   if (e.ug) { trays(e); wallDecor(e, 2.4, true, [a0 + 6, 12]); }
 }
-function obelisk(e: Env, a: number, d: number) { e.b.beam('stone', [d, -.6, a], [d, 24, a], 2.2, 2.2, { col: rgb(0xd8d2c4) }); e.b.add('stone', latheT([[1.56, 0], [0, 3]], 4), d, 24, a, { ry: Math.PI / 4, col: rgb(0xd8d2c4) }); }
 void K; void lift;

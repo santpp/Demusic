@@ -23,7 +23,7 @@ const line = (T: [number, number][], x: number) => { if (x <= T[0][0]) return T[
 const top = (a: number) => line([[5.5, 34.5], [24.6, 33.8], [60.3, 24.8], [95, 13.1]], a), kerb = (a: number) => line([[-34, 43], [-18, 41], [-8, 40.2], [2, 42.6], [20, 43.4], [32, 42], [95, 21.4]], a), yard = (a: number) => line([[4, .66], [56, .66], [95, 1.15]], a);
 
 export function pozuelo(e: Env) {
-  const { b, tf, q } = e, r = rng(8), w = nw(e, WORDS), { F, front, block, prism, poly, sheet, cutf, edge, G, quad, beam, pipe, box, rbox, span, add, face, plant, hedge, rail, car, folk, shop, lamp, totem, bench, table, busStop, pit, sign } = w, P = .68, S = 2.25, back = edge(18, 1);
+  const { b, tf, q } = e, r = rng(8), w = nw(e, WORDS), { F, front, block, prism, poly, sheet, cutf, edge, G, quad, beam, pipe, box, rbox, span, add, face, plant, hedge, rail, car, folk, shop, lamp, totem, bench, table, pit, sign } = w, P = .68, S = 2.25, back = edge(18, 1);
   void quad; void span; void poly;
   b.sp.rigid(tf.a(0), () => {
     // ---- the old house
@@ -64,7 +64,7 @@ export function pozuelo(e: Env) {
     // ---- street terrace and square
     for (const [d, a, s] of [[37.6, 9.5, 1], [37.2, 18.5, 1.05], [36.6, 27.5, 1.05], [34.2, 37, 1], [31.6, 46, 1], [28.8, 55.5, 1], [25.6, 65, .95], [21.8, 76, .9], [18.6, 86, .85], [37.6, -20, .95], [38.4, -28.5, 1]] as const) pit(d, G(d, a), a, r() < .4 ? LEAF : r() < .5 ? OLIVE : rgb(0x829a4e), s);
     for (const a of [14, 23, 41.5, 60]) { const d = top(a) + 1.2; bench(d, G(d, a), a, Math.PI * 1.5, 'granite'); } for (const [d, a] of [[39.6, 4], [38.5, 32], [31.8, 52], [25.2, 72], [39, -14]] as const) lamp(d, G(d, a), a, 6.2, [Math.PI / 2, -Math.PI / 2], IRON);
-    totem(36.6, G(36.6, -3.2), -3.2, 'E'); busStop(39.2, G(39.2, -24), -24, Math.PI / 2 * -1 + Math.PI, 4); for (const [d, a] of [[37.4, 6.6], [37.6, -12.6]] as const) add('paint', K.bin, d, G(d, a), a, {});
+    totem(36.6, G(36.6, -3.2), -3.2, 'E'); for (const [d, a] of [[37.4, 6.6], [37.6, -12.6]] as const) add('paint', K.bin, d, G(d, a), a, {});
     { const y = (a: number) => G(42, a) + .015; sheet('wtar', 6, 27, a => kerb(a) - 2.7, a => kerb(a) + .02, (d, a) => G(d, a) + .012, TAR, .17); const TX = 40.7; for (const [i, a] of [9.5, 15, 20.6].entries()) { const d = kerb(a) - 1.35; car(d, y(a), a, Math.PI, 0, 1, i ? q : q); rbox('paint', d, y(a) + 1.5, a + .1, .42, .13, .2, rgb(0x2a2d30), .03); box('paint', d, y(a) + 1.52, a + .1, .3, .1, .21, [.25, .95, .4], { lit: 1.6 }); } pipe([[TX, y(5) - .1, 5.2], [TX, y(5) + 2.7, 5.2]], .035, GREY); sign(['W', TX, y(5) + 2.45, 5.15, .9, .3], word(10), .7, WHITE, .03); }
     if (q) { table(35.6, G(35.6, -19), -19, .3, rgb(0xb8342c)); table(36.2, G(36.2, -15.6), -15.6, .9, rgb(0xb8342c)); table(34.8, G(34.8, -16.6), -16.8, .1); table(35, G(35, -21.6), -21.8, .6, rgb(0xb8342c)); for (const [d, a] of [[5, 41.8], [51.7, 41]] as const) void d, void a; for (let i = 0; i < 5; i++) { const a = 1.2 - i * .8, y = G(41, a); pipe([[40.8, y, a], [40.8, y + .78, a], [41.5, y + .78, a], [41.5, y, a]], .024, GREY, 8); } }
     // the long shopping block west of the house, two floors, its back to the platform and its shops along the street
@@ -76,7 +76,7 @@ export function pozuelo(e: Env) {
     // more fronts on the houses round the square, between those the map names
     const sh = (A: [number, number], B: [number, number], us: [number, number, number, RGB?][]) => { const f = front(A, B); for (const [u0, u1, i, awn] of us) { const p = f.at((u0 + u1) / 2, 0, 1.2), z = G(p[0], p[2]); shop(f, u0, u1, z, i, { awn }); } };
     sh([61.7, -18], [89.4, -10.7].map(v => v) as [number, number], [[1.4, 5.6, 3], [12, 17, 4, rgb(0x8a5a2c)], [18, 23, 5]]); sh([88.5, 4.4], [70.1, -1.2], [[2, 7, 6, rgb(0x2f7a35)], [8, 12.6, 7], [13.4, 18, 9]]); sh([40.1, -33], [34, -33.5], [[.4, 5.6, 2, rgb(0x5a2f1e)]]);
-    if (q) for (const [d, a, h, to] of [[36, -9, .3, [40, -9]], [38, -6, 2.8], [38.4, -5.2, -.4], [35.4, 12, 1.2, [36, 30]], [33, 40, -1.4, [36, 24]], [27.5, 15, .8], [23.6, 21, 1.9, [24, 9]], [30.2, 53, 0, [25, 70]], [39.2, -21, 1.6], [39.6, -25, 1.2], [36.4, -30, 0, [38, -14]]] as [number, number, number, [number, number]?][]) folk(d, a > 8 && d < 29 && a < 24 ? .68 : G(d, a) + .02, a, h, to);
+    if (q) for (const [d, a, h, to] of [[36, -9, .3, [40, -9]], [38, -6, 2.8], [38.4, -5.2, -.4], [35.4, 12, 1.2, [36, 30]], [33, 40, -1.4, [36, 24]], [27.5, 15, .8], [23.6, 21, 1.9, [24, 9]], [30.2, 53, 0, [25, 70]], [38.6, -17.4, 1.6], [38.7, -19.8, 1.2], [36.4, -30, 0, [38, -14]]] as [number, number, number, [number, number]?][]) folk(d, a > 8 && d < 29 && a < 24 ? .68 : G(d, a) + .02, a, h, to);
 
     // ---- north side: footway along the line and the glazed head of the underpass
     const n0 = -9.9, n1 = -3.45, y = (d: number, a: number) => (d < -9.4 ? G(-9.9, a) : -.1); cutf(-4, 41, () => n0, () => n1); sheet('wsl', -4, 41, () => n0, () => n1, y, PAVE, .8); w.wall('conc', [n1, -4], [n1, 41], -1.2, .02, rgb(0xc3beb2), .3); if (q) rail([[n1 - .1, 0, -4], [n1 - .1, 0, 41]], 1.1, F ? [.12, .6, 1.1] : [.6, 1.1], F ? .8 : 2.4, IRON, .02);
