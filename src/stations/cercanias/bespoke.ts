@@ -9,6 +9,8 @@ import { principepio } from './principepio';
 import { chamartin } from './chamartin';
 import { vallecas } from './vallecas';
 import { pinar } from './pinar';
+import { aravaca } from './aravaca';
+import { barrial } from './barrial';
 
 const clampA = (p: Plat, a: number) => Math.max(p.a0, Math.min(p.a1, a));
 /** Outer limits of the station from platforms and tracks near the centre. */
@@ -50,7 +52,7 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar,
+  pinar, aravaca, barrial,
   atocha: atochaCercanias,
   /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
   recoletos(e) {

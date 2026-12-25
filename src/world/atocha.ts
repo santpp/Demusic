@@ -13,7 +13,7 @@ interface Data { c: [number, number, number]; lines: number[][]; tracks: { v: nu
 type V3 = THREE.Vector3; const V = THREE.Vector3; export type P3 = [number, number, number]; export type RGB = [number, number, number];
 const TX = -.63787, TY = .77014, CX = 1033.1098, CY = -3849.447;
 /** Centre of the Cercanías hall in world metres. */
-export const ATOCHA = { x: CX, z: -CY };
+export const ATOCHA = { x: CX, y: 615.49, z: -CY };
 /** How dark it is under the hall roof for things lit by the sky, 0 to 1: its south end stays open to daylight, the tunnel beyond is dark. */
 export const shade = (x: number, z: number) => { const e = x - CX, n = -z - CY, d = e * TY - n * TX, a = e * TX + n * TY; if (Math.abs(d) > 70 || a < -90 || a > 125) return 1; const t = Math.min(1, Math.max(0, (a - 60) / 60)); return .3 + .7 * t * t * (3 - 2 * t); };
 /** The high-speed yard climbs from the common throat and its platforms stand well above the Cercanías ones: elevation data give about 4.4 m at the hall. */

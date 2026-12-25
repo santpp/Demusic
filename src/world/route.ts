@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { prepareThroat } from './chamartinthroat';
 import { loadJson } from './load';
 import type { Frame, PlatformRect, StationData } from '../types';
 export interface RouteJson {
@@ -47,7 +48,7 @@ export class Route {
   }
   /** Take out the centimetre rounding of the survey, so that the curvature changes gradually. Moves nothing by more than about a centimetre. */
   private even(a: Float64Array) { for (let k = 0; k < 2; k++) { const b = a.slice(); for (let i = 2; i + 2 < this.n; i++) { const e = (-b[i - 2] + 4 * b[i - 1] - 6 * b[i] + 4 * b[i + 1] - b[i + 2]) / 16; a[i] = b[i] + THREE.MathUtils.clamp(e, -.007, .007); } } }
-  static async load(id: string) { return new Route(await loadJson<RouteJson>(`${id}.json`)); }
+  static async load(id: string) { const r = new Route(await loadJson<RouteJson>(`${id}.json`)); await prepareThroat(r); return r; }
   /** Catmull-Rom position. */
   at(s: number, out = new THREE.Vector3()) {
     const u = THREE.MathUtils.clamp(s / this.d.step, 0, this.n - 1.0001), i = Math.floor(u), t = u - i, c = (a: Float64Array) => {
@@ -69,6 +70,8 @@ export class Route {
   private look<T>(a: [number, T][], s: number) { let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m][0] <= s) lo = m; else hi = m - 1; } return a[lo][1]; }
   flag(s: number) { return this.look(this.d.flags, s); }
   tunnel(s: number) { return (this.flag(s) & 1) !== 0; }
+  /** Under a building or a wide bridge: a roof overhead, but open at the sides and ends. */
+  covered(s: number) { return (this.flag(s) & 4) !== 0; }
   bridge(s: number) { return (this.flag(s) & 2) !== 0; }
   limit(s: number) { return this.look(this.d.speeds, s); }
   gradient(s: number) { return (this.at(s + 10).y - this.at(s - 10).y) / 20; }

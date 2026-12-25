@@ -96,7 +96,7 @@ export class Sim {
     let want = this.lever; if (Math.abs(want) < .04) want = 0;
     const y = this.sys; if (y.cruise !== null && want >= 0) want = Math.max(-.6, Math.min(1, (y.cruise / 3.6 - this.v) * .8 + .12));
     if (want > 0 && !y.canPull) want = 0; if (y.parking && this.v < 3 && want > -.6) want = -.6;
-    if (this.finished && want > 0) want = 0;
+    if (this.finished && want > 0) want = 0; if (want > 0) want = Math.min(want, Math.max(0, ((y.way < 0 ? 20 : p.maxSpeedKmh) - this.v * 3.6) * .4)); // motors fade out at top speed, 20 km/h in reverse
     const rate = (this.emergency ? 2.2 : p.jerk) / Math.max(p.accel, .1); const goal = this.emergency || y.tripped ? -1 : want;
     this.effort += Math.max(-rate * dt, Math.min(rate * dt, goal - this.effort));
     const g = G * this.route.gradient(Math.max(10, this.s - this.length / 2)), kmh = this.v * 3.6;
@@ -106,15 +106,15 @@ export class Sim {
     if (stopped && this.effort <= 0) { a = 0; this.v = this.effort < -.05 || Math.abs(g) < .03 ? 0 : this.v; } // holding brake
     else { a -= g * y.way * (this.v > 0 || this.effort > 0 ? 1 : 0) + drag; }
     const v1 = Math.max(0, this.v + a * dt); this.accel = (v1 - this.v) / dt; const s0 = this.s; this.s += y.way * (this.v + v1) / 2 * dt; this.v = v1;
-    if (y.way > 0) for (const x of this.signals) if (x.s > s0 && x.s <= this.s) { if (x.aspect === 'red') this.emit('spad'); if (y.signal(x.aspect)) this.setEmergency(); }
+    if (y.way > 0) for (const x of this.signals) if (x.s > s0 && x.s <= this.s) { if (x.aspect === 'red') this.emit('spad'); y.signal(x.aspect); }
     if (this.emergency && this.v === 0 && this.lever <= 0 && !y.manualRearm) this.emergency = false;
-    // Overspeed supervision: warn at +5 km/h, brake at +12 or after 6 s.
-    const over = kmh - this.limit; if (over > 5 && (y.asfa || this.auto)) { if (!this.overspeed) { this.overspeed = true; this.score -= 2; this.emit('overspeed'); } this.overT += dt; if (over > 12 || this.overT > 6) this.setEmergency(); } else if (over < 1) { this.overspeed = false; this.overT = 0; }
+    // Overspeed supervision only warns, at +5 km/h and every 6 s after. The emergency brake is the driver's alone.
+    const over = kmh - this.limit; if (over > 5 && (y.asfa || this.auto)) { if (!this.overspeed) { this.overspeed = true; this.score -= 2; this.emit('overspeed'); } if ((this.overT += dt) > 6) { this.overT = 0; this.emit('overspeed'); } } else if (over < 1) { this.overspeed = false; this.overT = 0; }
     const st = this.stopNow;
     if (st) {
       if (this.announced !== this.next && this.distance < Math.max(500, this.v * 28) && this.distance > 60) { this.announced = this.next; this.emit('approach', st); }
       if (this.distance < -45) { // too far past to set back
-        if (this.next === this.stops.length - 1) { this.setEmergency(); this.finished = true; }
+        if (this.next === this.stops.length - 1) this.finished = true;
         st.state = 'missed'; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st);
       }
     }

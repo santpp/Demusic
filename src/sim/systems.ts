@@ -56,18 +56,17 @@ export class Systems implements TrainSystems {
   setWay(w: 1 | 0 | -1) { if (this.sim.v > .05) return 'Stop before changing direction'; this.reverser = w; if (w) this.lastWay = this.way = w; return null; }
   private lastWay: 1 | -1 = 1;
   private pedal() { this.vigT = 0; this.vigilanceAlert = false; }
-  /** Passing a signal at caution or danger. Returns true when the brakes must go in. */
-  signal(aspect: string) { if (!this.asfa || !this.battery || this.sim.auto) return false; if (aspect === 'red') return true; if (aspect === 'yellow') { this.asfaAlert = true; this.alertT = 0; } return false; }
+  /** Passing a signal at caution sounds a warning to acknowledge; nothing here ever applies the brakes. */
+  signal(aspect: string) { if (this.asfa && this.battery && !this.sim.auto && aspect === 'yellow') { this.asfaAlert = true; this.alertT = 0; } }
   step(dt: number) {
     const s = this.sim; this.pantoUp = near(this.pantoUp, this.panto ? 1 : 0, dt / 4.5);
     if (this.breaker && !this.live) this.breaker = false;
     const low = this.mainRes < 7.6, run = this.compressor && this.powered && (this.compressorRunning ? this.mainRes < 9 : low); this.compressorRunning = run; if (run) this.mainRes += dt * .11;
     const br = Math.max(0, -s.effort); if (br > this.lastBrake) this.mainRes -= (br - this.lastBrake) * .22; this.lastBrake = br; this.mainRes = Math.max(0, this.mainRes - dt * .0006);
     if (s.emergency && this.manualRearm) this.tripped = true;
-    if (!this.battery && s.v > 0) s.setEmergency(); if (this.mainRes < 4.2 && s.v > 0) s.setEmergency();
     if (s.auto) { this.asfaAlert = this.vigilanceAlert = false; this.cruise = null; return; }
-    if (this.asfaAlert) { this.alertT += dt; if (this.alertT > 5) { this.asfaAlert = false; s.setEmergency(); } }
-    if (this.vigilance && s.v > .5) { if (Math.abs(s.lever - this.lastLever) > .01) this.pedal(); this.vigT += dt; if (this.vigT > 30) this.vigilanceAlert = true; if (this.vigT > 35) { this.pedal(); s.setEmergency(); } } else this.pedal();
+    if (this.asfaAlert) { this.alertT += dt; if (this.alertT > 5) this.asfaAlert = false; }
+    if (this.vigilance && s.v > .5) { if (Math.abs(s.lever - this.lastLever) > .01) this.pedal(); this.vigT += dt; if (this.vigT > 30) this.vigilanceAlert = true; } else this.pedal();
     this.lastLever = s.lever; if (this.cruise !== null && (s.lever < -.04 || s.emergency || !this.canPull)) this.cruise = null;
   }
 }

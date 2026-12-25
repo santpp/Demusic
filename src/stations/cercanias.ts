@@ -17,7 +17,7 @@ import { Standing } from '../trains/standing';
 export function cercaniasClear(name: string, route: string, s: number): [number, number, number, number][] {
   const cfg = cfgFor(name), tf = new Tf(name, route), out: [number, number, number, number][] = [];
   for (const x of [...(cfg.bldgs ?? []), ...(cfg.over ?? [])]) { const a = tf.ra(x.a), d = tf.rd(x.d); out.push([s + a[0] - 1, s + a[1] + 1, d[0] - 1, d[1] + 1]); }
-  for (const [n, a, d] of [['Pinar de Las Rozas', [-104, 64], [18, 49]], ['El Pozo', [-41, 23], [-29, -5]], ['Príncipe Pío', [-196, 119], [25, 91]], ['Atocha', [-132, 145], [-68, 18]], ['Chamartín-Clara Campoamor', [-434, 270], [-130, 125]], ['Delicias', [-137, -68], [-12, 11]]] as [string, [number, number], [number, number]][]) if (n === name) { const A = tf.ra(a), D = tf.rd(d); out.push([s + A[0], s + A[1], D[0], D[1]]); }
+  for (const [n, a, d] of [['Aravaca', [-112, 62], [8.5, 50]], ['Aravaca', [-6, 62], [-31, -9.6]], ['Aravaca', [-335, -108], [16, 40]], ['El Barrial-C.C. Pozuelo', [-94, 70], [8.4, 54]], ['Pinar de Las Rozas', [-104, 64], [18, 49]], ['El Pozo', [-41, 23], [-29, -5]], ['Príncipe Pío', [-196, 119], [25, 91]], ['Atocha', [-132, 145], [-68, 18]], ['Chamartín-Clara Campoamor', [-434, 270], [-130, 125]], ['Delicias', [-137, -68], [-12, 11]]] as [string, [number, number], [number, number]][]) if (n === name) { const A = tf.ra(a), D = tf.rd(d); out.push([s + A[0], s + A[1], D[0], D[1]]); }
   return out;
 }
 /** Notices for curved platforms: a plate for the paving above, a board below. */
