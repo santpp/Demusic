@@ -4,6 +4,7 @@ import { C, lift, setFine, signBox, stairs, focus } from './kit';
 import { U } from './signs';
 import type { Env } from './furnish';
 import type { Plat } from './platforms';
+import type { StandKind } from '../../trains/standing';
 
 /*
  * Chamartín as it has been since the 2022-2026 works: red steel canopies with haunched arms over red concrete platforms,
@@ -66,20 +67,6 @@ function escalator(e: Env, d: number, a: number, dir: number, y0: number, y1: nu
   for (const x of [-W, W]) { const o = Math.sign(x), f = (o > 0) === (dir > 0); quad('metal', at(z(0, -.55), x), at(z(1, -.75), x), at(z(1, .16), x), at(z(0, .16), x), f, STAIN); quad('metal', at(z(0, .02), x - o * .1), at(z(1, .02), x - o * .1), at(z(1, .16), x - o * .1), at(z(0, .16), x - o * .1), !f, STAIN); quad('metal', at(z(0, .16), x - o * .1), at(z(1, .16), x - o * .1), at(z(1, .16), x), at(z(0, .16), x), (o > 0) === (dir > 0) ? false : true, STAIN);
     b.quad('glass', at(z(0, .16), x - o * .05), at(z(1, .16), x - o * .05), at(z(1, .92), x - o * .05), at(z(0, .92), x - o * .05), { col: C.glass }); const r = at(z(0, .95), x - o * .05), t = at(z(1, .95), x - o * .05), u = dir * .9; b.pipe('paint', [[r[0], y0 + .3, a - u * .9], [r[0], y0 + .55, a - u * 1.12], [r[0], y0 + .82, a - u], r, t, [t[0], y1 + .95, E + u], [t[0], y1 + .6, E + u * 1.2]], .038, { col: C.black }); b.quad('glass', [r[0], y0 + .05, a - u], [r[0], y0 + .1, a], [r[0], y0 + .92, a], [r[0], y0 + .8, a - u], { col: C.glass }); }
 }
-/** Train standing on another track: a body swept over the real shape of the car, with doors, windows and bogies. */
-function parked(e: Env, d: number, a0: number, len: number, kind: 'ave' | 'civia' | 'talgo') {
-  const { b, q } = e, sl = kind === 'ave', y = (t: number) => t, w = 1.47, top = sl ? 3.9 : 4.2, body = kind === 'civia' ? rgb(0xe9ebec) : rgb(0xf0f1f0), stripe = kind === 'civia' ? rgb(0xc21426) : rgb(0x7a1a4c), nose = sl ? 7.5 : 2.6, a1 = a0 + len;
-  const sec = (k: number, h: number): [number, number][] => { const W = w * k, H = .35 + (top - .35) * h; return [[-W * .9, .35], [-W, .85], [-W, .35 + (H - .35) * .72], [-W * .86, .35 + (H - .35) * .9], [-W * .5, H - .06], [0, H], [W * .5, H - .06], [W * .86, .35 + (H - .35) * .9], [W, .35 + (H - .35) * .72], [W, .85], [W * .9, .35]]; };
-  const f = (z: number) => { const t = Math.min(1, Math.min(z - a0, a1 - z) / nose); return t >= 1 ? [1, 1] : [.42 + .58 * Math.sin(t * 1.57) ** .6, (sl ? .32 : .55) + (sl ? .68 : .45) * Math.sin(t * 1.57) ** .8]; };
-  const ends = q < 1 ? 2 : 7; for (const [z0, z1, st] of [[a0, a0 + nose, nose / ends], [a0 + nose, a1 - nose, 5], [a1 - nose, a1, nose / ends]]) b.sweep('metal', a => { const [k, h] = f(a); return sec(k, h).map(([x, yy]) => [d + x, y(yy)]); }, z0, z1, { col: body, smooth: true, step: Math.max(.5, st) });
-  const car = sl ? 13.1 : kind === 'talgo' ? 13.1 : 18.4; for (const g of [-1, 1]) {
-    const line = (m: string, y0: number, y1: number, c: RGB, o: number, z0: number, z1: number, lit?: number) => b.sweep(m, () => { const D = d + g * (w + o), P: Prof = [[D, y0], [D, y1]]; return g < 0 ? P : P.reverse(); }, z0, z1, { col: c, lit }); line('paint', sl ? 1.35 : 1.1, sl ? 1.58 : 1.42, stripe, .012, a0 + nose, a1 - nose); if (sl) line('paint', 1.16, 1.24, rgb(0xe07b28), .012, a0 + nose, a1 - nose);
-    if (kind === 'civia') line('paint', 2.86, 3.05, stripe, .012, a0 + nose, a1 - nose);
-    for (let z = a0 + nose + 1; z < a1 - nose - 4; z += car) { const zz = Math.min(z + car - 1.4, a1 - nose - .4); line('win', 1.92, 2.72, rgb(0x15191c), .014, z, zz); if (q > 1) for (let t = z + 1.6; t < zz - .4; t += 2) line('metal', 1.92, 2.72, rgb(0x2c3033), .018, t, t + .09); line('paint', .5, top - .55, rgb(0x33373a), .016, zz + .55, zz + .7); for (const t of kind === 'civia' ? [z + 3.6, z + 10.4] : [z + .1]) { line('paint', .62, 2.78, kind === 'civia' ? rgb(0xc21426) : rgb(0xdfe1e1), .02, t, t + 1.3); line('win', 1.75, 2.6, rgb(0x15191c), .026, t + .2, t + 1.1); } }
-  }
-  b.box('paint', d, -.12, (a0 + a1) / 2, 2.3, .5, len - nose * 1.4, { col: rgb(0x1f2224) }); for (const [z, g] of [[a0, 1], [a1, -1]]) { if (sl) b.box('win', d, 2.35, z + g * nose * .47, 1.6, .5, 1.5, { col: rgb(0x14181a) }); else { b.box('win', d, 2.1, z + g * .62, 2.05, 1.05, .9, { col: rgb(0x14181a) }); } for (const x of [-.75, .75]) b.box('paint', d + x, 1.12, z + g * (sl ? .5 : .16), .2, .13, .3, { col: g > 0 ? [1, .15, .1] : [1, 1, .9], lit: 2 }); }
-  e.solid.push({ a0, a1, d0: d - 1.5, d1: d + 1.5 });
-}
 /** Terracotta barrel vault with a deep rim and a glazed end. */
 function vault(e: Env, A: [number, number], D: [number, number], y: number, top: number) {
   const { b, q, tf } = e, [a0, a1] = tf.ra(A), [d0, d1] = tf.rd(D), m = (d0 + d1) / 2, w = (d1 - d0) / 2, n = q < 1 ? 8 : 20, P = (k: number, r: number): [number, number] => { const t = Math.PI * (1 - k / n); return [m + Math.cos(t) * w * r, y + Math.sin(t) * (top - y) * r]; };
@@ -92,8 +79,6 @@ function punched(e: Env, face: 'F' | 'B' | 'L' | 'R', at: number, u0: number, u1
 
 export function chamartin(e: Env) {
   const { b, tf, q } = e, s = tf.s, dir = s > 0 ? 'F' : 'B', cx = (a: [number, number], d: [number, number]) => ({ a: tf.ra(a), d: tf.rd(d) }), main = e.plats.filter(p => p.w > 4); b.ambient = .2;
-  // C-10 starts on track 9, whose platform is only its southern part: carry it across the dead-end 9B so that the train has a platform beside it
-  const via = [...VIA]; if (s < 0 && Math.abs(tf.d(-23.65)) < 1) { via[8] = -23.65; for (const p of main) if (p.L(0) > 3 && p.L(0) < 7) { const L = p.L; p.L = a => Math.min(L(a), 1.67); p.w = p.R(0) - p.L(0); p.mid = a => (p.L(a) + p.R(a)) / 2; p.ref = p.L; p.line = p.mid; p.main = true; } }
   // red concrete paving instead of tiles
   const sw = b.sweep.bind(b); b.sweep = (m, p, a0, a1, o) => sw(m === 'pave' ? 'conc' : m, p, a0, a1, o);
   // concourse over the tracks: dark soffit on columns, open at the north end
@@ -125,7 +110,7 @@ export function chamartin(e: Env) {
   const deck = (a: [number, number], d: [number, number], y0: number, y1: number, col: RGB, m = 'paint') => { const A = tf.ra(a), D = tf.rd(d); b.box(m, (D[0] + D[1]) / 2, y0, (A[0] + A[1]) / 2, D[1] - D[0], y1 - y0, A[1] - A[0], { col, us: m === 'conc' ? .25 : 0 }); };
   const front = (a: number, d: [number, number], y1: number, over: number) => { // curtain wall on a slab edge, leaning mullions, projecting white roof edge
     const [x0, x1] = tf.rd(d), z = tf.a(a), W = x1 - x0, m = (x0 + x1) / 2; b.panel('room', m, (7.1 + y1) / 2, z, W, y1 - 7.1, dir, { col: [.5, .78, .5], uv: [x0 + 400, y1 - 7.05, x1 + 400, .05] }); b.panel('glass', m, (7.1 + y1) / 2, z + s * .1, W, y1 - 7.1, dir, { col: rgb(0x7fb0ae) });
-    for (let x = x0; x <= x1 + .01; x += q < 1 ? 6 : 1.75) b.box('paint', Math.min(x1 - .05, x + .05), 7.05, z + s * .12, .07, y1 - 7.05, .16, { col: C.steel }); for (const y of [7.05, 8.15, y1 - 1.5]) b.box('paint', m, y, z + s * .12, W, .07, .12, { col: C.steel }); b.box('paint', m, yS, z + s * .2, W + .4, .95, .5, { col: rgb(0xdcdedc) }); b.box('paint', m, y1, z + s * over / 2, W + .6, 1.25, over + .4, { col: WHITE }); };
+    for (let x = x0; x <= x1 + .01; x += q < 1 ? 6 : 1.75) b.box('paint', Math.min(x1 - .05, x + .05), 7.05, z + s * .12, .07, y1 - 7.05, .16, { col: C.steel }); for (const y of [7.05, 8.15, y1 - 1.5]) b.box('paint', m, y, z + s * .12, W, .07, .12, { col: C.steel }); b.box('paint', m, yS + .03, z + s * .2, W + .4, .92, .5, { col: rgb(0xdcdedc) }); b.box('paint', m, y1, z + s * over / 2, W + .6, 1.25, over + .4, { col: WHITE }); };
   front(-208.4, [-46.3, 4.2], 11.6, 1.6); front(-218.2, [4.2, 24.2], 11.6, 1.6); front(-227.7, [24.2, 88], 11.8, 2.2); front(-222.8, [-100, -46.3], 11.6, 1.2);
   for (const [a, d] of [[[-227, -209], [-46.3, 4.2]], [[-227, -218.8], [4.2, 24.2]], [[-275, -223.4], [-100, -46.3]], [[-275, -227], [-46.3, 88]]] as [[number, number], [number, number]][]) { deck(a, d, 11.6, 12.7, rgb(0xb9bab6), 'conc'); } deck([-331, -275], [-100, 60], yS, 7.2, rgb(0xb4aea4), 'conc');
   for (const [d, x] of [[-46.3, [-223, -208.6]], [4.2, [-218.4, -208.6]], [24.2, [-228, -218.4]]] as [number, [number, number]][]) { const A = tf.ra(x), D = tf.d(d); b.box('paint', D, yS, (A[0] + A[1]) / 2, .3, 6.5, A[1] - A[0], { col: rgb(0xdfe2e1) }); }
@@ -151,8 +136,8 @@ export function chamartin(e: Env) {
   far.q = q;
   // station name on the front, readable from the platforms
   signBox(b, tf.d(-21), 12.25, tf.a(-208.4) + s * 2.1, 15, 1.0, dir, U.facade, { lit: 1 });
-  // trains standing on tracks the player never uses or meets
-  for (const [k, z, l, t] of [[1, 60, 98, 'civia'], [4, -20, 98, 'civia'], [13, 10, 200, 'talgo'], [16, -85, 200, 'ave'], [18, 40, 200, 'ave'], [20, -70, 200, 'ave'], [23, -110, 200, 'ave']] as [number, number, number, 'ave' | 'civia' | 'talgo'][]) { const d = tf.d(VIA[k]); if (Math.abs(d) < 12) continue; const [a0, a1] = tf.ra([z - l / 2, z + l / 2]); parked(e, d, a0, a1 - a0, t); }
+  // trains standing on tracks the player never uses or meets: Cercanías on 2, 5 and 6, high speed from 15 on
+  for (const [v, k, z] of [[5, 'civia', 70], [2, 's446', 40], [18, 's102', 60], [15, 'avant', 30], [22, 's102', -10], [20, 'ouigo', 20], [25, 'avlo', -30], [3, 'civia', 0]] as [number, StandKind, number][]) { const d = tf.d(VIA[v - 1]); if (Math.abs(d) < 12) continue; e.yard.push({ kind: k, d, a: tf.a(z), dir: s }); e.solid.push({ a0: tf.a(z) - 60, a1: tf.a(z) + 60, d0: d - 1.5, d1: d + 1.5 }); }
   // real track numbers: 1 to 25 from west to east
-  const own = via.map(d => tf.d(d)), T1 = e.tr(0), me = [...T1].sort((x, y) => x - y), i0 = me.reduce((m, t, i) => (Math.abs(t) < Math.abs(me[m]) ? i : m), 0), real = own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0) + 1, have = s > 0 ? i0 + 1 : me.length - i0; for (let i = have; i < real; i++) T1.push(-s * (300 + i)); e.tr = () => own;
+  const own = VIA.map(d => tf.d(d)), T1 = e.tr(0), me = [...T1].sort((x, y) => x - y), i0 = me.reduce((m, t, i) => (Math.abs(t) < Math.abs(me[m]) ? i : m), 0), real = own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0) + 1, have = s > 0 ? i0 + 1 : me.length - i0; for (let i = have; i < real; i++) T1.push(-s * (300 + i)); e.tr = () => own;
 }

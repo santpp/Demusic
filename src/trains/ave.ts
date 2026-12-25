@@ -59,7 +59,7 @@ class AveFleet {
   begin() { this.ne = this.nm = 0; }
   /** p(d): point on the track d metres from the buffer stops; `s` is where the end nearest the buffers stands. */
   put(p: (d: number, o: THREE.Vector3) => THREE.Vector3, s: number) {
-    if (this.ne + 2 > this.e.instanceMatrix.count) return; let d = s; const S = this.s; for (let i = 0; i < S.n + 2; i++) { const L = i && i <= S.n ? S.mid : S.end, a = p(d + L * .18, A), b = p(d + L * .82, B); M.lookAt(i > S.n ? b : a, i > S.n ? a : b, UP); M.setPosition(MID.addVectors(a, b).multiplyScalar(.5)); if (i && i <= S.n) this.m.setMatrixAt(this.nm++, M); else this.e.setMatrixAt(this.ne++, M); d += L; }
+    if (this.ne + 2 > this.e.instanceMatrix.count) return; let d = s; const S = this.s; for (let i = 0; i < S.n + 2; i++) { const L = i && i <= S.n ? S.mid : S.end, a = p(d + L * .18, A), b = p(d + L * .82, B); M.lookAt(i > S.n ? a : b, i > S.n ? b : a, UP); M.setPosition(MID.addVectors(a, b).multiplyScalar(.5)); if (i && i <= S.n) this.m.setMatrixAt(this.nm++, M); else this.e.setMatrixAt(this.ne++, M); d += L; }
   }
   end() { this.e.count = this.ne; this.m.count = this.nm; this.e.instanceMatrix.needsUpdate = this.m.instanceMatrix.needsUpdate = true; for (const i of [this.e, this.m]) (i.material as THREE.MeshStandardMaterial).emissiveIntensity = .12 + this.night.value * 1.1; }
   dispose() { for (const o of this.own) o.dispose(); }

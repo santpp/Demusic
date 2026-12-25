@@ -5,10 +5,13 @@ import type { CabState, Quality, Side, TrainModel } from '../../types';
 
 interface MeshJ { n: number; p: number; nm: number; uv: number; f: number; i: number; ni: number }
 interface CarJ { name: string; length: number; main: MeshJ; glass: MeshJ; dest: MeshJ; bogies: { mesh: MeshJ; y: number; z: number; axles: [number, number]; wy: number }[]; pantos: { name: string; mesh: MeshJ; p0: number[]; p1: number[]; q0: number[]; q1: number[] }[] }
-export interface CiviaPack { cars: CarJ[]; data: ArrayBuffer; at: number; atlas: THREE.Texture; users: number; geo: Map<MeshJ, THREE.BufferGeometry> }
+export interface CiviaPack { cars: CarJ[]; data: ArrayBuffer; at: number; atlas: THREE.Texture; users: number; q: Quality; geo: Map<MeshJ, THREE.BufferGeometry> }
 
 async function image(url: string) { const r = await fetch(url); if (!r.ok || !(r.headers.get('content-type') ?? 'image').startsWith('image')) throw new Error(url); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
-export async function loadCiviaPack(q: Quality): Promise<CiviaPack | null> {
+let live: CiviaPack | null = null;
+/** A pack still in use is shared, so its atlas is on the graphics card once. */
+export async function loadCiviaPack(q: Quality): Promise<CiviaPack | null> { return live?.users && live.q === q ? live : (live = await read(q)); }
+async function read(q: Quality): Promise<CiviaPack | null> {
   const base = `${import.meta.env.BASE_URL}private/civia/`;
   try {
     const r = await fetch(`${base}civia.bin`); if (!r.ok) return null; const data = await r.arrayBuffer(); const n = new DataView(data).getUint32(0, true); if (n > data.byteLength || n < 100) return null;
@@ -17,16 +20,16 @@ export async function loadCiviaPack(q: Quality): Promise<CiviaPack | null> {
     const k = q === 'high' ? 1 : .5, w = rgb.width * k, h = rgb.height * k, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(a, 0, 0, w, h); const m = g.getImageData(0, 0, w, h).data; g.drawImage(rgb, 0, 0, w, h); const o = g.getImageData(0, 0, w, h).data; for (let i = 3; i < o.length; i += 4) o[i] = m[i - 1]; rgb.close(); a.close(); c.width = c.height = 1;
     const atlas = new THREE.DataTexture(new Uint8Array(o.buffer), w, h); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = q === 'high' ? 8 : 4; atlas.needsUpdate = true;
-    return { cars, data, at: 4 + n, atlas, users: 0, geo: new Map() };
+    return { cars, data, at: 4 + n, atlas, users: 0, q, geo: new Map() };
   } catch { return null; }
 }
-function geometry(P: CiviaPack, m: MeshJ) {
+export function geometry(P: CiviaPack, m: MeshJ) {
   let g = P.geo.get(m); if (g) return g; g = new THREE.BufferGeometry(); const o = P.at, pos = new Int16Array(P.data, o + m.p, m.n * 4), p = new Float32Array(m.n * 3); for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = pos[i * 4 + k] / 2048;
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(P.data, o + m.nm, m.n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(P.data, o + m.uv, m.n * 2), 2, true)); g.setAttribute('aF', new THREE.BufferAttribute(new Uint8Array(P.data, o + m.f, m.n * 4), 4)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(P.data, o + m.i, m.ni), 1));
   g.computeBoundingSphere(); g.boundingSphere!.radius += 1; P.geo.set(m, g); return g;
 }
 /** Sliding leaves, folding steps, turning wheels and lamps are all driven by per-vertex flags, so a car stays at three draw calls. */
-function patch(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>, front: { value: number }) {
+export function patch(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>, front: { value: number }) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uFront: front });
     s.vertexShader = `attribute vec4 aF; uniform vec2 uDoor; uniform float uWheel, uAx0, uAx1, uWy; varying vec2 vF;\n${s.vertexShader}`.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>

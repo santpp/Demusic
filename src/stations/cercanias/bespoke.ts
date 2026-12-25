@@ -4,9 +4,11 @@ import { C, CANOPY, K, ad, canopy, lift, nameBoard, signBox, stairs } from './ki
 import { U } from './signs';
 import { type Env, gates } from './furnish';
 import type { Plat } from './platforms';
+import { atochaCercanias } from './atochacerc';
 import { principepio } from './principepio';
 import { chamartin } from './chamartin';
 import { vallecas } from './vallecas';
+import { pinar } from './pinar';
 
 const clampA = (p: Plat, a: number) => Math.max(p.a0, Math.min(p.a1, a));
 /** Outer limits of the station from platforms and tracks near the centre. */
@@ -24,12 +26,6 @@ const arcC = (n: number, lo: number, hi: number, pw = 1): [number, number][] => 
 function wallDecor(e: Env, y: number, ads = true, bay?: [number, number]) {
   for (const p of e.plats) { if (p.island || p.a1 - p.a0 < 60) continue; const f = p.f, dir = f < 0 ? 'L' : 'R', W = (a: number) => (f < 0 ? p.R(a) : p.L(a)) + f * .2; let k = 0;
     for (let a = bay ? bay[0] + Math.ceil((p.a0 + 6 - bay[0]) / bay[1]) * bay[1] : p.a0 + 9; a < p.a1 - 6; a += bay ? bay[1] : 8, k++) { e.wall.push({ p, a, w: k % 3 === 0 ? 4.2 : k % 3 === 1 ? 1.4 : 2 }); if (k % 3 === 0) nameBoard(e.b, p, W(a), y, a, 1, false); else if (ads && k % 3 === 1) signBox(e.b, W(a), y - .55, a, 1.25, 2.1, dir, ad(k), { mat: 'ads', lit: 1.15, frame: C.steel, t: .36 }); else signBox(e.b, W(a), y, a, 2, .45, dir, U.exit, { lit: 1 }); } }
-}
-const capital = latheT([[1, 0], [1, .02], [1.15, .5], [1.9, .92], [2, 1]], 16);
-/** Transverse concrete beam with haunches at both supports. */
-function haunch(e: Env, a: number, d0: number, d1: number, top: number, end: number, mid: number, w: number, col: RGB) {
-  const n = e.q < 2 ? 4 : Math.min(Math.abs(d0), Math.abs(d1)) > 24 ? 6 : 10, y = (t: number) => top - (mid + (end - mid) * Math.abs(2 * t - 1) ** 2.2), z = w / 2;
-  for (let i = 0; i < n; i++) { const t = i / n, u = (i + 1) / n, x = d0 + (d1 - d0) * t, v = d0 + (d1 - d0) * u, yx = y(t), yv = y(u); e.b.quad('conc', [x, yx, a - z], [v, yv, a - z], [v, top, a - z], [x, top, a - z], { col, uv: [x * .25, 0, v * .25, .3] }); e.b.quad('conc', [v, yv, a + z], [x, yx, a + z], [x, top, a + z], [v, top, a + z], { col, uv: [x * .25, 0, v * .25, .3] }); e.b.quad('conc', [x, yx, a + z], [v, yv, a + z], [v, yv, a - z], [x, yx, a - z], { col: [col[0] * .9, col[1] * .9, col[2] * .9], uv: [x * .25, 0, v * .25, .2] }); }
 }
 /** Station building carried over the tracks, with stairs and lifts to each platform. */
 export function overBuilding(e: Env, x: Bldg & { stair: number }) {
@@ -54,33 +50,8 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  /** Moneo's commuter hall: slender round columns, haunched concrete beams, thin slab and roof lights, brick side walls. */
-  atocha(e) {
-    const { b, tf, q } = e, A: [number, number] = [-131, 114], [a0, a1] = tf.ra(A), [w0, w1] = tf.rd([-60.2, 16.2]), top = 10.6, P = e.plats.filter(p => p.a1 - p.a0 > 60 && p.w > 4), lines = P.map(p => p.mid(0)).sort((x, y) => x - y), step = 9, conc = rgb(0xd3cec3);
-    b.ambient = .2; const sup = [w0, ...lines, w1].filter((x, i, v) => !i || x - v[i - 1] > 3);
-    for (let i = 0; i + 1 < sup.length; i++) if (sup[i + 1] - sup[i] > 6) b.addLamp({ d: (sup[i] + sup[i + 1]) / 2, y: top - .4, a0, a1, i: 3 }); for (const p of P) lightLine(b, a => p.mid(a), 5.55, Math.max(a0, p.a0), Math.min(a1, p.a1), .14, 1.9, [1.6, 2.9]);
-    const [m0, m1] = tf.ra([70, 104]), mz = 6.62; for (const p of P) for (const z of [-.25, .25]) b.addLamp({ d: p.mid(0) + z * p.w, y: mz - .2, a0: m0, a1: m1, i: 1.6 });
-    const wall = [{ y0: 7.4, y1: top, m: 'conc', col: conc }, { y0: -.5, y1: 7.4, m: 'brick', col: [.74, .66, .6] as RGB, vs: .5 }];
-    const ave = tf.s > 0 ? w0 : w1, sd = tf.s > 0 ? -1 : 1; // the side facing the AVE platforms is open between its columns, so the high-speed trains can be seen
-    for (const [y0, y1] of [[-.5, .95], [7.4, top]]) b.box('conc', ave + sd * .25, y0, (a0 + a1) / 2, .5, y1 - y0, a1 - a0, { col: conc, us: .25 }); for (let a = a0 + .5; a < a1; a += 9) b.box('conc', ave + sd * .25, .95, a, .5, 6.45, .8, { col: conc, us: .25 });
-    cavern(e, A, { wl: () => w0, wr: () => w1, openLeft: tf.s > 0, openRight: tf.s < 0, bands: wall, ceil: [[0, top], [1, top]], ceilMat: 'conc', ceilCol: conc, ceilVs: .25, portal: [false, true], portalMat: 'conc', portalCol: rgb(0xb7b2a6) });
-    const n = Math.floor((a1 - a0) / step);
-    for (let i = 0; i <= n; i++) {
-      const a = a0 + (a1 - a0 - n * step) / 2 + i * step; for (let k = 0; k + 1 < sup.length; k++) haunch(e, a, sup[k], sup[k + 1], top, 1.55, .62, .5, conc);
-      for (const p of P) { if (a < p.a0 + .5 || a > p.a1 - .5) { const d = p.mid(clampA(p, a)); if (e.tr(a).every(t => Math.abs(t - d) > 2.3)) column(b, d, -.4, a, .38, top - 1.1, conc); continue; } const d = p.mid(a); column(b, d, p.h, a, .38, top - 2.3 - p.h, conc, 'conc', q < 1 ? 8 : q < 2 || Math.abs(d) > 24 ? 10 : 18); b.add('conc', capital, d, top - 2.3, a, { sc: [.38, .8, .38], col: conc }); b.box('paint', d, p.h, a, .84, .14, .84, { col: rgb(0x8f8b83) }); p.busy.push({ a0: a - .5, a1: a + .5, d0: d - .5, d1: d + .5 }); }
-      if (i < n) for (let k = 0; k + 1 < sup.length; k++) { const s = sup[k + 1] - sup[k]; if (s < 6) continue; const nn = s > 12 ? 2 : 1; for (let z = 0; z < nn; z++) { const d = sup[k] + s * (nn === 1 ? .5 : .3 + z * .4), c = a + step / 2, W = 3, H = .5; // roof light: coffer frame and glowing glass
-          for (const [x, zz, ww, ll] of [[-W / 2, 0, .16, W], [W / 2, 0, .16, W], [0, -W / 2, W, .16], [0, W / 2, W, .16]]) b.box('conc', d + x, top - H, c + zz, ww, H, ll, { col: conc }); b.panel('paint', d, top - .03, c, W - .1, W - .1, 'D', { col: rgb(0xe9f3fa), lit: 1.55 }); if (q) for (const x of [-.5, .5]) { b.box('paint', d + x, top - .1, c, .06, .07, W, { col: C.dark }); b.box('paint', d, top - .1, c + x, W, .07, .06, { col: C.dark }); } } }
-      if (i < n && q) for (let k = 0; k + 1 < sup.length; k++) b.box('conc', (sup[k] + sup[k + 1]) / 2, top - .34, a + step / 2, .22, .34, step - .5, { col: conc, us: .25 });
-    }
-    // concourse bridge over the north end with stairs, escalators and gates
-    const c = (m0 + m1) / 2, o0 = a0 + (a1 - a0 - n * step) / 2, cl = o0 + (Math.round((c - o0) / step - .5) + .5) * step, L = w1 - w0, s = -tf.s as 1 | -1, edge = s > 0 ? m1 : m0, fl = mz + .5; b.sweep('conc', () => Array.from({ length: 25 }, (_, i) => [w1 - (L * i) / 24, mz]), m0, m1, { col: rgb(0xc4bfb4) }); b.sweep('gran', () => Array.from({ length: 25 }, (_, i) => [w0 + (L * i) / 24, fl, i * L / 24 * .4]), m0, m1, { col: rgb(0xb9b4aa), vs: .4 });
-    for (const x of [m0, m1]) { b.box('conc', (w0 + w1) / 2, mz - .5, x, L, 1.05, .3, { col: rgb(0xbdb8ac), us: .25 }); b.panel('glass', (w0 + w1) / 2, fl + .6, x, L, 1.05, 'B', { col: C.glass }); b.box('paint', (w0 + w1) / 2, fl + 1.12, x, L, .07, .1, { col: C.steel }); for (let d = w0 + 1; d < w1; d += 2.4) b.box('paint', d, fl, x, .05, 1.12, .07, { col: C.steel }); }
-    for (const p of P) { const run = (fl - p.h) * 1.75, foot = edge + s * run, w = p.w > 6 ? 1.5 : 1.2, x = p.w > 6.4 ? 1.22 : p.w > 6 ? .95 : .72; stairs(b, p.mid(foot) - x, foot, s > 0 ? -1 : 1, p.h, fl, w, { glass: true }); stairs(b, p.mid(foot) + x, foot, s > 0 ? -1 : 1, p.h, fl, w * .72, { glass: true, col: rgb(0x55595c) }); p.busy.push({ a0: Math.min(edge, foot) - .8, a1: Math.max(edge, foot) + .8, d0: p.mid(foot) - 1.9, d1: p.mid(foot) + 1.9 }); lift(b, p.mid(cl), cl, p.h, fl + 2.6, s > 0 ? 'F' : 'B', C.dark, 1.9, 2.1); p.busy.push({ a0: cl - 1.5, a1: cl + 1.5, d0: p.mid(cl) - 1.2, d1: p.mid(cl) + 1.2 }); for (const z of [-.25, .25]) for (let a = m0 + 2; a < m1 - 2; a += 4) b.box('paint', p.mid(a) + z * p.w, mz - .1, a, .14, .08, 1.4, { col: [1, 1, .97], lit: 2.6 }); signBox(b, p.mid(edge), mz - .85, edge + s * .22, 2.6, .59, 'B', U.exit, { back: U.exit, lit: 1 }); e.covers.push({ p, a0: Math.max(m0, p.a0), a1: Math.min(m1, p.a1), y: mz }); }
-    gates(b, (w0 + w1) / 2, fl, c, 12, C.steel);
-    for (const p of P) { const x0 = Math.max(a0, p.a0) + 4, x1 = s > 0 ? Math.min(a1, p.a1) - 4 : Math.min(a1, p.a1) - 4; e.covers.push({ p, a0: s > 0 ? edge + 13 : x0, a1: s > 0 ? x1 : edge - 13, y: 5.5 }); void x1; }
-    // open south front: deep concrete fascia over the tracks
-    const f = tf.s > 0 ? a0 : a1; b.box('conc', (w0 + w1) / 2, 8.4, f - tf.s * .3, L + 1, 4.2, .6, { col: conc, us: .25 }); e.shell = [a0, a1];
-  },
+  pinar,
+  atocha: atochaCercanias,
   /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
   recoletos(e) {
     const { b, q } = e, wh = rgb(0xecebe6); b.ambient = .24; const [a0, a1] = e.tf.ra([-110, 110]), B = bounds(e), W = (a: number, t: number) => B.wl(a) + (B.wr(a) - B.wl(a)) * t, prof = arcC(18, 3.75, 7.9, .75), yv = (t: number) => 3.75 + 4.15 * Math.sin(Math.PI * t) ** .75;

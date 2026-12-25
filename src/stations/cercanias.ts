@@ -11,12 +11,13 @@ import { building } from './cercanias/arch';
 import { viaNo, type Env, crowdSpots, furnish, lampPosts, seated } from './cercanias/furnish';
 import { BESPOKE, overBuilding, roadBridge } from './cercanias/bespoke';
 import { Crowd } from './cercanias/people';
+import { Standing } from '../trains/standing';
 
 /** Areas the station's own buildings occupy, [s0, s1, d0, d1] in route metres: keep generic scenery out of them. */
 export function cercaniasClear(name: string, route: string, s: number): [number, number, number, number][] {
   const cfg = cfgFor(name), tf = new Tf(name, route), out: [number, number, number, number][] = [];
   for (const x of [...(cfg.bldgs ?? []), ...(cfg.over ?? [])]) { const a = tf.ra(x.a), d = tf.rd(x.d); out.push([s + a[0] - 1, s + a[1] + 1, d[0] - 1, d[1] + 1]); }
-  for (const [n, a, d] of [['El Pozo', [-41, 23], [-29, -5]], ['Príncipe Pío', [-196, 119], [25, 91]], ['Atocha', [-132, 145], [-68, 18]], ['Chamartín-Clara Campoamor', [-434, 270], [-130, 125]], ['Delicias', [-137, -68], [-12, 11]]] as [string, [number, number], [number, number]][]) if (n === name) { const A = tf.ra(a), D = tf.rd(d); out.push([s + A[0], s + A[1], D[0], D[1]]); }
+  for (const [n, a, d] of [['Pinar de Las Rozas', [-104, 64], [18, 49]], ['El Pozo', [-41, 23], [-29, -5]], ['Príncipe Pío', [-196, 119], [25, 91]], ['Atocha', [-132, 145], [-68, 18]], ['Chamartín-Clara Campoamor', [-434, 270], [-130, 125]], ['Delicias', [-137, -68], [-12, 11]]] as [string, [number, number], [number, number]][]) if (n === name) { const A = tf.ra(a), D = tf.rd(d); out.push([s + A[0], s + A[1], D[0], D[1]]); }
   return out;
 }
 /** Notices for curved platforms: a plate for the paving above, a board below. */
@@ -45,7 +46,7 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   const rects = st.plats.map(p => [p[0] - S, p[1] - S, p[2], p[3]] as PlatformRect), add = (a: [number, number], d: [number, number]) => { const m = (d[0] + d[1]) / 2; if (Math.abs(m) < 64 && !rects.some(p => Math.min(p[1], a[1]) - Math.max(p[0], a[0]) > 20 && m > p[2] - 1.2 && m < p[3] + 1.2)) rects.push([a[0], a[1], d[0], d[1]]); };
   for (const x of cfg.extra ?? []) add(tf.ra([x[0], x[1]]), tf.rd([x[2], x[3]]));
   if (cfg.infer) { const T = tr(0), [lo, hi] = tf.rd(cfg.infer), m = st.plats[0]; for (let i = 0; i + 1 < T.length; i++) { const g = T[i + 1] - T[i]; if (g > 9 && g < 17 && T[i] > lo - 1 && T[i + 1] < hi + 1) add([m[0] - S, m[1] - S], [T[i] + 1.65, T[i + 1] - 1.65]); } }
-  const plats = layout(rects, tr, h, a => sp.bend(a)), e: Env = { b, c, cfg, tf, plats, tr, q, r, ug, ground: (d, a) => { const g = c.groundAt(S + a, d); return Number.isFinite(g) ? Math.max(-7, g) : -.9; }, covers: [], clear: [], solid: [], floors: [], shell: null, via: Number(platOf(codeOf(c.route, c.index), c.line.replace('-', ''), codeOf(c.route, c.index + 1))) || 0, benches: [], wall: [] };
+  const plats = layout(rects, tr, h, a => sp.bend(a)), e: Env = { b, c, cfg, tf, plats, tr, q, r, ug, ground: (d, a) => { const g = c.groundAt(S + a, d); return Number.isFinite(g) ? Math.max(-7, g) : -.9; }, yard: [], covers: [], clear: [], solid: [], floors: [], shell: null, via: Number(platOf(codeOf(c.route, c.index), c.line.replace('-', ''), codeOf(c.route, c.index + 1))) || 0, benches: [], wall: [] };
   b.indoor = ug; const near = (d: number, a: number, tol = 2.6): Plat | undefined => { let best: Plat | undefined, bd = tol; for (const p of plats) { if (a < p.a0 - 2 || a > p.a1 + 2) continue; const x = Math.max(p.L(a) - d, d - p.R(a), 0); if (x < bd) { bd = x; best = p; } } return best; };
   // structure first, so that its lamps light everything built later
   if (!ug) b.ambient = .16; if (cfg.bespoke) BESPOKE[cfg.bespoke](e); if (!ug) b.ambient = .16;
@@ -70,13 +71,14 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   for (const p of plats) buildSlab(b, p, { ramp: !ug, pave: ug ? 'gran' : 'pave', tint: cfg.pave ?? [.755, .72, .655] }, e.ground);
   plats.forEach((p, i) => furnish(e, p, i)); const spots = [...crowdSpots(e), ...seated(e, q > 1 ? 11 : q ? 7 : 3)];
   const u: Uniforms = { uNight: { value: 0 }, uTime: { value: 0 } }, atlas = signAtlas(c, cfg.lines, q > 1 ? 2 : q ? 1 : .5), own = [...tr(0)].sort((x, y) => x - y), board = new Board(c, q > 1 ? 1.5 : 1, String(viaNo(own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0), own, tf.s, e.via))), mats = makeMaterials(u, atlas, board.tex, q > 1), gapTex = b.parts.has('gap') ? gapTexture() : null, gapMat = gapTex && bake(new THREE.MeshStandardMaterial({ map: gapTex, vertexColors: true, roughness: .5 }), u), group = new THREE.Group(); group.name = st.name;
-  const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap']); for (const m of b.meshes(k => (k === 'gap' ? gapMat : mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
-  const crowd = new Crowd(sp, spots, u, r, q, ug); group.add(...crowd.meshes, ...crowd.blobs); if (ug) crowd.meshes.forEach(m => (m.castShadow = false));
+  const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap', 'vfl', 'vsg']); const own2 = e.own?.(u) ?? {}; for (const m of b.meshes(k => (k === 'gap' ? gapMat : own2[k] ?? mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
+  const yard = e.yard.length ? new Standing(e.yard, sp, c.quality, u.uNight) : null; if (yard) group.add(yard.group);
+  const roofed = ug && b.inside ? (a: number) => b.inside!(a, 2) : ug, crowd = new Crowd(sp, spots, u, r, q, roofed), folk = e.folk?.length ? new Crowd(sp, e.folk, u, r, Math.min(q, 1), roofed) : null; for (const w of [crowd, folk]) if (w) { group.add(...w.meshes, ...w.blobs); if (ug) w.meshes.forEach(m => (m.castShadow = false)); }
   if (!ug) group.userData.floors = e.floors.map(f => { const o = [0, 0, 0, 0, 0], P: [number, number][] = [], n = Math.max(1, Math.ceil((f.a1 - f.a0) / 2)); for (const [g, dir] of [[f.lo, 1], [f.hi, -1]] as const) for (let i = 0; i <= n; i++) { const a = dir > 0 ? f.a0 + (f.a1 - f.a0) * i / n : f.a1 - (f.a1 - f.a0) * i / n; sp.at(g(a), 0, a, o); P.push([o[0], o[2]]); } return P; });
-  group.userData.clear = cercaniasClear(st.name, c.route, S); group.userData.stats = { tris: b.tris(), people: spots.length };
+  group.userData.clear = cercaniasClear(st.name, c.route, S); group.userData.stats = { tris: b.tris(), people: spots.length + (e.folk?.length ?? 0) };
   return {
     group, shell: e.shell ? [S + e.shell[0], S + e.shell[1]] : null,
-    update(dt, o) { u.uTime.value = (u.uTime.value + dt) % 3600; u.uNight.value = o.night; board.set(o.clock, o.eta); crowd.update(dt, o.open, Math.abs(o.trainS - S) > 260, r); },
-    dispose() { for (const m of group.children) (m as THREE.Mesh).geometry?.dispose(); crowd.dispose(); mats.dispose(); atlas.dispose(); board.tex.dispose(); gapTex?.dispose(); gapMat?.dispose(); group.clear(); },
+    update(dt, o) { u.uTime.value = (u.uTime.value + dt) % 3600; u.uNight.value = o.night; yard?.update(); board.set(o.clock, o.eta); crowd.update(dt, o.open, Math.abs(o.trainS - S) > 260, r); folk?.update(dt, o.open, Math.abs(o.trainS - S) > 260, r); },
+    dispose() { yard?.dispose(); for (const m of group.children) (m as THREE.Mesh).geometry?.dispose(); crowd.dispose(); folk?.dispose(); mats.dispose(); atlas.dispose(); board.tex.dispose(); gapTex?.dispose(); gapMat?.dispose(); for (const m of Object.values(own2)) m.dispose(); group.clear(); },
   };
 }

@@ -157,12 +157,18 @@ export class Builder {
       g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.uv), 2));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(p.c), 3, true)); g.setAttribute('lit', new THREE.BufferAttribute(new Float32Array(p.l), 1));
       g.setIndex(p.nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(p.i), 1) : new THREE.BufferAttribute(new Uint16Array(p.i), 1)); g.computeBoundingSphere();
-      const me = new THREE.Mesh(g, m); me.name = k; me.castShadow = shadow(k); me.receiveShadow = true; me.matrixAutoUpdate = false; out.push(me);
+      for (const x of p.i.length > 90000 ? slices(g, p.i, 60) : [g]) { const me = new THREE.Mesh(x, m); me.name = k; me.castShadow = shadow(k); me.receiveShadow = true; me.matrixAutoUpdate = false; out.push(me); }
     }
     return out;
   }
 }
 
+/** Cuts a big mesh into lengths of about `step` metres that share their vertices, so that the view and the shadow map skip what lies outside them. */
+function slices(g: THREE.BufferGeometry, ix: number[], step: number) {
+  const P = g.attributes.position.array, box = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute), k = box.max.x - box.min.x > box.max.z - box.min.z ? 0 : 2, cut = new Map<number, number[]>(), v = new THREE.Vector3();
+  for (let i = 0; i < ix.length; i += 3) { const c = Math.floor((P[ix[i] * 3 + k] + P[ix[i + 1] * 3 + k] + P[ix[i + 2] * 3 + k]) / 3 / step); let l = cut.get(c); if (!l) cut.set(c, (l = [])); l.push(ix[i], ix[i + 1], ix[i + 2]); }
+  return [...cut.values()].map(l => { const o = new THREE.BufferGeometry(); for (const n in g.attributes) o.setAttribute(n, g.attributes[n]); o.setIndex(P.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(l), 1) : new THREE.BufferAttribute(new Uint16Array(l), 1)); const b = new THREE.Box3(); for (const i of l) b.expandByPoint(v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); const s = b.getBoundingSphere(new THREE.Sphere()); s.radius += .5; o.boundingSphere = s; return o; });
+}
 const boxCache = new Map<string, Tmpl>();
 /** Box template with its base at y = 0. skip lists faces to omit: u d l r f b. */
 export function boxT(w: number, h: number, l: number, us = 0, skip = ''): Tmpl {

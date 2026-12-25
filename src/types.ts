@@ -86,7 +86,7 @@ export interface TrainDef { id: TrainId; name: string; perf: TrainPerf; build(q:
 
 /** [s0, s1, d0, d1]: along-track range and lateral range from the player's track centre (right positive), metres. */
 export type PlatformRect = [number, number, number, number];
-export interface StationData { name: string; s: number; ug: boolean; plats: PlatformRect[] }
+export interface StationData { name: string; s: number; ug: boolean; plats: PlatformRect[]; /** Where trains stand, when only part of the platform lies beside their track. */ halt?: [number, number] }
 
 /** Track-following frame, relative to the station's origin. */
 export interface Frame { p: THREE.Vector3; t: THREE.Vector3; r: THREE.Vector3 } // position at rail top, tangent, right

@@ -1,3 +1,5 @@
+import type * as THREE from 'three';
+import type { Uniforms } from './tex';
 import type { StationCtx } from '../../types';
 import { type Builder, type P3, type RGB, rgb } from './geo';
 import { C, K, ad, face, focus, led, nameBoard, occupied, signBox } from './kit';
@@ -5,10 +7,12 @@ import { LU, U } from './signs';
 import type { Cfg, Tf } from './config';
 import type { Hole, Plat } from './platforms';
 import type { Spot } from './people';
+import type { Stand } from '../../trains/standing';
 
 export interface Floor { a0: number; a1: number; lo(a: number): number; hi(a: number): number }
 export interface Cover { p: Plat; a0: number; a1: number; y: number }
 export interface Env {
+  /** Trains that stand in the station. */ yard: Stand[]; /** More people, drawn with lighter figures. */ folk?: Spot[]; /** Materials only this station uses, by part name. */ own?: (u: Uniforms) => Record<string, THREE.Material>;
   b: Builder; c: StationCtx; cfg: Cfg; tf: Tf; plats: Plat[]; tr(a: number): number[]; q: number; r(): number; ug: boolean; ground(d: number, a: number): number;
   /** Roofed stretches with the height things can hang from. */
   covers: Cover[]; clear: [number, number, number, number][]; solid: (Hole & { over?: boolean; /** Stands on straight axes through this point. */ at?: number })[]; /** Paved areas, where the ground must not show. */ floors: Floor[]; shell: [number, number] | null; /** Real number of the driver's track, 0 if unknown. */ via: number; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
@@ -66,7 +70,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
     if (len < 60 || e.ug && Math.abs(p.mid(a)) > 40) continue; const w = Math.min(2.9, Math.min(p.w, wAt(p, a)) - 1.9); if (w < 1.3 || occupied(p, a, 1)) continue; const d = p.island ? p.mid(a) : p.line(a) + f * (w / 2 - .1);
     for (const s of [-1, 1]) b.rbox('paint', d + s * w * .42, h, a, .08, 2.7, .08, { col: C.steel }); signBox(b, d, h + 2.35, a, w, w * .1465, 'B', U.name, { back: U.name, lit: .8 }); void dir;
   }
-  if (!e.ug) for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
+  if (!e.ug && cfg.lamp !== 'own') for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
   // stopping points and door-check monitors for the driver
   for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) for (const [t, uv] of [[51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
     if (t > p.a1 - 1 || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
@@ -139,7 +143,7 @@ export function gapWarnings(e: Env, p: Plat) {
 }
 /** Lamp posts on open stretches; must run before the slabs so their light is baked. */
 export function lampPosts(e: Env, p: Plat) {
-  if (e.ug) return; focus(e.b, p); const f = p.f, fern = e.cfg.lamp === 'fernando';
+  if (e.ug || e.cfg.lamp === 'own') return; focus(e.b, p); const f = p.f, fern = e.cfg.lamp === 'fernando';
   for (let a0 = p.a0 + 8; a0 < p.a1 - 4; a0 += e.q < 1 ? 32 : 24) {
     let a = a0; while (signAt(e, p, a, .4)) a += .5; if (cover(e, p, a) || occupied(p, a, .8) || e.shell && a > e.shell[0] && a < e.shell[1]) continue; const d = p.line(a), y = p.h;
     e.b.addLamp({ d: d + (p.island || fern ? 0 : f), y: y + (fern ? 3.6 : 5.4), a0: a, a1: a, i: fern ? 2.6 : 3.4 }); e.b.add('paint', K[fern ? 'fernando' : p.island ? 'post2' : 'post'], d, y, a, { ry: face(f) });

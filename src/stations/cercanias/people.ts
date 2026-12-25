@@ -64,13 +64,13 @@ function seated(kind: number, S: number): Tmpl {
   if (!kind) I.push({ t: boxT(.075, .15, .012), y: .7, z: -.3, rx: -.7, c: SHOE }); else I.push({ t: tube([[0, .62, -.2, .12, .07], [0, .72, -.2, .13, .08], [0, .8, -.19, .1, .04]], 8, BAG) }); return merge([...I, ...up]);
 }
 
-export interface Spot { d: number; y: number; a: number; ry: number; seat?: boolean; lit: number; /** Edge of the player's track side this person can board from. */ edge?: number }
+export interface Spot { d: number; y: number; a: number; ry: number; seat?: boolean; lit: number; /** Edge of the player's track side this person can board from. */ edge?: number; /** Keeps walking to this place and back. */ walk?: { d: number; a: number } }
 interface P { m: number; i: number; s: Spot; sc: number; w: number; sp: number; state: number; d: number; a: number; ry: number; tgt: number }
 const TOPS = [0x23303f, 0x1f2328, 0x7a2430, 0x3c5a7d, 0xb9b4a6, 0x4b5d3a, 0xd7d3c8, 0x8a8f94, 0x9b5a2c, 0x30455a, 0x5a3560, 0xc9a13b, 0x2f6d6a, 0xe4e4e2, 0xa33d34], LEGS = [0x1c222b, 0x2a3a55, 0x3d4650, 0x14161a, 0x6d6553, 0x33425c, 0x4a4034], HAIRS = [0x17120e, 0x2a1c12, 0x4a3120, 0x6b4a2a, 0x8a8580, 0xb08a4e, 0x0e0d0d], SKINS = [0xe2b393, 0xd19f7c, 0xb98363, 0x8a5a3c, 0x5c3b27, 0xecc4a7];
 /** Instanced waiting passengers with idle motion, boarding when the doors open. */
 export class Crowd {
   readonly meshes: THREE.InstancedMesh[] = []; private people: P[] = []; private wasOpen = 0; private o = [0, 0, 0, 0, 0]; private mt = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private mat: THREE.Material; private blobMat: THREE.Material | null = null; readonly blobs: THREE.InstancedMesh[] = [];
-  constructor(private sp: Space, spots: Spot[], u: Uniforms, r: () => number, q: number, indoor: boolean) {
+  constructor(private sp: Space, spots: Spot[], u: Uniforms, r: () => number, q: number, indoor: boolean | ((a: number) => boolean)) {
     const S = q > 1 ? 9 : q ? 6 : 6, std = q > 1 ? [0, 1, 2, 3, 4] : q ? [0, 1, 2] : [2], sit = q > 1 ? [0, 1] : [0], kinds: Tmpl[] = [...std.map(k => stand(k, S)), ...sit.map(k => seated(k, S))], by: Spot[][] = kinds.map(() => []); for (const s of spots) by[s.seat ? std.length + Math.floor(r() * sit.length) : Math.floor(r() * std.length)].push(s);
     if (q) this.blobMat = new THREE.MeshBasicMaterial({ map: T.blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mat = bake(new THREE.MeshStandardMaterial({ roughness: .85 }), u, s => {
@@ -87,7 +87,7 @@ if(sw>.01){float g=sin(uTime*7.5+ph)*.42*sw;if(position.y<.86&&part.r<.5)transfo
     kinds.forEach((t, m) => {
       const L = by[m]; if (!L.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(t.c, 3)); g.setIndex(t.i);
       const im = new THREE.InstancedMesh(g, this.mat, L.length), n = L.length, col = (h: number, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; }, A = { iTop: new Float32Array(n * 3), iLeg: new Float32Array(n * 3), iSkin: new Float32Array(n * 3), iHair: new Float32Array(n * 3) }, an = new Float32Array(n * 2), li = new Float32Array(n), pick = (a: number[]) => a[Math.floor(r() * a.length)];
-      L.forEach((s, i) => { const k = .8 + r() * .4; A.iTop.set(col(pick(TOPS), k), i * 3); A.iLeg.set(col(pick(LEGS), k), i * 3); const sk = Math.floor(r() * SKINS.length), dark = sk === 3 || sk === 4; A.iSkin.set(col(SKINS[sk]), i * 3); A.iHair.set(col(dark ? HAIRS[r() < .15 ? 4 : r() < .5 ? 0 : 6] : pick(HAIRS)), i * 3); an[i * 2] = r(); li[i] = indoor ? -s.lit : s.lit; const p: P = { m: this.meshes.length, i, s, sc: .9 + r() * .15, w: .92 + r() * .2, sp: .9 + r() * .5, state: 0, d: s.d, a: s.a, ry: s.ry, tgt: s.a }; this.people.push(p); });
+      L.forEach((s, i) => { const k = .8 + r() * .4; A.iTop.set(col(pick(TOPS), k), i * 3); A.iLeg.set(col(pick(LEGS), k), i * 3); const sk = Math.floor(r() * SKINS.length), dark = sk === 3 || sk === 4; A.iSkin.set(col(SKINS[sk]), i * 3); A.iHair.set(col(dark ? HAIRS[r() < .15 ? 4 : r() < .5 ? 0 : 6] : pick(HAIRS)), i * 3); an[i * 2] = r(); li[i] = (typeof indoor === 'function' ? indoor(s.a) : indoor) ? -s.lit : s.lit; if (s.walk) an[i * 2 + 1] = .8; const p: P = { m: this.meshes.length, i, s, sc: .9 + r() * .15, w: .92 + r() * .2, sp: .9 + r() * .5, state: s.walk ? 3 : 0, d: s.d, a: s.a, ry: s.ry, tgt: s.walk ? r() * 200 : s.a }; this.people.push(p); });
       for (const k in A) g.setAttribute(k, new THREE.InstancedBufferAttribute(A[k as keyof typeof A], 3)); const at = new THREE.InstancedBufferAttribute(an, 2); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iAnim', at); g.setAttribute('lit', new THREE.InstancedBufferAttribute(li, 1)); im.castShadow = true; im.frustumCulled = false; im.name = 'people'; this.meshes.push(im);
       if (this.blobMat) { const pl = new THREE.PlaneGeometry(.95, .85); pl.rotateX(-Math.PI / 2); pl.translate(0, .012, m >= std.length ? -.15 : 0); const bm = new THREE.InstancedMesh(pl, this.blobMat, n); bm.instanceMatrix = im.instanceMatrix; bm.frustumCulled = false; this.blobs.push(bm); }
     });
@@ -101,7 +101,8 @@ if(sw>.01){float g=sin(uTime*7.5+ph)*.42*sw;if(position.y<.86&&part.r<.5)transfo
     if (open > .5 && this.wasOpen <= .5) for (const p of this.people) if (p.state === 0 && p.s.edge !== undefined && Math.abs(p.a) < 52 && Math.abs(p.d - p.s.edge) < 7 && r() < .75) { p.state = 1; p.tgt = Math.round((p.a - 3) / 6.5) * 6.5 + 3 + (r() - .5); this.walk(p, 1); }
     this.wasOpen = open;
     for (const p of this.people) {
-      if (p.state === 1) {
+      if (p.state === 3) { const w = p.s.walk!, x = w.d - p.s.d, z = w.a - p.s.a, l = Math.hypot(x, z) || 1; p.tgt = (p.tgt + p.sp * dt) % (2 * l); const f = p.tgt < l, k = (f ? p.tgt : 2 * l - p.tgt) / l; p.d = p.s.d + x * k; p.a = p.s.a + z * k; p.ry = f ? Math.atan2(-x, z) : Math.atan2(x, -z); this.place(p, 1); }
+      else if (p.state === 1) {
         const e = p.s.edge!, dir = Math.sign(e - p.s.d), near = Math.abs(p.a - p.tgt) < 1.2, gd = (near ? e + dir * .7 : e - dir * .9) - p.d, ga = p.tgt - p.a, l = Math.hypot(gd, ga), st = Math.min(l, p.sp * dt);
         if (open < .3 && dir * (e - p.d) > .5) { p.state = 0; this.walk(p, 0); continue; }
         if (l < .06 || (dir * (p.d - e) > .55)) { p.state = 2; this.walk(p, 0); this.place(p, 0); continue; } p.d += (gd / l) * st; p.a += (ga / l) * st; p.ry = Math.atan2(-gd, ga); this.place(p, 1);

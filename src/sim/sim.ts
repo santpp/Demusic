@@ -24,7 +24,7 @@ export class Sim {
     this.t0 = clock - base[start]; this.time = clock;
     this.stops = route.stations.map((st, i) => {
       const adj = [...st.plats].sort((a, b) => Math.min(Math.abs(a[2]), Math.abs(a[3])) - Math.min(Math.abs(b[2]), Math.abs(b[3])))[0];
-      const mid = adj ? (adj[0] + adj[1]) / 2 : st.s, end = adj ? adj[1] - 2.5 : st.s + length / 2;
+      const on = st.halt ?? adj, mid = on ? (on[0] + on[1]) / 2 : st.s, end = on ? on[1] - 2.5 : st.s + length / 2;
       return { st, stop: Math.min(mid + length / 2, Math.max(end, mid)), side: adj && adj[2] + adj[3] < 0 ? -1 : 1, due: this.t0 + base[i] + 25, state: i < start ? 'served' : 'ahead' };
     });
     this.next = start; this.s = this.stops[start].stop;

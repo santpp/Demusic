@@ -1,6 +1,6 @@
 import { loadScreens } from './world/screens';
 import * as THREE from 'three';
-import { ATOCHA, Atocha } from './world/atocha';
+import { ATOCHA, Atocha, shade } from './world/atocha';
 import type { CabAction, CabState, Quality, RouteId, Side, TrainDef, TrainId, TrainModel } from './types';
 import { TrainAudio } from './audio/audio';
 import { Arc, feel, haptics, Motion, Press } from './feel';
@@ -67,7 +67,7 @@ export class Game {
     for (const e of sim.events()) this.event(e);
     const head = r.at(sim.s); if (head.distanceTo(this.origin) > 400) this.rebase(head); const kmh = sim.v * 3.6, tun = r.tunnel(sim.s - (this.cam === 1 ? 20 : 2)) ? 1 : 0; this.under += (tun - this.under) * Math.min(1, dt * 2.2); if (Math.abs(tun - this.under) < .003) this.under = tun;
     this.place(this.model, sim.s, () => 0, 1, Math.min(1, kmh / 70)); this.drive(dt);
-    const y = sim.sys, f = r.frame(sim.s, this.origin); { let deep = 1; for (const d of [-60, 40, 90, 140, 190, 240]) if (!r.tunnel(THREE.MathUtils.clamp(sim.s + d, 0, r.length))) deep = 0; if (this.ave && Math.hypot(head.x - ATOCHA.x, head.z - ATOCHA.z) < 260) deep = 0; this.mouth += (deep - this.mouth) * Math.min(1, dt * 3); this.sky.update(sim.time, this.under, f.p, Math.min(this.under, this.mouth)); } const dark = Math.max(this.under, this.sky.night);
+    const y = sim.sys, f = r.frame(sim.s, this.origin); { let deep = 1; for (const d of [-60, 40, 90, 140, 190, 240]) if (!r.tunnel(THREE.MathUtils.clamp(sim.s + d, 0, r.length))) deep = 0; if (this.ave && Math.hypot(head.x - ATOCHA.x, head.z - ATOCHA.z) < 260) deep = 0; this.mouth += (deep - this.mouth) * Math.min(1, dt * 3); this.sky.update(sim.time, this.under * (this.ave ? shade(head.x, head.z) : 1), f.p, Math.min(this.under, this.mouth)); } const dark = Math.max(this.under, this.sky.night);
     if (this.terrain) { this.terrain.mat.night(this.sky.night); const see = this.under < .97 || !r.tunnel(sim.s + 400) || !r.tunnel(Math.max(0, sim.s - 200)); this.terrain.group.visible = see; const c = r.at(Math.min(r.length, sim.s + 160)); this.terrain.streets.update(this.paused ? 0 : dt, c.x, c.z, this.origin, see); }
     this.puerta(dt, head);
     this.spot.position.copy(f.p).add(new V3(0, 1.4, 0)).addScaledVector(f.t, .6); this.spot.target.position.copy(r.frame(Math.min(r.length, sim.s + 70), this.origin).p); this.spot.intensity = y.battery ? Math.max(dark, this.sky.rain * .25 * (1 - this.under)) * [0, 55, 190][y.head] : 0;
@@ -155,10 +155,10 @@ export class Game {
   private puerta(dt: number, head: THREE.Vector3) {
     if (!this.terrain || !this.rail) return; const d = Math.hypot(head.x - ATOCHA.x, head.z - ATOCHA.z), R = this.quality === 'low' ? 1500 : 3000;
     if (d < R && !this.aveOn) { this.aveOn = true; const g = new Set<string>(), put = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) g.add(`${Math.round(x / 1.1) + a},${Math.round(z / 1.1) + b}`); }, line = (ax: number, az: number, bx: number, bz: number) => { if (Math.hypot(ax - ATOCHA.x, az - ATOCHA.z) > 4000) return; const n = Math.ceil(Math.hypot(bx - ax, bz - az)) || 1; for (let i = 0; i <= n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); }; for (let i = 0; i + 1 < this.route.n; i++) line(this.route.X[i], this.route.Z[i], this.route.X[i + 1], this.route.Z[i + 1]); for (const t of this.rail.nb) for (let i = 0; i + 1 < t.pts.length; i++) line(t.pts[i].x, t.pts[i].z, t.pts[i + 1].x, t.pts[i + 1].z);
-      void Atocha.load(this.quality, this.terrain.mat.city, (x, z) => g.has(`${Math.round(x / 1.1)},${Math.round(z / 1.1)}`)).then(a => { if (!this.aveOn || !this.terrain) { a.dispose(); return; } this.ave = a; this.scene.add(a.group); }).catch(() => { /* the line runs without it */ }); }
+      void Atocha.load(this.quality, this.terrain, (x, z) => g.has(`${Math.round(x / 1.1)},${Math.round(z / 1.1)}`)).then(a => { if (!this.aveOn || !this.terrain) { a.dispose(); return; } this.ave = a; this.scene.add(a.group); }).catch(() => { /* the line runs without it */ }); }
     if (d > R + 500 && this.aveOn) { this.aveOn = false; this.ave?.dispose(); this.ave = undefined; }
     if (this.terrain) { const H = this.terrain.mat.hall.value, g = this.ave?.group.position; if (g) H.set(g.x, g.y, g.z, 1); else H.w = 0; }
-    this.ave?.update(this.paused ? 0 : dt, this.sim.time, this.origin, this.sky.night, this.under, d);
+    this.ave?.update(this.paused ? 0 : dt, this.sim.time, this.origin, this.sky.night, this.under * shade(head.x, head.z), d);
   }
   dispose() { this.ave?.dispose(); this.aveOn = false; cancelAnimationFrame(this.raf); haptics.stop(); this.arc?.dispose(); removeEventListener('resize', this.resize); this.audio?.dispose(); this.rail?.dispose(); this.terrain?.dispose(); this.model?.dispose(); this.traffic?.m.dispose(); this.sky?.dispose(); this.post?.dispose(); this.rain?.dispose(); this.renderer.dispose(); }
 }
