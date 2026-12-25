@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+// Sunlight that only grazes a wall fades out, or its own shadow would draw stripes on it.
+THREE.ShaderChunk.lights_physical_pars_fragment = THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL *= smoothstep( .01, .2, dotNL );');
+
 import type { Quality } from '../types';
 const lerp = THREE.MathUtils.lerp, sm = THREE.MathUtils.smoothstep;
 /** Sky dome, sun, ambient light and fog for a clock time, faded out in tunnels. */

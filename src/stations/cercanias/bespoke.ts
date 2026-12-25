@@ -6,6 +6,7 @@ import { type Env, gates } from './furnish';
 import type { Plat } from './platforms';
 import { principepio } from './principepio';
 import { chamartin } from './chamartin';
+import { vallecas } from './vallecas';
 
 const clampA = (p: Plat, a: number) => Math.max(p.a0, Math.min(p.a1, a));
 /** Outer limits of the station from platforms and tracks near the centre. */
@@ -129,6 +130,7 @@ export const BESPOKE: Record<string, Fn> = {
   /** A plain upright stone beside the building. */
   memorial(e) { const { b, tf } = e; b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 1.1, 3.4, .5, { col: rgb(0xb9b5ab), us: .5 }); b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 3, .5, 2.4, { col: rgb(0xa5a199), us: .5 }); },
   chamartin,
+  vallecas,
   pio: principepio,
 };
 const ring = latheT([[.43, 0], [.45, .01], [.45, .2], [.43, .21]], 20), pole = latheT([[.16, 0], [.16, .02], [.12, .03], [.12, 1]], 12);
