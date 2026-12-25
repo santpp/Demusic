@@ -33,7 +33,7 @@ export function torrejon(e: Env) {
     // ---- north side: staff house and car park by the end of the footbridge
     w.bld({ a: [-46.6, -27.2], d: [-39.4, -16.4], y0: 0, h: 7.2, floors: 2, wall: 'brick', tint: [1, .9, .82], base: rgb(0xb9b3a6), trim: CREAM, roof: 'hip', roofCol: rgb(0xa9583c), rise: 2.6, win: 'grid' });
     sign(['S', -16.3, 5.1, -36.9, 7.4, .55], V.name, .5); w.sheet('wsl', [-56, -24], [-16.2, -12.6], rgb(0xc9c2b4), .55, { up: .06 }); w.sheet('wsl', [-60, -48], [-42, -12.6], rgb(0xc9c2b4), .55, { up: .06 });
-    w.fence([-5.2, -96], [-5.2, -64], 2, WINE); w.fence([-5.2, -48], [-5.2, 66], 2, WINE); if (q) for (let a = -92; a < 64; a += 3.1) if (a < -66 || a > -46) plant('bush', -6.6 - (a % 2) * .2, G(-6.6, a), a, a % 5 > 2 ? P.leaf : P.olive, [1.1, .8 + (Math.abs(Math.round(a)) % 4) * .12, 1.5]);
+    w.fence([-5.2, -96], [-5.2, -64], 2, WINE); w.fence([-5.2, -48], [-5.2, 66], 2, WINE); if (q) for (let a = -92; a < 64; a += 3.1) if ((a < -66 || a > -46) && a < 58) plant('bush', -6.6 - (a % 2) * .2, G(-6.6, a), a, a % 5 > 2 ? P.leaf : P.olive, [.85, .75 + (Math.abs(Math.round(a)) % 4) * .1, 1.5]);
     for (const a of [-54, -26, -8]) w.tree(-12.4 - (a === -54 ? 9 : 0), a, .95); w.totem(-15, -50.6, undefined, 5.6); w.board(-17, -49, 'N', V.map); w.racks(-14.2, -44, 5); w.lamp(-13.2, -47, undefined, 5.4); w.lamp(-13.2, -24, undefined, 5.4); w.bench(-14.6, -31, 1);
     if (q) for (const [a, d] of [[14, -14], [24, -17], [30, -10], [6, -24], [-14, -24], [-6, -31], [2, -11], [19, -9]] as const) plant('tree', d, G(d, a), a, P.leaf, .8 + (a & 3) * .08);
     // equipment cabin of the railway in the angle of the branch line
