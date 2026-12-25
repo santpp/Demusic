@@ -16,6 +16,9 @@ import { villalba } from './villalba';
 import { lasRozas } from './lasrozas';
 import { majadahonda } from './majadahonda';
 import { lasMatas } from './lasmatas';
+import { torrelodones } from './torrelodones';
+import { galapagar } from './galapagar';
+import { mirasierra } from './mirasierra';
 import { mendezAlvaro } from './mendezalvaro';
 import { alcala } from './alcala';
 import { torrejon } from './torrejon';
@@ -27,6 +30,8 @@ import { garena } from './garena';
 import { soto } from './soto';
 import { pozo } from './pozo';
 import { asamblea } from './asamblea';
+import { recoletos } from './recoletos';
+import { piramides } from './piramides';
 import { nuevosMinisterios } from './nuevosministerios';
 import { delicias } from './delicias';
 
@@ -70,28 +75,14 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, majadahonda, lasMatas, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, sanFernando, garena, soto, pozo,
+  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, majadahonda, lasMatas, torrelodones, galapagar, mirasierra, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, sanFernando, garena, soto, pozo,
   atocha: atochaCercanias,
-  /** Broad shallow vault over two tracks and wide side platforms, white panels and pale aluminium ceiling trays. */
-  recoletos(e) {
-    const { b, q } = e, wh = rgb(0xecebe6); b.ambient = .24; const [a0, a1] = e.tf.ra([-110, 110]), B = bounds(e), W = (a: number, t: number) => B.wl(a) + (B.wr(a) - B.wl(a)) * t, prof = arcC(18, 3.75, 7.9, .75), yv = (t: number) => 3.75 + 4.15 * Math.sin(Math.PI * t) ** .75;
-    for (const p of e.plats) { const f = p.f; lightLine(b, a => (f < 0 ? p.L(a) + 1.5 : p.R(a) - 1.5), 4.62, a0, a1, .22, 2.7, null); lightLine(b, a => p.line(a) + f * 1.2, 3.9, a0, a1, .16, 1.5, [2.4, 1.2]); }
-    cavern(e, [-110, 110], { bands: [{ y0: 2.95, y1: 3.8, m: 'paint', col: rgb(0x6d757b) }, { y0: 0, y1: 2.95, m: 'panel', col: wh, vs: .42 }, { y0: -.5, y1: 0, m: 'conc', col: C.grey }], ceil: prof, ceilMat: 'panel', ceilCol: wh, ceilVs: .42, smooth: true, portal: [true, true], portalCol: rgb(0x9d9a93) });
-    for (let a = a0 + 5; a < a1; a += q < 1 ? 20 : 10) for (let i = 0; i < 18; i++) { const t0 = i / 18, t1 = (i + 1) / 18; b.beam('paint', [W(a, t0), yv(t0) - .07, a], [W(a, t1), yv(t1) - .07, a], .3, .16, { col: rgb(0xd5d5d0) }); }
-    for (const p of e.plats) { const f = p.f, ed = (a: number) => (f < 0 ? p.L(a) + .75 : p.R(a) - .75), bk = (a: number) => (f < 0 ? Math.min(p.R(a) - .4, p.L(a) + 8) : Math.max(p.L(a) + .4, p.R(a) - 8)); // suspended trays over the platform
-      b.sweep('slat', a => { const x = ed(a), y = bk(a), m: [number, number][] = [[x, 4.7], [x + (y - x) * .5, 4.35], [y, 4.0]]; return f < 0 ? m.reverse() : m; }, p.a0, p.a1, { col: rgb(0xe8eae8), vs: .8 }); b.sweep('slat', a => { const x = ed(a), y = bk(a), m: [number, number][] = [[x, 4.78], [y, 4.08]]; return f < 0 ? m : m.reverse(); }, p.a0, p.a1, { col: rgb(0xb9bcba), vs: .8 }); b.sweep('paint', a => { const x = ed(a); return f < 0 ? [[x, 4.6], [x, 4.86]] : [[x, 4.86], [x, 4.6]]; }, p.a0, p.a1, { col: rgb(0xd0d3d2) }); e.covers.push({ p, a0: p.a0, a1: p.a1, y: 4.25 }); }
-    wallDecor(e, 2.55);
-  },
+  recoletos,
   nm: nuevosMinisterios,
   asamblea,
-  piramides(e) { pasillo(e, [-95, 95], true, true); },
+  piramides,
   /** Covered at the Pirámides end, then open to the sky. */
   delicias,
-  /** Platforms in a cutting, partly below the street-level building: plain light panel walls behind them. */
-  mirasierra(e) {
-    const { b, tf } = e, [a0, a1] = tf.ra([-124, -19]); for (const p of e.plats) { if (p.island) continue; const f = p.f, W = (a: number) => (f < 0 ? p.R(a) + .02 : p.L(a) - .02), x0 = Math.max(a0, p.a0), x1 = Math.min(a1, p.a1), sw = (m: string, y0: number, y1: number, col: RGB, o = 0) => b.sweep(m, a => { const d = W(a) + f * o; return f < 0 ? [[d, y0], [d, y1]] : [[d, y1], [d, y0]]; }, x0, x1, { col, wall: true, vs: .42 }); void 0;
-      b.addLamp({ d: p.line(0), y: 4.4, a0: x0, a1: x1, i: 1.2 }); sw('panel', p.h, 3.9, rgb(0xe4e5e2)); sw('paint', 3.0, 3.18, C.blue, .02); b.sweep('conc', a => { const d = W(a); return f < 0 ? [[d - .08, 3.9], [d - .08, 4.05], [d + .3, 4.05], [d + .3, -1]] : [[d - .3, -1], [d - .3, 4.05], [d + .08, 4.05], [d + .08, 3.9]]; }, x0, x1, { col: rgb(0xb8b4aa), vs: .25 }); e.solid.push({ a0: x0, a1: x1, d0: W(0) - .5, d1: W(0) + .5 }); }
-  },
   /** Large inclined steel roof over the building and the platform beside it. */
   /** A plain upright stone beside the building. */
   memorial(e) { const { b, tf } = e; b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 1.1, 3.4, .5, { col: rgb(0xb9b5ab), us: .5 }); b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 3, .5, 2.4, { col: rgb(0xa5a199), us: .5 }); },
@@ -100,14 +91,4 @@ export const BESPOKE: Record<string, Fn> = {
   pio: principepio,
 };
 const pole = latheT([[.16, 0], [.16, .02], [.12, .03], [.12, 1]], 12);
-/** Suspended lighting trays above side platforms. */
-function trays(e: Env) { for (const p of e.plats) { const f = p.f, a0 = p.a0, a1 = p.a1; e.b.sweep('slat', a => (f < 0 ? [[Math.min(p.R(a), p.L(a) + 3.6), 4.6], [p.L(a) + .7, 4.6]] : [[p.R(a) - .7, 4.6], [Math.max(p.L(a), p.R(a) - 3.6), 4.6]]), a0, a1, { col: rgb(0xe6e8e6), vs: 1 }); e.b.sweep('paint', a => { const d = f < 0 ? p.L(a) + .7 : p.R(a) - .7; return f < 0 ? [[d, 4.5], [d, 4.95]] : [[d, 4.95], [d, 4.5]]; }, a0, a1, { col: C.steel }); } }
-/** Stations of the Pasillo Verde line: concrete box with tiled walls and a green band. */
-function pasillo(e: Env, r: [number, number], lo: boolean, hi: boolean) {
-  const { b, tf } = e, y = 7, [a0, a1] = tf.ra(r); b.ambient = .26; if (!e.ug) b.inside = (a, h) => a > a0 && a < a1 && h < y + .05;
-  for (const p of e.plats) { const x0 = Math.max(a0, p.a0), x1 = Math.min(a1, p.a1); lightLine(b, a => p.mid(a), 4.55, x0, x1, .24, 2.7, [2.4, .9]); e.covers.push({ p, a0: x0, a1: x1, y: 4.6 }); }
-  cavern(e, r, { bands: [{ y0: 3.5, y1: y, m: 'conc', col: rgb(0xb9b6ac) }, { y0: 3.05, y1: 3.5, m: 'paint', col: C.green }, { y0: 0, y1: 3.05, m: 'tile', col: rgb(0xeee7d6), vs: .5 }, { y0: -.5, y1: 0, m: 'conc', col: C.grey }], ceil: [[0, y], [1, y]], ceilMat: 'conc', ceilCol: rgb(0xaeaba2), portal: [lo, hi] });
-  const B = bounds(e); for (let a = a0 + 3; a < a1; a += 6) { b.box('conc', (B.wl(a) + B.wr(a)) / 2, y - .65, a, B.wr(a) - B.wl(a), .65, .5, { col: rgb(0xb3b0a6), us: .25 }); for (const p of e.plats) if (a > p.a0 && a < p.a1) { const d = p.f < 0 ? p.R(a) - .14 : p.L(a) + .14; b.box('conc', d, p.h, a, .28, y - .65 - p.h, .5, { col: rgb(0xc6c2b7), us: .25 }); } }
-  if (e.ug) { trays(e); wallDecor(e, 2.4, true, [a0 + 6, 12]); }
-}
 void K; void lift;
