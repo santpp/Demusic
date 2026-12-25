@@ -4,6 +4,8 @@ import { C, CANOPY, K, ad, canopy, lift, nameBoard, signBox, stairs } from './ki
 import { U } from './signs';
 import { type Env, gates } from './furnish';
 import type { Plat } from './platforms';
+import { principepio } from './principepio';
+import { chamartin } from './chamartin';
 
 const clampA = (p: Plat, a: number) => Math.max(p.a0, Math.min(p.a1, a));
 /** Outer limits of the station from platforms and tracks near the centre. */
@@ -32,12 +34,13 @@ function haunch(e: Env, a: number, d0: number, d1: number, top: number, end: num
 export function overBuilding(e: Env, x: Bldg & { stair: number }) {
   const { b, tf } = e, [a0, a1] = tf.ra(x.a), [d0, d1] = tf.rd(x.d), y0 = x.y0!, s = (x.stair * tf.s) as 1 | -1, P = e.plats.filter(p => p.a0 < a1 + 14 && p.a1 > a0 - 14 && p.w > 2.8 && p.mid((a0 + a1) / 2) > d0 && p.mid((a0 + a1) / 2) < d1), T = e.tr((a0 + a1) / 2), was = b.inside, in0 = was;
   for (const p of P) b.addLamp({ d: p.mid((a0 + a1) / 2), y: y0 - .5, a0: a0 - 4, a1: a1 + 4, i: 3 }); b.ambient = .3; b.inside = (a, y) => (a > a0 && a < a1 && y < y0 - .02) || !!in0?.(a, y);
+  const m = (a0 + a1) / 2, sag = b.sp.sharp(a0, a1) * ((a1 - a0) / 2) ** 2 / 2; b.sp.rigid(m, () => {
   b.sweep('conc', a => { void a; const n = Math.ceil((d1 - d0) / 3); return Array.from({ length: n + 1 }, (_, i) => [d1 - ((d1 - d0) * i) / n, y0]); }, a0, a1, { col: rgb(0xd6d3ca) });
   for (let a = a0 + 3; a < a1; a += 6) { b.box('conc', (d0 + d1) / 2, y0 - .42, a, d1 - d0, .42, .45, { col: rgb(0xcac7bd), us: .25 }); }
-  const cols: number[] = [...P.map(p => p.line((a0 + a1) / 2)), d0 + .5, d1 - .5].filter(d => T.every(t => Math.abs(t - d) > 2.1));
+  const cols: number[] = [...P.map(p => p.line((a0 + a1) / 2)), d0 + .5, d1 - .5].filter(d => T.every(t => Math.abs(t - d) > 2.1 + sag * .7));
   for (let a = a0 + 3; a < a1; a += 12) for (const d of cols) { const p = P.find(q => a >= q.a0 && a <= q.a1 && d > q.L(a) && d < q.R(a)), base = p ? p.h : -.6; column(b, d, base, a, .3, y0 - .42 - base, rgb(0xc9c5bb)); p?.busy.push({ a0: a - .4, a1: a + .4, d0: d - .4, d1: d + .4 }); }
   for (const p of P) for (let a = a0 + 2; a < a1; a += 4) b.box('paint', p.mid(a), y0 - .5, a, .16, .07, 1.5, { col: [1, 1, .97], lit: 2.6 });
-  building(b, { ...x, a: [a0, a1], d: [d0, d1] });
+  building(b, { ...x, a: [a0, a1], d: [d0, d1] }); });
   const edge = s > 0 ? a1 : a0; for (const p of P) { const top = y0 + .1, run = (top - p.h) * 1.75, foot = edge + s * run, m = Math.max(p.a0 + 1, Math.min(p.a1 - 1, foot)); if (Math.abs(m - foot) > .1) continue; const d = p.island ? p.mid(foot) : p.line(foot) + p.f * .75; stairs(b, d, foot, s > 0 ? -1 : 1, p.h, top, p.w > 4.6 ? 2.2 : 1.7, { glass: true }); p.busy.push({ a0: Math.min(edge, foot) - .6, a1: Math.max(edge, foot) + .6, d0: d - 1.2, d1: d + 1.2 }); const l = edge - s * 2.2; lift(b, d, l, p.h, y0 - .02, s > 0 ? 'F' : 'B', C.steel, 1.8, 1.9); p.busy.push({ a0: l - 1.4, a1: l + 1.4, d0: d - 1.1, d1: d + 1.1 }); }
   e.solid.push({ a0, a1, d0, d1, over: true });
 }
@@ -121,31 +124,12 @@ export const BESPOKE: Record<string, Fn> = {
     b.addLamp({ d: tf.d(-7.5), y: 5, a0, a1, i: 1.8 }); b.addLamp({ d: tf.d(-16), y: 6.6, a0, a1, i: 1.6 }); b.sweep('corr', top, a0 - 1, a1 + 1, { col: blue, vs: 1 }); b.sweep('slat', bot.reverse(), a0 - 1, a1 + 1, { col: rgb(0xdfe4e6), vs: .8 });
     for (const [z, k] of [[a0 - 1, 1], [a1 + 1, 0]]) { const u: P3[] = [[top[0][0], top[0][1] - .3, z], [top[2][0], top[2][1] - .3, z], [top[2][0], top[2][1], z], [top[0][0], top[0][1], z]]; if (k) b.quad('paint', u[0], u[1], u[2], u[3], { col: C.dark }); else b.quad('paint', u[1], u[0], u[3], u[2], { col: C.dark }); }
     for (let a = a0 + 1; a <= a1; a += q < 1 ? 12 : 6) { b.beam('paint', [tf.d(-27.6), Y(-27.6) - .2, a], [tf.d(-5.9), Y(-5.9) - .2, a], .16, .36, { col: C.steel }); for (const c of [-9.1, -20]) b.add('paint', pole, tf.d(c), c > -10 ? .68 : -.5, a, { sc: [1, Y(c) - .3 - (c > -10 ? .68 : -.5), 1], col: C.steel }); for (const p of e.plats) if (Math.abs(p.mid(a) - tf.d(-7)) < 3) p.busy.push({ a0: a - .3, a1: a + .3, d0: tf.d(-9.1) - .3, d1: tf.d(-9.1) + .3 }); b.box('paint', tf.d(-7), Y(-7) - .1, a + 2.5, .14, .08, 1.5, { col: [1, 1, 1], lit: 2.6 }); }
-    building(b, { a: tf.ra([-38, 20]), d: tf.rd([-26, -10.4]), h: 4.9, wall: 'panel', tint: rgb(0xe2e4e2), win: 'curtain', trim: C.steel, roof: 'flat', sign: true }); e.solid.push({ a0, a1, d0: Math.min(tf.d(-28), tf.d(-7)), d1: Math.max(tf.d(-28), tf.d(-7)) }); const p = e.plats.find(x => Math.abs(x.mid(0) - tf.d(-7)) < 3); if (p) e.covers.push({ p, a0, a1, y: 5 });
+    building(b, { a: tf.ra([-38, 20]), d: tf.rd([-26, -10.4]), h: 4.9, wall: 'panel', tint: rgb(0xe2e4e2), win: 'curtain', trim: C.steel, roof: 'flat', sign: true }); { const A = tf.ra([-38, 20]), D = tf.rd([-26, -10.4]); e.solid.push({ a0: A[0], a1: A[1], d0: D[0], d1: D[1] }); } const p = e.plats.find(x => Math.abs(x.mid(0) - tf.d(-7)) < 3); if (p) e.covers.push({ p, a0, a1, y: 5 });
   },
   /** A plain upright stone beside the building. */
   memorial(e) { const { b, tf } = e; b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 1.1, 3.4, .5, { col: rgb(0xb9b5ab), us: .5 }); b.box('stone', tf.d(-15.5), -.5, tf.a(-55), 3, .5, 2.4, { col: rgb(0xa5a199), us: .5 }); },
-  /** Southern half below the station building, then long open platforms with steel canopies. */
-  chamartin(e) {
-    const { b, tf, q } = e, A: [number, number] = [-236, -64], [a0, a1] = tf.ra(A), T = e.tr(0), P = e.plats.filter(p => p.w > 4), wl = Math.min(...T, ...P.map(p => p.L(0))) - 3, wr = Math.max(...T, ...P.map(p => p.R(0))) + 3, y = 7.1; b.ambient = .2;
-    b.inside = (a, h) => a > a0 && a < a1 && h < y + .01; for (const p of P) { const x0 = Math.max(a0, p.a0), x1 = Math.min(a1, p.a1); for (const t of p.w > 7 ? [.28, .72] : [.5]) lightLine(b, a => p.L(a) + p.w * t, 5.3, x0, x1, .2, 2.4, [2.4, 1.6]); if (x1 - x0 > 20) e.covers.push({ p, a0: x0, a1: x1, y: 5.3 }); }
-    cavern(e, A, { wl: () => wl, wr: () => wr, bands: [{ y0: -.5, y1: y, m: 'conc', col: rgb(0xb1ada4) }], ceil: [[0, y], [1, y]], ceilMat: 'conc', ceilCol: rgb(0xb3b0a8), portal: [true, false] }); e.shell = tf.ra([-236, -203]);
-    for (let a = a0 + 6; a < a1; a += 12) { b.box('conc', (wl + wr) / 2, y - .7, a, wr - wl, .7, .7, { col: rgb(0xaaa69d), us: .25 }); for (const p of P) if (a > p.a0 && a < p.a1) { const d = p.mid(a); column(b, d, p.h, a, .4, y - .7 - p.h, rgb(0xc5c1b8), 'conc', q < 1 ? 8 : 16); p.busy.push({ a0: a - .5, a1: a + .5, d0: d - .5, d1: d + .5 }); } }
-    building(b, { a: [a0, a1], d: [wl, wr], y0: y, h: 16.5, floors: 2, wall: 'conc', tint: rgb(0xd9d6cd), win: 'band', trim: rgb(0x8d8a83), roof: 'flat', faces: tf.s > 0 ? 'FLR' : 'BLR' }); const fr = tf.a(-64), dir = tf.s > 0 ? 'F' : 'B'; signBox(b, 0, 9, fr + tf.s * .4, 13, 1.9, dir, U.name, { lit: 1 });
-    const [c0, c1] = tf.ra([-49, 186]); for (const p of P) { canopy(b, p, Math.max(c0, p.a0 + 2), Math.min(c1, p.a1 - 2), { ...CANOPY.wing, pitch: 11, paint: rgb(0x6c757b) }, q); e.covers.push({ p, a0: Math.max(c0, p.a0 + 2), a1: Math.min(c1, p.a1 - 2), y: 3.85 }); }
-    // stairs from the vestibule down to every platform, just outside the building front
-    for (const p of P) { const s = tf.s, foot = tf.a(-52.6), top = y + .05, d = p.mid(foot); if (p.w < 5 || foot < p.a0 + 1 || foot > p.a1 - 1) continue; stairs(b, d, foot, -s as 1 | -1, p.h, top, 2, { glass: true }); p.busy.push({ a0: Math.min(foot, tf.a(-64)) - .8, a1: Math.max(foot, tf.a(-64)) + .8, d0: d - 1.3, d1: d + 1.3 }); }
-  },
-  /** Open platforms beside the old Estación del Norte: long arrivals building with the iron and glass shed behind it. */
-  pio(e) {
-    const { b, tf } = e, R = (a: [number, number], d: [number, number]) => ({ a: tf.ra(a), d: tf.rd(d) }), stone = rgb(0xe8dcc2), s = tf.s;
-    building(b, { ...R([-150, 56], [26.2, 41]), h: 13.4, floors: 3, wall: 'plaster', tint: rgb(0xe6d3b1), trim: rgb(0xf3ecdc), base: stone, roof: 'mansard', roofCol: rgb(0x59626b), rise: 3, win: 'arch', quoin: true, bay: 4.3 }); for (const c of [-152, -47, 47]) building(b, { ...R([c, c + 11], [25.6, 42]), h: 16.5, floors: 3, wall: 'plaster', tint: stone, trim: rgb(0xf1e9d7), base: stone, roof: 'mansard', roofCol: rgb(0x59626b), rise: 4.2, win: 'arch', quoin: true, bay: 3.6 });
-    building(b, { ...R([-150, 60], [44, 84]), h: 13, wall: 'metal', tint: rgb(0x6d7f86), trim: C.iron, win: 'curtain', roof: 'vault', roofCol: rgb(0x9fb0b4), rise: 11 }); shedRibs(e, R([-150, 60], [44, 84]), 13, 11);
-    b.ambient = .24; const [a0, a1] = tf.ra([73, 98]), in0: [number, number] = [a0, a1]; b.inside = (a, y) => a > in0[0] && a < in0[1] && y < 7.05; const [w0, w1] = tf.rd([-33, 19]); for (const p of e.plats) lightLine(b, a => p.mid(a), 5.6, a0, Math.min(a1, p.a1), .2, 2.2, [1.8, 1.2]);
-    cavern(e, [73, 98], { wl: () => w0, wr: () => w1, bands: [{ y0: -.5, y1: 7, m: 'conc', col: rgb(0xb7b3a9) }], ceil: [[0, 7], [1, 7]], ceilMat: 'conc', ceilCol: rgb(0xaaa79e), portal: [false, true] }); for (const z of [a0 + 4, a0 + 12, a0 + 20]) b.box('conc', (w0 + w1) / 2, 6.35, z, w1 - w0, .65, .6, { col: rgb(0xa5a199), us: .25 });
-    building(b, { a: tf.ra([73, 112]), d: [w0, w1], y0: 7.02, h: 13, floors: 1, wall: 'panel', tint: rgb(0xd9dad6), win: 'curtain', trim: C.dark, roof: 'flat', faces: s > 0 ? 'BLR' : 'FLR' }); signBox(b, 0, 8.4, tf.a(73) - s * .4, 7, 1.03, s > 0 ? 'B' : 'F', U.name, { lit: 1 });
-    for (const p of e.plats) { if (p.w < 4 || p.a1 - p.a0 < 60) continue; const z = tf.a(66), d = p.island ? p.mid(z) : p.line(z), end = z + s * (7 - p.h) * 1.75; stairs(b, d, z, s as 1 | -1, p.h, 7, 2, { glass: true }); p.busy.push({ a0: Math.min(z, end) - .6, a1: Math.max(z, end) + .6, d0: d - 1.3, d1: d + 1.3 }); }
-  },
+  chamartin,
+  pio: principepio,
 };
 const ring = latheT([[.43, 0], [.45, .01], [.45, .2], [.43, .21]], 20), pole = latheT([[.16, 0], [.16, .02], [.12, .03], [.12, 1]], 12);
 const midGaps = (e: Env) => { const T = e.tr(0), o: number[] = []; for (let i = 0; i + 1 < T.length; i++) if (T[i + 1] - T[i] > 4.1 && T[i + 1] - T[i] < 5.4 && Math.abs(T[i]) < 34) o.push((T[i] + T[i + 1]) / 2); return e.ug ? o.filter(() => false) : o; };
@@ -160,5 +144,4 @@ function pasillo(e: Env, r: [number, number], lo: boolean, hi: boolean) {
   if (e.ug) { trays(e); wallDecor(e, 2.4, true, [a0 + 6, 12]); }
 }
 function obelisk(e: Env, a: number, d: number) { e.b.beam('stone', [d, -.6, a], [d, 24, a], 2.2, 2.2, { col: rgb(0xd8d2c4) }); e.b.add('stone', latheT([[1.56, 0], [0, 3]], 4), d, 24, a, { ry: Math.PI / 4, col: rgb(0xd8d2c4) }); }
-function shedRibs(e: Env, x: { a: [number, number]; d: [number, number] }, h: number, rise: number) { const n = e.q < 1 ? 8 : 16, m = (x.d[0] + x.d[1]) / 2, w = (x.d[1] - x.d[0]) / 2 + .55; for (let a = x.a[0]; a <= x.a[1] + .1; a += e.q < 1 ? 30 : 15) for (let i = 0; i < n; i++) { const f = (k: number): P3 => { const t = Math.PI * k / n; return [m - Math.cos(t) * w, h + Math.sin(t) * (rise + .15), a]; }; e.b.beam('paint', f(i), f(i + 1), .3, .3, { col: C.iron }); } }
 void K; void lift;

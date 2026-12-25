@@ -45,7 +45,7 @@ export class Motion {
   }
 }
 
-const SPOT: Record<TrainId, [number, number, number, number]> = { civia465: [2, 0, 5.34, 8.9], s446: [0, 0, 5.32, 9.64], m3400: [0, 0, 4.06, 5.12] };
+const SPOT: Record<TrainId, [number, number, number, number]> = { civia465: [2, 0, 5.34, 8.9], s446: [0, 0, 5.32, 9.64], m3400: [0, 0, 4.06, 5.12], m6000: [2, 0, 4.05, -6.11] };
 /** Blue-white flashes where the pantograph leaves the wire for an instant, with a few falling sparks. */
 export class Arc {
   readonly group = new THREE.Group(); private light = new THREE.PointLight(0x9cc8ff, 0, 26, 1.4); private glow: THREE.Sprite; private pts: THREE.Points; private p = new Float32Array(42); private v: THREE.Vector3[] = []; private life = 0; private spark = 0; private tex: THREE.CanvasTexture;

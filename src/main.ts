@@ -9,9 +9,11 @@ type LineKey = 'C10' | 'C7' | 'L2';
 const LINES: Record<LineKey, { badge: string; color: string; ends: [string, string]; km: string; trains: TrainId[] }> = {
   C10: { badge: 'C-10', color: '#bccf00;--on:#1a1d00', ends: ['Villalba', 'Chamartín'], km: '53 km, 18 stations', trains: ['civia465', 's446'] },
   C7: { badge: 'C-7', color: '#e5202a;--on:#fff', ends: ['Alcalá de Henares', 'Príncipe Pío'], km: '80 km, 24 stations', trains: ['civia465', 's446'] },
-  L2: { badge: 'L2', color: '#d8232a;--on:#fff', ends: ['Las Rosas', 'Cuatro Caminos'], km: '13 km, 20 stations', trains: ['m3400'] },
+  L2: { badge: 'L2', color: '#d8232a;--on:#fff', ends: ['Las Rosas', 'Cuatro Caminos'], km: '13 km, 20 stations', trains: ['m3400', 'm6000'] },
 };
-const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400' };
+const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400', m6000: 'Serie 6000' };
+/** Trains that exist only as a private pack are offered once it is found. */
+let has6000 = false; const offered = (l: LineKey) => LINES[l].trains.filter(t => t !== 'm6000' || has6000);
 const ui = document.querySelector<HTMLDivElement>('#ui')!, canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const saved = (() => { try { return JSON.parse(localStorage.getItem('setup') ?? '{}'); } catch { return {}; } })();
 const S = { line: 'C10' as LineKey, rev: false, start: 0, train: 'civia465' as TrainId, hour: 9, auto: false, cold: false, rain: false, quality: (matchMedia('(pointer:coarse)').matches && !(devicePixelRatio >= 2.5 && (navigator.hardwareConcurrency || 0) >= 6) ? 'medium' : 'high') as Quality, ...saved };
@@ -23,19 +25,19 @@ const icon = (d: string) => { const s = document.createElementNS('http://www.w3.
 const seg = <T,>(label: string, opts: [T, string][], cur: T, set: (v: T) => void) => h('div', { class: 'fld' }, h('span', {}, label), h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...opts.map(([v, t]) => h('button', { 'aria-pressed': v === cur, onclick: () => { set(v); remember(); void menu(); } }, t))));
 
 async function menu() {
-  const L = LINES[S.line as LineKey]; if (!L.trains.includes(S.train)) S.train = L.trains[0]; let scroll = ui.querySelector('.strip')?.scrollLeft ?? 0;
+  await packs; const L = LINES[S.line as LineKey], trains = offered(S.line as LineKey); if (!trains.includes(S.train)) S.train = trains[0]; let scroll = ui.querySelector('.strip')?.scrollLeft ?? 0;
   let r: Route; try { r = await getRoute(routeId()); } catch { ui.replaceChildren(h('div', { class: 'load' }, h('p', {}, "Couldn't load the line. Check your connection."), h('button', { class: 'btn', style: 'align-self:flex-start', onclick: () => menu() }, 'Try again'))); return; }
   S.start = Math.min(S.start, r.stations.length - 2); const ends = S.rev ? [...L.ends].reverse() : L.ends;
   const strip = h('div', { class: 'strip', role: 'group', 'aria-label': 'Start station' }, ...r.stations.map((s, i) => h('button', { class: 'st' + (i < S.start ? ' before' : ''), 'aria-pressed': i === S.start, 'aria-label': s.name, disabled: i === r.stations.length - 1, onclick: () => { S.start = i; void menu(); } }, h('i'), h('b'), h('span', {}, s.name))));
   ui.replaceChildren(h('main', { class: 'menu', style: `--c:${L.color}` },
     h('nav', { class: 'lines', 'aria-label': 'Line' }, h('h1', {}, 'Cabina Madrid'), ...(Object.keys(LINES) as LineKey[]).map(k => h('button', { class: 'ln', 'aria-pressed': k === S.line, onclick: () => { if (S.line !== k) { S.line = k; S.start = 0; scroll = 0; } void menu(); } }, h('span', { class: 'badge', style: `--c:${LINES[k].color}` }, LINES[k].badge), h('span', {}, LINES[k].ends.join(' – '), h('small', {}, LINES[k].km)))), h('button', { class: 'btn', style: 'margin-top:auto', onclick: sounds }, 'Sounds and credits'), h('small', { class: 'muted' }, '© OpenStreetMap contributors')),
     h('section', { class: 'trip' }, h('div', { class: 'row head' }, h('h2', {}, `To ${ends[1]}`), h('button', { class: 'btn', onclick: () => { S.rev = !S.rev; S.start = 0; void menu(); } }, 'Reverse direction'), h('button', { class: 'btn go', onclick: () => start() }, 'Start')), strip,
-      h('div', { class: 'opts' }, ...(L.trains.length > 1 ? [seg('Train', L.trains.map(t => [t, TRAIN[t]]), S.train, v => (S.train = v))] : []), ...(S.line === 'L2' ? [] : [seg('Time', [[8, 'Dawn'], [13, 'Day'], [19.75, 'Dusk'], [22.5, 'Night']], S.hour, v => (S.hour = v))]), ...(S.line === 'L2' ? [] : [seg('Weather', [[false, 'Dry'], [true, 'Rain']], S.rain, v => (S.rain = v))]), seg('Driving', [[0, 'Ready'], [1, 'Cold start'], [2, 'Autopilot']], S.auto ? 2 : S.cold ? 1 : 0, v => { S.auto = v === 2; S.cold = v === 1; }), seg('Graphics', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, v => (S.quality = v))))), h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
+      h('div', { class: 'opts' }, ...(trains.length > 1 ? [seg('Train', trains.map(t => [t, TRAIN[t]]), S.train, v => (S.train = v))] : []), ...(S.line === 'L2' ? [] : [seg('Time', [[8, 'Dawn'], [13, 'Day'], [19.75, 'Dusk'], [22.5, 'Night']], S.hour, v => (S.hour = v))]), ...(S.line === 'L2' ? [] : [seg('Weather', [[false, 'Dry'], [true, 'Rain']], S.rain, v => (S.rain = v))]), seg('Driving', [[0, 'Ready'], [1, 'Cold start'], [2, 'Autopilot']], S.auto ? 2 : S.cold ? 1 : 0, v => { S.auto = v === 2; S.cold = v === 1; }), seg('Graphics', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, v => (S.quality = v))), ...(S.train === 'm6000' ? [h('small', { class: 'muted' }, 'Serie 6000 · line 9 train, shortened to three cars for line 2.')] : []))), h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
   ui.querySelector('.strip')!.scrollLeft = scroll; if (![8, 13, 19.75, 22.5].includes(S.hour)) { S.hour = 13; void menu(); }
 }
 
 /** Authors of the optional private packs in this copy, if any. */
-const credits: string[] = []; void Promise.all([['civia/credits.json', 'Civia model'], ['s446-sound/index.json', '446 sounds'], ['civia465-sound/index.json', 'Civia sounds']].map(async ([f, t]) => { try { const r = await fetch(`${import.meta.env.BASE_URL}private/${f}`); if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) return `${t}: ${(await r.json()).credit}.`; } catch { /* none */ } return ''; })).then(l => { credits.push(...l.filter(Boolean)); });
+const credits: string[] = [], packs = Promise.all([['civia/credits.json', 'Civia model'], ['s102/credits.json', 'S-102 model'], ['m6000/credits.json', '6000 model'], ['m6000-sound/index.json', '6000 sounds'], ['s446-sound/index.json', '446 sounds'], ['civia465-sound/index.json', 'Civia sounds']].map(async ([f, t]) => { try { const r = await fetch(`${import.meta.env.BASE_URL}private/${f}`); if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) return `${t}: ${(await r.json()).credit}.`; } catch { /* none */ } return ''; })).then(l => { credits.push(...l.filter(Boolean)); has6000 = l.some(x => x.startsWith('6000 model')); });
 function sounds() {
   const d = h('dialog', { 'aria-label': 'Your sounds' }) as HTMLDialogElement; let t: TrainId = S.train;
   const draw = async () => { let have: string[] = []; try { have = await recordings.list(); } catch { /* storage unavailable */ }
@@ -91,4 +93,4 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
   };
 }
 const qp = new URLSearchParams(location.search);
-if (qp.has('line')) { Object.assign(S, { line: qp.get('line'), rev: qp.get('rev') === '1', start: Number(qp.get('start') ?? 0), train: qp.get('train') ?? S.train, hour: Number(qp.get('hour') ?? 13), auto: qp.get('auto') === '1', cold: qp.get('cold') === '1', rain: qp.get('rain') === '1', quality: qp.get('q') ?? 'high' }); if (S.line === 'L2') S.train = 'm3400'; else if (S.train === 'm3400') S.train = 'civia465'; void start(true); } else void menu();
+if (qp.has('line')) { Object.assign(S, { line: qp.get('line'), rev: qp.get('rev') === '1', start: Number(qp.get('start') ?? 0), train: qp.get('train') ?? S.train, hour: Number(qp.get('hour') ?? 13), auto: qp.get('auto') === '1', cold: qp.get('cold') === '1', rain: qp.get('rain') === '1', quality: qp.get('q') ?? 'high' }); { const t = LINES[S.line as LineKey]?.trains; if (t && !t.includes(S.train)) S.train = t[0]; } void start(true); } else void menu();

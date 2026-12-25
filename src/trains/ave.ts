@@ -1,8 +1,9 @@
 // High-speed trains seen at Atocha: exterior only, drawn as instanced power/end cars and trailers.
 import * as THREE from 'three';
 import { canvas, rng } from '../world/textures';
+import { S102Fleet, type S102Pack } from './pack/s102';
 
-export type AveKind = 's103' | 's112' | 's100' | 'avant' | 'ic' | 'avlo' | 'ouigo' | 'iryo';
+export type AveKind = 's102' | 's103' | 's112' | 's100' | 'avant' | 'ic' | 'avlo' | 'ouigo' | 'iryo';
 interface Spec { name: string; end: number; mid: number; n: number; nose: number; h: number; snout: number; duck: number; talgo?: boolean; deck2?: boolean; paint: (c: CanvasRenderingContext2D, X: (z: number) => number, Y: (y: number) => number, L: number, end: boolean) => void }
 const PU = '#6d2077', PK = '#a3156d', W = '#eceef0';
 const band = (c: CanvasRenderingContext2D, X: (z: number) => number, Y: (y: number) => number, L: number, y0: number, y1: number, col: string) => { c.fillStyle = col; c.fillRect(0, Y(y1), X(L), Y(y0) - Y(y1)); };
@@ -11,6 +12,7 @@ const text = (c: CanvasRenderingContext2D, s: string, x: number, y: number, px: 
 let flip = false;
 const SPEC: Record<AveKind, Spec> = {
   s103: { name: 'AVE S-103', end: 25.7, mid: 24.8, n: 6, nose: 6.4, h: 3.89, snout: 1.2, duck: 1.25, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4, W); band(c, X, Y, L, 1.18, 1.42, PU); band(c, X, Y, L, .5, .62, '#b9bdc2'); text(c, 'renfe', X(e ? 9.2 : 1.8), Y(3.2), 34, PU); text(c, 'AVE', X(L * .55), Y(.93), 30, PU); } },
+  s102: { name: 'AVE S-102', end: 20, mid: 13.14, n: 12, nose: 8.2, h: 4, snout: .95, duck: 2.3, talgo: true, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4.1, W); band(c, X, Y, L, 1.05, 1.3, PU); band(c, X, Y, L, .3, .55, '#a9aeb3'); if (e) text(c, 'renfe', X(12), Y(2.2), 58, PU); else text(c, 'AVE', X(1.2), Y(.8), 26, PU); } },
   s112: { name: 'AVE S-112', end: 20, mid: 13.14, n: 12, nose: 8.2, h: 4, snout: .95, duck: 2.3, talgo: true, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4.1, W); band(c, X, Y, L, 1.05, 1.3, PU); band(c, X, Y, L, .3, .55, '#a9aeb3'); if (e) text(c, 'renfe', X(12), Y(2.2), 58, PU); else text(c, 'AVE', X(1.2), Y(.8), 26, PU); } },
   s100: { name: 'AVE S-100', end: 22.1, mid: 18.7, n: 8, nose: 4.6, h: 3.8, snout: 1.25, duck: 1, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4, W); band(c, X, Y, L, .3, 1.15, '#c9ccd1'); band(c, X, Y, L, 1.15, 1.45, PU); if (e) { text(c, 'AVE', X(9), Y(2.35), 84, PU); c.fillStyle = '#5c6166'; for (let i = 0; i < 5; i++) c.fillRect(X(13.5 + i * 1.4), Y(3.2), 50, 70); } } },
   avant: { name: 'AVANT', end: 26.9, mid: 25.9, n: 2, nose: 4.8, h: 3.85, snout: 1.25, duck: 1.15, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4, W); band(c, X, Y, L, .3, 1.2, PU); band(c, X, Y, L, 1.2, 1.32, '#e26a1c'); text(c, 'avant', X(e ? 8 : 2), Y(.75), 40, '#ffffff'); } },
@@ -19,7 +21,7 @@ const SPEC: Record<AveKind, Spec> = {
   ouigo: { name: 'Ouigo', end: 22.1, mid: 18.7, n: 8, nose: 5, h: 4.3, snout: 1.25, duck: 1.15, deck2: true, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4.4, '#00a3dd'); c.fillStyle = '#e6007e'; c.beginPath(); c.moveTo(X(L * (e ? .55 : .3)), Y(4.4)); c.lineTo(X(L), Y(4.4)); c.lineTo(X(L), Y(0)); c.lineTo(X(L * (e ? .35 : .1)), Y(0)); c.fill(); if (e) text(c, 'OUIGO', X(8), Y(2.3), 96, '#ffffff', '900'); } },
   iryo: { name: 'iryo', end: 26.2, mid: 24.9, n: 6, nose: 6.2, h: 4, snout: 1.15, duck: 1.3, paint: (c, X, Y, L, e) => { band(c, X, Y, L, 0, 4.1, '#c8102e'); band(c, X, Y, L, .3, .8, '#8e0b20'); text(c, 'iryo', X(e ? 9 : 2), Y(3.25), 40, '#ffffff', '800'); } },
 };
-export const aveLength = (k: AveKind) => SPEC[k].end * 2 + SPEC[k].mid * SPEC[k].n;
+const aveLength = (k: AveKind) => SPEC[k].end * 2 + SPEC[k].mid * SPEC[k].n;
 
 const top = (s: Spec, z: number) => { const k = Math.min(1, Math.max(0, z / s.nose)); return s.snout + (s.h - s.snout) * (s.duck > 1.8 ? (k < .34 ? .16 * Math.sin(k / .34 * 1.57) : .16 + .84 * Math.sin(Math.min(1, (k - .34) / .62) * 1.57) ** 1.25) : Math.sin(k * 1.57) ** s.duck); };
 const wide = (s: Spec, z: number) => { const k = Math.min(1, Math.max(0, z / s.nose)); return 1.47 * (.3 + .7 * Math.sqrt(1 - (1 - k) ** (s.duck > 1.8 ? 2.6 : 2))); };
@@ -49,7 +51,7 @@ function skin(s: Spec, end: boolean, glow: boolean) {
   }, { repeat: false, aniso: 8 });
 }
 /** Every trainset of one kind in the scene shares two instanced meshes. */
-export class AveFleet {
+class AveFleet {
   readonly group = new THREE.Group(); private e: THREE.InstancedMesh; private m: THREE.InstancedMesh; private ne = 0; private nm = 0; readonly len: number; private own: { dispose(): void }[] = []; private s: Spec;
   constructor(kind: AveKind, sets: number, patch: (m: THREE.MeshStandardMaterial) => void, private night: { value: number }) {
     const s = this.s = SPEC[kind]; this.len = aveLength(kind); const mk = (end: boolean, n: number) => { const g = body(s, end), a = skin(s, end, false), b = skin(s, end, true), m = new THREE.MeshStandardMaterial({ map: a, emissiveMap: b, emissive: 0xffffff, roughness: .28, metalness: .1 }); patch(m); const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.frustumCulled = false; i.castShadow = true; this.group.add(i); this.own.push(g, a, b, m, i); return i; }; this.e = mk(true, sets * 2); this.m = mk(false, sets * s.n);
@@ -63,3 +65,6 @@ export class AveFleet {
   dispose() { for (const o of this.own) o.dispose(); }
 }
 const A = new THREE.Vector3(), B = new THREE.Vector3(), MID = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4();
+/** S-102 and S-112 come from the pack when the player has it; everything else is drawn here. */
+export type Fleet = Pick<S102Fleet, 'group' | 'len' | 'begin' | 'put' | 'end' | 'dispose'>;
+export const aveFleet = (kind: AveKind, sets: number, patch: (m: THREE.MeshStandardMaterial) => void, night: { value: number }, pack: S102Pack | null): Fleet => pack && kind === 's102' ? new S102Fleet(pack, sets, patch, night) : new AveFleet(kind, sets, patch, night);

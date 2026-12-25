@@ -14,16 +14,31 @@ export const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let
 const lin = (c: number) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
 const LIN = new Uint8Array(1025); for (let i = 0; i < 1025; i++) LIN[i] = Math.round(lin(i / 1024) * 255);
 
-const STEP = 2.5, HALF = 340;
+const STEP = 1, HALF = 340;
 /** Track-following space with cached frames. */
 export class Space {
-  private f: Float64Array; readonly n = Math.round((2 * HALF) / STEP) + 1;
+  private f: Float64Array; private k: Float32Array; private lock: number[] | null = null; readonly n = Math.round((2 * HALF) / STEP) + 1;
   constructor(readonly c: StationCtx) {
-    this.f = new Float64Array(this.n * 6);
+    this.f = new Float64Array(this.n * 6); this.k = new Float32Array(this.n);
     for (let i = 0; i < this.n; i++) { const f = c.frame(c.station.s - HALF + i * STEP), rl = Math.hypot(f.r.x, f.r.z) || 1; this.f.set([f.p.x, f.p.y, f.p.z, f.r.x / rl, f.r.z / rl, 0], i * 6); }
+    const w = 12; for (let i = 0; i < this.n; i++) { const a = Math.max(0, i - w) * 6, b = Math.min(this.n - 1, i + w) * 6, f = this.f; this.k[i] = Math.atan2(f[a + 3] * f[b + 4] - f[a + 4] * f[b + 3], f[a + 3] * f[b + 3] + f[a + 4] * f[b + 4]) / ((b - a) / 6 * STEP); }
+  }
+  /** Curvature of the player's track, 1 / radius, positive when it turns right. */
+  bend(a: number) { return this.k[Math.min(this.n - 1, Math.max(0, Math.round((a + HALF) / STEP)))]; }
+  /** Tightest curvature between two points. */
+  sharp(a0: number, a1: number) { let m = 0; for (let a = a0; a < a1 + 4; a += 4) m = Math.max(m, Math.abs(this.bend(Math.min(a, a1)))); return m; }
+  /** Longest straight piece that still looks round. */
+  chord(a0: number, a1: number) { const k = this.sharp(a0, a1); return k > 1 / 700 ? 2 : k > 1 / 1600 ? 10 / 3 : 5; }
+  /** Everything built inside f stands on straight axes, tangent to the track at a: buildings and bridges are not bent. */
+  rigid(a: number, f: () => void) { const o = [0, 0, 0, 0, 0], p = [0, 0, 0, 0, 0]; this.lock = null; this.at(0, 0, a + 2, p); this.at(0, 0, a, o); this.lock = [...o, a, (p[1] - o[1]) / 2]; f(); this.lock = null; }
+  /** Bent coordinates of a point given on the straight axes through a. */
+  unbend(d: number, a: number, at: number): [d: number, a: number] {
+    const o = [0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0]; this.at(0, 0, at, o); const x = o[0] + o[3] * d + o[4] * (a - at), z = o[2] + o[4] * d - o[3] * (a - at); let s = a;
+    for (let i = 0; i < 4; i++) { this.at(0, 0, s, q); s += (x - q[0]) * q[4] - (z - q[2]) * q[3]; } this.at(0, 0, s, q); return [(x - q[0]) * q[3] + (z - q[2]) * q[4], s];
   }
   /** World position. out receives x, y, z, rx, rz. */
   at(d: number, y: number, a: number, o: number[]) {
+    const L = this.lock; if (L) { const w = a - L[5]; o[0] = L[0] + L[3] * d + L[4] * w; o[1] = L[1] + L[6] * w + y; o[2] = L[2] + L[4] * d - L[3] * w; o[3] = L[3]; o[4] = L[4]; return; }
     const u = Math.min(this.n - 1.001, Math.max(0, (a + HALF) / STEP)), i = Math.floor(u), t = u - i, f = this.f, k = i * 6;
     const rx = f[k + 3] + (f[k + 9] - f[k + 3]) * t, rz = f[k + 4] + (f[k + 10] - f[k + 4]) * t;
     o[0] = f[k] + (f[k + 6] - f[k]) * t + rx * d; o[1] = f[k + 1] + (f[k + 7] - f[k + 1]) * t + y; o[2] = f[k + 2] + (f[k + 8] - f[k + 2]) * t + rz * d; o[3] = rx; o[4] = rz;
@@ -38,7 +53,7 @@ export interface Opt { col?: RGB; lit?: number; uv?: UV; cols?: RGB[] }
 export class Builder {
   readonly parts = new Map<string, Part>(); private o = [0, 0, 0, 0, 0]; private o2 = [0, 0, 0, 0, 0];
   /** While true, new faces ignore the sun and use only their baked light. */
-  indoor = false; inside: ((a: number, y: number) => boolean) | null = null; ambient = .3; private lamps: Lamp[] = []; private grid = new Map<number, Lamp[]>();
+  indoor = false; /** Rounded edges and fine parts, for what the player sees from close by. */ fine = false; inside: ((a: number, y: number) => boolean) | null = null; ambient = .3; private lamps: Lamp[] = []; private grid = new Map<number, Lamp[]>();
   constructor(readonly sp: Space, readonly q: number) {}
   addLamp(l: Lamp) { this.lamps.push(l); for (let k = Math.floor((l.a0 - 16) / 12); k <= Math.floor((l.a1 + 16) / 12); k++) { let g = this.grid.get(k); if (!g) this.grid.set(k, (g = [])); g.push(l); } }
   /** Baked light from strip lamps running along the track. */
@@ -67,15 +82,16 @@ export class Builder {
   }
   /** Extrude a cross-section along the track. The visible side is on the left when walking along the profile (looking ahead, right is +d). */
   sweep(m: string, prof: Prof | ((a: number) => Prof), a0: number, a1: number, o: { col?: RGB; step?: number; vs?: number; v0?: number; smooth?: boolean; lit?: number; wall?: boolean } = {}) {
-    if (a1 - a0 < .01) return; const fn = typeof prof === 'function' ? prof : () => prof, P = this.part(m), seg = Math.max(1, Math.ceil((a1 - a0) / ((o.step ?? 5) * (this.q < 1 ? 1.8 : 1)) - .01)), vs = o.vs ?? .25, col = o.col ?? [1, 1, 1], tmp = this.o;
-    const base = P.nv; let row = 0;
+    if (a1 - a0 < .01) return; const fn = typeof prof === 'function' ? prof : () => prof, P = this.part(m), st = Math.min(o.step ?? 5, this.q < 1 ? 5 : this.sp.chord(a0, a1)) * (this.q < 1 ? 1.8 : 1), cut = [a0], vs = o.vs ?? .25, col = o.col ?? [1, 1, 1], tmp = this.o;
+    for (let k = Math.floor(a0 / st) + 1; k * st < a1 - st * .15; k++) if (k * st > a0 + st * .15) cut.push(k * st); cut.push(a1); // common grid, so that neighbouring strips share their corners
+    const base = P.nv, seg = cut.length - 1; let row = 0;
     for (let s = 0; s <= seg; s++) {
-      const a = a0 + ((a1 - a0) * s) / seg, q = fn(a), n = q.length, N: [number, number][] = [];
+      const a = cut[s], q = fn(a), n = q.length, N: [number, number][] = [];
       for (let k = 0; k + 1 < n; k++) { const x = q[k + 1][0] - q[k][0], y = q[k + 1][1] - q[k][1], l = Math.hypot(x, y) || 1; N.push([-y / l, x / l]); }
-      let u = 0; row = 0;
+      const ring = n > 3 && Math.hypot(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]) < 1e-4; let u = 0; row = 0;
       for (let k = 0; k + 1 < n; k++) for (let e = 0; e < 2; e++) {
         const c = q[k + e]; let nn = N[k];
-        if (o.smooth) { const m2 = N[Math.min(n - 2, Math.max(0, e ? k + 1 : k - 1))], x = nn[0] + m2[0], y = nn[1] + m2[1], l = Math.hypot(x, y) || 1; nn = [x / l, y / l]; }
+        if (o.smooth) { const z = e ? k + 1 : k - 1, m2 = N[ring ? (z + n - 1) % (n - 1) : Math.min(n - 2, Math.max(0, z))], x = nn[0] + m2[0], y = nn[1] + m2[1], l = Math.hypot(x, y) || 1; nn = [x / l, y / l]; }
         if (e) u += Math.hypot(c[0] - q[k][0], c[1] - q[k][1]) * vs;
         this.sp.at(c[0], c[1], a, tmp); P.p.push(tmp[0], tmp[1], tmp[2]); P.n.push(nn[0] * tmp[3], nn[1], nn[0] * tmp[4]); if (o.wall) P.uv.push(a * vs, c[2] ?? c[1] * vs); else P.uv.push(c[2] ?? u, (a + (o.v0 ?? 0)) * vs);
         const kc = c[3] ?? 1; this.col(P, [col[0] * kc, col[1] * kc, col[2] * kc], o.lit ?? this.light(c[0], c[1], a, nn[0], nn[1]), a, c[1]); row++;
@@ -106,6 +122,18 @@ export class Builder {
     const det = ax[0] * (u[1] * v[2] - u[2] * v[1]) - ax[1] * (u[0] * v[2] - u[2] * v[0]) + ax[2] * (u[0] * v[1] - u[1] * v[0]);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (det < 0) this.quad(m, c[i], c[j], c[j + 4], c[i + 4], o); else this.quad(m, c[j], c[i], c[i + 4], c[j + 4], o); }
   }
+  /** Round tube through station points, following the curve between them if told to. */
+  pipe(m: string, P: P3[], rad: number, o: { col?: RGB; lit?: number; seg?: number; bend?: boolean } = {}) {
+    if (this.q < 1) { for (let i = 0; i + 1 < P.length; i++) this.beam(m, P[i], P[i + 1], rad * 2, rad * 2, o); return; }
+    if (o.bend) { const q: P3[] = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.abs(b[2] - a[2]) / this.sp.chord(Math.min(a[2], b[2]), Math.max(a[2], b[2])) - .01)); for (let k = 1; k <= n; k++) q.push([0, 1, 2].map(j => a[j] + (b[j] - a[j]) * k / n) as P3); } P = q; }
+    const w = this.o2, O = P[0], W = P.map(p => { this.sp.at(p[0], p[1], p[2], w); return [w[0], w[1], w[2]] as [number, number, number]; }), t = pipeT(W, rad, o.seg ?? (this.fine ? (rad > .035 ? 16 : 12) : 6)), g = this.part(m), b = g.nv, per = t.p.length / 3 / W.length; this.sp.at(O[0], O[1], O[2], w);
+    for (let k = 0; k < t.p.length / 3; k++) { const p = P[Math.min(P.length - 1, Math.floor(k / per))], nx = t.n[k * 3], ny = t.n[k * 3 + 1], nz = t.n[k * 3 + 2]; g.p.push(t.p[k * 3], t.p[k * 3 + 1], t.p[k * 3 + 2]); g.n.push(nx, ny, nz); g.uv.push(0, 0); this.col(g, o.col ?? [1, 1, 1], o.lit ?? this.light(p[0], p[1], p[2], nx * w[3] + nz * w[4], ny, nx * w[4] - nz * w[3]), p[2], p[1]); }
+    for (const i of t.i) g.i.push(b + i);
+  }
+  /** Box with rounded edges at high quality, a plain one otherwise. */
+  rbox(m: string, d: number, y: number, a: number, w: number, h: number, l: number, o: { col?: RGB; ry?: number; lit?: number; r?: number } = {}) { this.add(m, this.fine ? bevT(w, h, l, o.r) : boxT(w, h, l), d, y, a, o); }
+  /** Tube along the track. */
+  tube(m: string, d: (a: number) => number, y: number, a0: number, a1: number, rad: number, o: { col?: RGB; seg?: number } = {}) { const n = this.fine ? o.seg ?? 10 : this.q ? 6 : 4; this.sweep(m, a => Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * (1 - 2 * i / n) + (n < 5 ? Math.PI / 4 : 0); return [d(a) + Math.cos(t) * rad, y + Math.sin(t) * rad]; }), a0, a1, { col: o.col, smooth: n > 5 }); }
   /** Upright flat panel centred on (d, y, a) facing a direction. */
   panel(m: string, d: number, y: number, a: number, w: number, h: number, dir: Dir, o: Opt = {}) {
     const e = w / 2, k = h / 2;
@@ -150,15 +178,43 @@ export function boxT(w: number, h: number, l: number, us = 0, skip = ''): Tmpl {
   }
   if (boxCache.size > 4000) boxCache.clear(); boxCache.set(key, t); return t;
 }
-/** Lathe template: profile [radius, y] bottom to top. */
+/** Box with rounded edges of radius r: the normals run round the corners. Base at y = 0. */
+export function bevT(w: number, h: number, l: number, r = .012): Tmpl {
+  r = Math.min(r, w * .3, h * .3, l * .3); const key = `r${w.toFixed(3)},${h.toFixed(3)},${l.toFixed(3)},${r.toFixed(4)}`, hit = boxCache.get(key); if (hit) return hit;
+  const H = [w / 2, h / 2, l / 2], t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, id = (x: number, s: number[]) => x * 8 + (s[0] > 0 ? 1 : 0) + (s[1] > 0 ? 2 : 0) + (s[2] > 0 ? 4 : 0);
+  for (let x = 0; x < 3; x++) for (let c = 0; c < 8; c++) { const s = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1]; t.p.push(...s.map((v, i) => v * (i === x ? H[i] : H[i] - r) + (i === 1 ? H[1] : 0))); t.n.push(...s.map((v, i) => (i === x ? v : 0))); t.uv.push(0, 0); t.c.push(1, 1, 1); }
+  const tri = (a: number, b: number, c: number) => { const P = (i: number) => new THREE.Vector3(t.p[i * 3], t.p[i * 3 + 1] - H[1], t.p[i * 3 + 2]), A = P(a), B = P(b), C = P(c); if (B.clone().sub(A).cross(C.clone().sub(A)).dot(A.add(B).add(C)) > 0) t.i.push(a, b, c); else t.i.push(a, c, b); }, four = (a: number, b: number, c: number, d: number) => { tri(a, b, c); tri(a, c, d); };
+  for (let x = 0; x < 3; x++) { const y = (x + 1) % 3, z = (x + 2) % 3; for (const s of [-1, 1]) { const S = (u: number, v: number) => { const o = [0, 0, 0]; o[x] = s; o[y] = u; o[z] = v; return o; }; four(id(x, S(-1, -1)), id(x, S(1, -1)), id(x, S(1, 1)), id(x, S(-1, 1))); for (const u of [-1, 1]) four(id(x, S(u, -1)), id(x, S(u, 1)), id(y, S(u, 1)), id(y, S(u, -1))); } }
+  for (let c = 0; c < 8; c++) { const s = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1]; tri(id(0, s), id(1, s), id(2, s)); }
+  if (boxCache.size > 4000) boxCache.clear(); boxCache.set(key, t); return t;
+}
+/** Lathe template: profile [radius, y] bottom to top. Gentle bends in the profile are shaded smooth. */
 export function latheT(prof: [number, number][], seg = 10, flat = false, c: RGB = [1, 1, 1]): Tmpl {
-  const t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] };
+  const t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, N = prof.slice(1).map(([r1, y1], k): [number, number] => { const [r0, y0] = prof[k], sl = Math.hypot(y1 - y0, r0 - r1) || 1; return [(y1 - y0) / sl, (r0 - r1) / sl]; });
+  const ease = (k: number, o: number): [number, number] => { const a = N[k], b = N[k + o]; if (flat || !b || a[0] * b[0] + a[1] * b[1] < .7) return a; const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return [x / l, y / l]; };
   for (let k = 0; k + 1 < prof.length; k++) {
-    const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], sl = Math.hypot(y1 - y0, r0 - r1) || 1, ny = (r0 - r1) / sl, nr = (y1 - y0) / sl, b = t.p.length / 3;
-    for (let s = 0; s <= seg; s++) { const a = (s / seg) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a); t.p.push(x * r0, y0, z * r0, x * r1, y1, z * r1); for (let q = 0; q < 2; q++) { t.n.push(x * nr, ny, z * nr); t.c.push(...c); } t.uv.push(s / seg * 2, y0 * .5, s / seg * 2, y1 * .5); }
-    for (let s = 0; s < seg; s++) { const o = b + s * 2; t.i.push(o, o + 1, o + 3, o, o + 3, o + 2); }
+    const [r0, y0] = prof[k], [r1, y1] = prof[k + 1], m = [ease(k, -1), ease(k, 1)], b = t.p.length / 3;
+    for (let s = 0; s <= seg; s++) { const a = (s / seg) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a); t.p.push(x * r0, y0, z * r0, x * r1, y1, z * r1); for (let q = 0; q < 2; q++) { t.n.push(x * m[q][0], m[q][1], z * m[q][0]); t.c.push(...c); } t.uv.push(s / seg * 2, y0 * .5, s / seg * 2, y1 * .5); }
+    for (let s = 0; s < seg; s++) { const o = b + s * 2; if (r0 > 1e-4) t.i.push(o, o + 1, o + 2); if (r1 > 1e-4) t.i.push(o + 1, o + 3, o + 2); }
   }
-  void flat; return t;
+  return t;
+}
+/** Round tube through points, mitred at the bends and closed at both ends. */
+export function pipeT(P: [number, number, number][], r: number, seg = 8): Tmpl {
+  const t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, V = P.map(p => new THREE.Vector3(...p)), X = new THREE.Vector3(), Y = new THREE.Vector3(), T = new THREE.Vector3(), n = new THREE.Vector3();
+  const dir = (i: number) => V[Math.min(V.length - 1, i + 1)].clone().sub(V[Math.max(0, Math.min(V.length - 2, i))]).normalize(); X.set(0, 1, 0); if (Math.abs(dir(0).y) > .9) X.set(1, 0, 0);
+  V.forEach((v, i) => { const a = dir(Math.max(0, i - 1)), b = dir(Math.min(V.length - 2, i)); T.copy(a).add(b).normalize(); const k = 1 / Math.max(.5, T.dot(b)); X.addScaledVector(T, -X.dot(T)).normalize(); Y.crossVectors(T, X); for (let s = 0; s <= seg; s++) { const A = (s / seg) * Math.PI * 2, c = Math.cos(A), d = Math.sin(A); n.set(0, 0, 0).addScaledVector(X, c).addScaledVector(Y, d); t.p.push(v.x + n.x * r * k, v.y + n.y * r * k, v.z + n.z * r * k); t.n.push(n.x, n.y, n.z); t.uv.push(0, 0); t.c.push(1, 1, 1); } });
+  for (let i = 0; i + 1 < V.length; i++) for (let s = 0; s < seg; s++) { const o = i * (seg + 1) + s, u = o + seg + 1; t.i.push(o, o + 1, u + 1, o, u + 1, u); }
+  for (const e of [0, V.length - 1]) { const b = t.p.length / 3, d = dir(e ? V.length - 2 : 0).multiplyScalar(e ? 1 : -1), o = e * (seg + 1); for (let s = 0; s < seg; s++) { t.p.push(...t.p.slice((o + s) * 3, (o + s) * 3 + 3)); t.n.push(d.x, d.y, d.z); t.uv.push(0, 0); t.c.push(1, 1, 1); } for (let s = 1; s + 1 < seg; s++) if (e) t.i.push(b, b + s, b + s + 1); else t.i.push(b, b + s + 1, b + s); }
+  return t;
+}
+/** Bent sheet: a profile of [z, y] points carried across the width w, with real thickness. The seen side is on the left walking along the profile. */
+export function sheetT(prof: [number, number][], w: number, th: number): Tmpl {
+  const t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, N = prof.map((_, i) => { const a = prof[Math.max(0, i - 1)], b = prof[Math.min(prof.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }), x = w / 2, V = (X: number, i: number, k: number, n: number[]) => { t.p.push(X, prof[i][1] - N[i][1] * th * k, prof[i][0] - N[i][0] * th * k); t.n.push(...n); t.uv.push(0, 0); t.c.push(1, 1, 1); };
+  const face = (a: [number, number, number], b: [number, number, number], n: (i: number) => number[], flip: boolean) => { const o = t.p.length / 3; for (let i = 0; i < prof.length; i++) { V(a[0], i, a[1], n(i)); V(b[0], i, b[1], n(i)); } for (let i = 0; i + 1 < prof.length; i++) { const q = o + i * 2; if (flip) t.i.push(q, q + 2, q + 3, q, q + 3, q + 1); else t.i.push(q, q + 1, q + 3, q, q + 3, q + 2); } };
+  face([-x, 0, 0], [x, 0, 0], i => [0, N[i][1], N[i][0]], true); face([-x, 1, 0], [x, 1, 0], i => [0, -N[i][1], -N[i][0]], false); face([x, 0, 0], [x, 1, 0], () => [1, 0, 0], true); face([-x, 0, 0], [-x, 1, 0], () => [-1, 0, 0], false);
+  for (const e of [0, prof.length - 1]) { const o = t.p.length / 3, a = prof[e], b = prof[e ? e - 1 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, n = [0, (a[1] - b[1]) / l, (a[0] - b[0]) / l]; V(-x, e, 0, n); V(x, e, 0, n); V(x, e, 1, n); V(-x, e, 1, n); if (e) t.i.push(o, o + 2, o + 1, o, o + 3, o + 2); else t.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  return t;
 }
 export function merge(list: { t: Tmpl; x?: number; y?: number; z?: number; ry?: number; rx?: number; s?: [number, number, number]; c?: RGB }[]): Tmpl {
   const o: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), e = new THREE.Euler();

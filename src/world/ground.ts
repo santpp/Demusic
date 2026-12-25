@@ -1,5 +1,6 @@
 // Ground surface: soft land colours from the map, layered with detailed surfaces, and street edges kept as distances so they stay sharp at any range.
 import * as THREE from 'three';
+import { pixels } from './photo';
 import { rng } from './textures';
 
 /** Tileable gradient noise in 0..1, `f` cells across `n` pixels. */
@@ -32,9 +33,9 @@ function surfaces(n: number): Surf[] {
   return [asphalt, paving, grass, earth];
 }
 const BUMP = [2.2, 2.5, 3.2, 2.6];
-/** Photographic replacements, when the player's copy has them: `s0-c.webp` colour and `s0-n.webp` normal. */
+/** Photographic replacements for the drawn surfaces. */
 export type Photo = (i: number) => { c: Uint8ClampedArray; n: Uint8ClampedArray } | null;
-export function layers(n: number, photo?: Photo) {
+export function layers(n: number, photo: Photo = i => pixels(i, n)) {
   const S = surfaces(n), col = new Uint8Array(n * n * 4 * S.length), nor = new Uint8Array(n * n * 4 * S.length);
   S.forEach(({ rgb, h }, k) => {
     const P = photo?.(k), o = n * n * 4 * k; if (P) { let m = 0; const lin = (v: number) => (v / 255) ** 2.2; for (let i = 0; i < n * n; i++) m += lin(P.c[i * 4 + 1]); m /= n * n; for (let i = 0; i < n * n; i++) { for (let c = 0; c < 3; c++) col[o + i * 4 + c] = Math.min(255, lin(P.c[i * 4 + c]) / m * 100); col[o + i * 4 + 3] = 255; nor[o + i * 4] = P.n[i * 4]; nor[o + i * 4 + 1] = 255 - P.n[i * 4 + 1]; nor[o + i * 4 + 2] = P.n[i * 4 + 2]; nor[o + i * 4 + 3] = 255; } return; }

@@ -1,3 +1,4 @@
+import { loadPhotos } from './photo';
 // Adif's station monitors: platform screen, departures list and idle clock, drawn as on the real ones.
 // Typeface and logos are optional files kept outside the repository (public/private/brand); without them plain lettering is used.
 import { loadJson } from './load';
@@ -14,12 +15,14 @@ const lists = new Map<string, Dep[]>();
 export const brandImage = (n: string) => img.get(n);
 export const F = (w: 300 | 500 | 700, px: number) => `${w} ${px}px ${FF}`;
 
+export const face = () => FF;
+
 export function loadScreens() {
   return once ??= (async () => {
     const base = `${import.meta.env.BASE_URL}private/brand/`;
     const pic = async (n: string, f: string) => { try { const i = new Image(); i.src = base + f; await i.decode(); img.set(n, i); } catch { /* optional file */ } };
     const font = async (w: string, f: string) => { try { const x = new FontFace('AdifHauss', `url(${base}${f})`, { weight: w }); await x.load(); document.fonts.add(x); FF = 'AdifHauss,Arial,sans-serif'; } catch { /* optional file */ } };
-    const all = Promise.all([loadJson<Boards>('boards.json').then(d => { data = d; }, () => {}), font('300', 'AdifHauss-Light.woff2'), font('500', 'AdifHauss-Medium.woff2'), font('700', 'AdifHauss-Bold.woff2'), pic('adif', 'adifsumma.svg'), pic('signs', 'signs.webp'), pic('ads', 'ads.webp'), pic('adsm', 'adsm.webp'), ...LINES.map(l => pic(l, `${l}CERMAD.svg`)), ...PRODUCTS.map(p => pic(p, `${p}.png`))]);
+    const all = Promise.all([loadPhotos(), loadJson<Boards>('boards.json').then(d => { data = d; }, () => {}), font('300', 'AdifHauss-Light.woff2'), font('500', 'AdifHauss-Medium.woff2'), font('700', 'AdifHauss-Bold.woff2'), pic('adif', 'adifsumma.svg'), pic('cerc', 'cercanias-mask.webp'), pic('signs', 'signs.webp'), pic('ads', 'ads.webp'), pic('adsm', 'adsm.webp'), ...LINES.map(l => pic(l, `${l}CERMAD.svg`)), ...PRODUCTS.map(p => pic(p, `${p}.png`))]);
     await Promise.race([all, new Promise(r => setTimeout(r, 8000))]);
   })();
 }
@@ -39,6 +42,22 @@ const tints = new Map<string, HTMLCanvasElement>();
 export function adifLogo(g: G, x: number, y: number, h: number, col = '#fff') {
   const i = img.get('adif'); if (!i) { g.fillStyle = col; g.font = F(700, h); g.textAlign = 'left'; g.fillText('adif', x, y + h * .85); return h * 2; } const w = h * i.width / i.height;
   let c = tints.get(col); if (!c) { c = document.createElement('canvas'); c.height = 256; c.width = Math.round(256 * i.width / i.height); const k = c.getContext('2d')!; k.drawImage(i, 0, 0, c.width, 256); k.globalCompositeOperation = 'source-in'; k.fillStyle = col; k.fillRect(0, 0, c.width, 256); tints.set(col, c); } g.drawImage(c, x, y, w, h); return w;
+}
+export const CERC_RED = '#f4323f';
+/** The Cercanías emblem and wordmark from the real artwork, recoloured. `glyph` is what is cut out of the white shapes: ring and letters. */
+function stencil(glyph: boolean, col: string) {
+  const k = `cerc${+glyph}${col}`; let c = tints.get(k); if (c) return c; const i = img.get('cerc')!; c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), n = parseInt(col.slice(1), 16);
+  for (let q = 0; q < d.data.length; q += 4) { const m = d.data[q]; d.data[q] = n >> 16; d.data[q + 1] = n >> 8 & 255; d.data[q + 2] = n & 255; d.data[q + 3] = glyph ? 255 - m : m; } g.putImageData(d, 0, 0); tints.set(k, c); return c;
+}
+// Position of the disc and of the whole mark in the 2120 x 640 artwork.
+const DISC = { x: 340.5, y: 322.5, r: 156.5 }, MARK = { x: 184, y: 166, w: 1758, h: 313 };
+/** Emblem alone: a disc of `bg` with the ring in `fg`. */
+export function emblem(g: G, x: number, y: number, r: number, bg = CERC_RED, fg = '#ffffff') {
+  g.save(); g.fillStyle = bg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (img.has('cerc')) { const D = DISC.r * .97; g.clip(); g.drawImage(stencil(true, fg), DISC.x - D, DISC.y - D, D * 2, D * 2, x - r * .97, y - r * .97, r * 1.94, r * 1.94); } else { g.strokeStyle = fg; g.lineWidth = r * .34; g.beginPath(); g.arc(x, y, r * .5, -Math.PI / 2, Math.PI); g.stroke(); } g.restore();
+}
+/** Emblem and name, `h` tall, in `fg` over a `bg` field; returns the width. */
+export function cercLogo(g: G, x: number, y: number, h: number, fg = '#ffffff', bg = CERC_RED) {
+  const w = h * MARK.w / MARK.h; if (img.has('cerc')) { g.drawImage(stencil(false, fg), MARK.x, MARK.y, MARK.w, MARK.h, x, y, w, h); return w; } emblem(g, x + h / 2, y + h / 2, h / 2, fg, bg); g.fillStyle = fg; g.beginPath(); g.roundRect(x + h, y, w - h, h, h / 2); g.fill(); g.fillStyle = bg; g.font = F(700, h * .62); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('cercanías', x + h + (w - h) / 2, y + h * .52, w - h * 1.6); return w;
 }
 /** Line badge; returns its width. */
 export function pill(g: G, line: string, x: number, y: number, h: number) {

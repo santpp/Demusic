@@ -9,7 +9,7 @@ import type * as THREE from 'three';
  */
 export type Quality = 'low' | 'medium' | 'high';
 export type Side = -1 | 1;
-export type TrainId = 'civia465' | 's446' | 'm3400';
+export type TrainId = 'civia465' | 's446' | 'm3400' | 'm6000';
 export type RouteId = 'C7F' | 'C7R' | 'C10F' | 'C10R' | 'L2F' | 'L2R';
 
 export interface TrainPerf {
@@ -94,6 +94,8 @@ export interface StationCtx {
   station: StationData; line: 'C-7' | 'C-10' | 'Línea 2'; route: RouteId;
   index: number; count: number; stationNames: string[]; // in running order
   frame(s: number): Frame;
+  /** The player's train, and where its front stands when stopped here, in route metres. */
+  train?: TrainId; stop?: number;
   /** Seconds of the day at which the player's train is due at a station, by index. */
   due?(i: number): number;
   /** Lateral offsets of every track (incl. player's 0) at s, right positive. */

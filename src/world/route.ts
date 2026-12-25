@@ -28,6 +28,7 @@ export class Route {
     const n = (this.n = d.xyz.length / 3); this.length = (n - 1) * d.step; this.line = d.line; this.metro = d.line === 'Línea 2';
     this.X = new Float64Array(n); this.Y = new Float64Array(n); this.Z = new Float64Array(n);
     for (let i = 0; i < n; i++) { this.X[i] = d.xyz[i * 3] / 100; this.Z[i] = -d.xyz[i * 3 + 1] / 100; this.Y[i] = d.xyz[i * 3 + 2] / 100; }
+    if (!this.metro) { this.even(this.X); this.even(this.Z); }
     this.d = { ...d, tracks: d.tracks.filter(t => !this.crosses(t)) }; // before anything samples the tracks
     this.stations = d.stations.map(s => ({ ...s, name: NAMES[s.name] ?? s.name, plats: cleanPlatforms(s.plats, this.metro) }));
   }
@@ -44,6 +45,8 @@ export class Route {
     }
     return false;
   }
+  /** Take out the centimetre rounding of the survey, so that the curvature changes gradually. Moves nothing by more than about a centimetre. */
+  private even(a: Float64Array) { for (let k = 0; k < 2; k++) { const b = a.slice(); for (let i = 2; i + 2 < this.n; i++) { const e = (-b[i - 2] + 4 * b[i - 1] - 6 * b[i] + 4 * b[i + 1] - b[i + 2]) / 16; a[i] = b[i] + THREE.MathUtils.clamp(e, -.007, .007); } } }
   static async load(id: string) { return new Route(await loadJson<RouteJson>(`${id}.json`)); }
   /** Catmull-Rom position. */
   at(s: number, out = new THREE.Vector3()) {
@@ -52,6 +55,13 @@ export class Route {
       return p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
     }; return out.set(c(this.X), c(this.Y), c(this.Z));
   }
+  /** Point u (0..1) of segment i of another track, on the same kind of smooth curve as the player's. Heights are linear. */
+  static bend(p: number[], i: number, u: number): [x: number, z: number] {
+    const n = p.length / 3, c = (o: number, g: number) => { const p1 = p[i * 3 + o], p2 = p[i * 3 + 3 + o], p0 = i ? p[i * 3 - 3 + o] : 2 * p1 - p2, p3 = i + 2 < n ? p[i * 3 + 6 + o] : 2 * p2 - p1; return g * (p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)))) / 100; };
+    return [c(0, 1), c(1, -1)];
+  }
+  /** Signed curvature (1 / radius, positive to the right) averaged over a car length. */
+  curve(s: number) { const a = this.at(Math.max(0, s - 12)), m = this.at(s), b = this.at(Math.min(this.length, s + 12)), ux = m.x - a.x, uz = m.z - a.z, vx = b.x - m.x, vz = b.z - m.z; return Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz) / 12; }
   frame(s: number, origin?: THREE.Vector3): Frame {
     const p = this.at(s), a = this.at(Math.max(0, s - 1)), t = this.at(Math.min(this.length, s + 1)).sub(a).normalize();
     const r = new THREE.Vector3().crossVectors(t, UP).normalize(); if (origin) p.sub(origin); return { p, t, r };
@@ -70,7 +80,8 @@ export class Route {
       for (let i = 0; i + 5 < t.p.length; i += 3) {
         const ax = t.p[i] / 100 - f.p.x, az = -t.p[i + 1] / 100 - f.p.z, bx = t.p[i + 3] / 100 - f.p.x, bz = -t.p[i + 4] / 100 - f.p.z;
         const da = ax * f.t.x + az * f.t.z, db = bx * f.t.x + bz * f.t.z; if (da * db > 0 || da === db) continue;
-        const k = da / (da - db), l = (ax + (bx - ax) * k) * f.r.x + (az + (bz - az) * k) * f.r.z;
+        let k = da / (da - db), q = Route.bend(t.p, i / 3, k); for (let n = 0; n < 2; n++) { k -= ((q[0] - f.p.x) * f.t.x + (q[1] - f.p.z) * f.t.z) / (db - da); q = Route.bend(t.p, i / 3, THREE.MathUtils.clamp(k, 0, 1)); }
+        const l = (q[0] - f.p.x) * f.r.x + (q[1] - f.p.z) * f.r.z;
         if (Math.abs(l) < 60 && !o.some(x => Math.abs(x - l) < 1.4)) o.push(l);
       }
     }
