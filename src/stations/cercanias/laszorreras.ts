@@ -21,7 +21,7 @@ export function lasZorreras(e: Env) {
   const { b, tf, q } = e, r = rng(83), w = nw(e, WORDS, paint), { F, G, block, prism, front, sheet, cutq, edge, box, rbox, span, beam, pipe, quad, rail, plant, car, folk, sign, face, busy, lamp, poly } = w, P = .68;
   const S = edge(3, 1), N = edge(-7, -1), D0 = -9.9; // outer edges of both platforms, front line of the buildings
   const cl = (a: number) => Math.max(-84, Math.min(163, a));
-  paving(e, 'dashes');
+  paving(e, 'dashes'); for (const a of [-79.6, -36.6, 15.8, 60.4, 110.4, 158.4]) { busy(3, a - .5, a + .5, 2.8, 5); busy(-7, a - .5, a + .5, -8.5, -6.3); } // catenary masts
   b.sp.rigid(tf.a(0), () => {
     // ---- open hall: heavy flat roof, rusted panels, slats, square posts
     const H = P + 2.72, D1 = -16.8, A0 = -31, A1 = -11.4, top = H + .52; span('conc', [D1 - .4, D0 + .9], [H, top], [A0 - .5, A1 + 2.6], WEATH, { us: .4 }); span('conc', [D1 - .1, D0 + .55], [H - .03, H], [A0, A1 + 2.2], rgb(0x9f9788), { us: .5 });

@@ -1,4 +1,4 @@
-"""Departures for every station on C-7 and C-10 from Renfe's timetable (one weekday), with platforms and
+"""Departures for every station on C-7, C-8a and C-10 from Renfe's timetable (one weekday), with platforms and
 abbreviated names as Adif's public station monitors gave them. Usage: boards.py <gtfs dir> <monitor dumps dir> <service prefix> <out>"""
 import csv,json,glob,sys,collections,os
 G,LV,SV,OUT=sys.argv[1:5]
@@ -29,7 +29,7 @@ used=set(c for v in T.values() for _,c,_ in v)
 for c in used: names.setdefault(c,[stn[c]])
 names={c:names[c] for c in used}
 ours={}
-for f in ('C7F','C10F'):
+for f in ('C7F','C10F','C8F'):
     for s in json.load(open(os.path.join(os.path.dirname(OUT),f+'.json')))['stations']:
         n=s['name'];key=lambda x:''.join(ch for ch in x.lower().replace('p.v.','').replace('madrid','') if ch.isalnum())
         m=[c for c in used if key(stn[c])==key(n)]
@@ -52,7 +52,12 @@ for c in ('10100','10101','10103','10104','18005','18001'):
         for a,b in zip(cs,cs[1:]):
             if a==c: nx[a].setdefault(l+b,'1' if '18003' in cs and cs.index('17000')>cs.index('18003') else '2') if '17000' in cs and '18003' in cs else None
 nx['18000'].setdefault('C1018001','1')
+# C-8a: on the shared track as C-10; beyond Villalba no monitor was read, so the same rule as on C-10, and track 2 back from El Escorial as mapped
+for c in ('10100','10101','10103','10104'):
+    for k in list(nx[c]):
+        if k.startswith('C10'): nx[c].setdefault('C8a'+k[3:],nx[c][k])
+nx['10201'].update({'C8a10202':'2','C8a10200':'1'});nx['10202'].update({'C8a10203':'2','C8a10201':'1'});nx['10203'].update({'C8a10202':'2','C1010202':'2'})
 routes={}
-for f in ('C7F','C7R','C10F','C10R'): routes[f]=[ours[s['name']] for s in json.load(open(os.path.join(os.path.dirname(OUT),f+'.json')))['stations']]
+for f in ('C7F','C7R','C10F','C10R','C8F','C8R'): routes[f]=[ours[s['name']] for s in json.load(open(os.path.join(os.path.dirname(OUT),f+'.json')))['stations']]
 json.dump({'names':names,'routes':routes,'plat':nx,'pats':[[l,list(c),list(o)] for l,c,o in pats],'trips':trips},open(OUT,'w'),ensure_ascii=False,separators=(',',':'))
 print(len(trips),len(pats),os.path.getsize(OUT),{n:nx.get(c) and sorted(set(nx[c].values())) for n,c in ours.items()})

@@ -52,7 +52,7 @@ const paint = (g: G2) => {
 export function sanYago(e: Env) {
   const { b, tf, q } = e, r = rng(71), w = nw(e, WORDS, paint), { F, G, block, front, sheet, edge, box, rbox, span, beam, pipe, add, plant, rail, folk, sign, quad, busy } = w, P = .68;
   const S = edge(3.8, 1), N = edge(-7, -1), T0 = edge(3.8, -1), T1 = edge(-7, 1), B = 6.2; // outer edges and track edges
-  paving(e, 'grey');
+  paving(e, 'grey'); for (const a of [-118.4, -72.4, -25.4, 21, 69, 117.6]) { busy(3.8, a - .5, a + .5, 2.8, 3.6); busy(-7, a - .5, a + .5, -6.8, -6); } // catenary masts
   b.sp.rigid(tf.a(0), () => {
     // ---- the low white building: ticket hall behind sliding doors, waiting corner, concrete eaves
     const H = P + 2.62, X = block([B, 8.95], [B, -1.4], 4.5, H, { k: 'flat', cap: .5, trim: CONC }), f = X.S, L = f.L, Y = P + .16; // u from the El Escorial end
