@@ -10,7 +10,7 @@ import type * as THREE from 'three';
 export type Quality = 'low' | 'medium' | 'high';
 export type Side = -1 | 1;
 export type TrainId = 'civia465' | 's446' | 'm3400' | 'm6000';
-export type RouteId = 'C7F' | 'C7R' | 'C10F' | 'C10R' | 'L2F' | 'L2R';
+export type RouteId = 'C7F' | 'C7R' | 'C10F' | 'C10R' | 'C8F' | 'C8R' | 'L2F' | 'L2R';
 
 export interface TrainPerf {
   massKg: number; powerW: number; maxSpeedKmh: number;
@@ -93,7 +93,7 @@ export interface StationData { name: string; s: number; ug: boolean; plats: Plat
 /** Track-following frame, relative to the station's origin. */
 export interface Frame { p: THREE.Vector3; t: THREE.Vector3; r: THREE.Vector3 } // position at rail top, tangent, right
 export interface StationCtx {
-  station: StationData; line: 'C-7' | 'C-10' | 'Línea 2'; route: RouteId;
+  station: StationData; line: 'C-7' | 'C-10' | 'C-8a' | 'Línea 2'; route: RouteId;
   index: number; count: number; stationNames: string[]; // in running order
   frame(s: number): Frame;
   /** The player's train, and where its front stands when stopped here, in route metres. */

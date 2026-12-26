@@ -5,10 +5,11 @@ import { CAMS, Game, type Setup } from './game';
 import type { CabAction, Quality, RouteId, TrainId } from './types';
 import { Route } from './world/route';
 
-type LineKey = 'C10' | 'C7' | 'L2';
+type LineKey = 'C10' | 'C7' | 'C8' | 'L2';
 const LINES: Record<LineKey, { badge: string; color: string; ends: [string, string]; km: string; trains: TrainId[] }> = {
   C10: { badge: 'C-10', color: '#bccf00;--on:#1a1d00', ends: ['Villalba', 'Chamartín'], km: '53 km, 18 stations', trains: ['civia465', 's446'] },
   C7: { badge: 'C-7', color: '#e5202a;--on:#fff', ends: ['Alcalá de Henares', 'Príncipe Pío'], km: '80 km, 24 stations', trains: ['civia465', 's446'] },
+  C8: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'El Escorial'], km: '50 km, 12 stations', trains: ['civia465', 's446'] },
   L2: { badge: 'L2', color: '#d8232a;--on:#fff', ends: ['Las Rosas', 'Cuatro Caminos'], km: '13 km, 20 stations', trains: ['m3400', 'm6000'] },
 };
 const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400', m6000: 'Serie 6000' };
@@ -32,7 +33,7 @@ async function menu() {
   ui.replaceChildren(h('main', { class: 'menu', style: `--c:${L.color}` },
     h('nav', { class: 'lines', 'aria-label': 'Line' }, h('h1', {}, 'Cabina Madrid'), ...(Object.keys(LINES) as LineKey[]).map(k => h('button', { class: 'ln', 'aria-pressed': k === S.line, onclick: () => { if (S.line !== k) { S.line = k; S.start = 0; scroll = 0; } void menu(); } }, h('span', { class: 'badge', style: `--c:${LINES[k].color}` }, LINES[k].badge), h('span', {}, LINES[k].ends.join(' – '), h('small', {}, LINES[k].km)))), h('button', { class: 'btn', style: 'margin-top:auto', onclick: sounds }, 'Sounds and credits'), h('small', { class: 'muted' }, '© OpenStreetMap contributors')),
     h('section', { class: 'trip' }, h('div', { class: 'row head' }, h('h2', {}, `To ${ends[1]}`), h('button', { class: 'btn', onclick: () => { S.rev = !S.rev; S.start = 0; void menu(); } }, 'Reverse direction'), h('button', { class: 'btn go', onclick: () => start() }, 'Start')), strip,
-      h('div', { class: 'opts' }, ...(trains.length > 1 ? [seg('Train', trains.map(t => [t, TRAIN[t]]), S.train, v => (S.train = v))] : []), ...(S.line === 'C10' ? [seg('Day', [[false, 'Weekday (double)'], [true, 'Weekend']], S.weekend, v => (S.weekend = v))] : []), ...(S.line !== 'C7' ? [] : [seg('Length', [[false, 'Single'], [true, 'Double']], S.double, v => (S.double = v))]), ...(S.line === 'L2' ? [] : [seg('Time', [[8, 'Dawn'], [13, 'Day'], [19.75, 'Dusk'], [22.5, 'Night']], S.hour, v => (S.hour = v))]), ...(S.line === 'L2' ? [] : [seg('Weather', [[false, 'Dry'], [true, 'Rain']], S.rain, v => (S.rain = v))]), seg('Incidents', [[false, 'Off'], [true, 'On']], S.trouble, v => (S.trouble = v)), seg('Driving', [[0, 'Ready'], [1, 'Cold start'], [2, 'Autopilot']], S.auto ? 2 : S.cold ? 1 : 0, v => { S.auto = v === 2; S.cold = v === 1; }), seg('Graphics', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, v => (S.quality = v))), ...(S.train === 'm6000' ? [h('small', { class: 'muted' }, 'Serie 6000 · line 9 train, shortened to three cars for line 2.')] : []))), h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
+      h('div', { class: 'opts' }, ...(trains.length > 1 ? [seg('Train', trains.map(t => [t, TRAIN[t]]), S.train, v => (S.train = v))] : []), ...(S.line === 'C10' ? [seg('Day', [[false, 'Weekday (double)'], [true, 'Weekend']], S.weekend, v => (S.weekend = v))] : []), ...(S.line !== 'C7' && S.line !== 'C8' ? [] : [seg('Length', [[false, 'Single'], [true, 'Double']], S.double, v => (S.double = v))]), ...(S.line === 'L2' ? [] : [seg('Time', [[8, 'Dawn'], [13, 'Day'], [19.75, 'Dusk'], [22.5, 'Night']], S.hour, v => (S.hour = v))]), ...(S.line === 'L2' ? [] : [seg('Weather', [[false, 'Dry'], [true, 'Rain']], S.rain, v => (S.rain = v))]), seg('Incidents', [[false, 'Off'], [true, 'On']], S.trouble, v => (S.trouble = v)), seg('Driving', [[0, 'Ready'], [1, 'Cold start'], [2, 'Autopilot']], S.auto ? 2 : S.cold ? 1 : 0, v => { S.auto = v === 2; S.cold = v === 1; }), seg('Graphics', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, v => (S.quality = v))), ...(S.train === 'm6000' ? [h('small', { class: 'muted' }, 'Serie 6000 · line 9 train, shortened to three cars for line 2.')] : []))), h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
   ui.querySelector('.strip')!.scrollLeft = scroll; if (![8, 13, 19.75, 22.5].includes(S.hour)) { S.hour = 13; void menu(); }
 }
 
@@ -42,7 +43,7 @@ const credits: string[] = [], packs = Promise.all([['civia/credits.json', 'Civia
 function voices(have: string[], draw: () => Promise<void>) {
   const n = have.filter(k => k.startsWith('voice/')).length, inp = h('input', { type: 'file', accept: 'audio/*', multiple: true, 'aria-label': 'Choose announcement recordings' }) as HTMLInputElement;
   inp.onchange = async () => {
-    const names = new Set(['Puertas']); for (const id of ['C10F', 'C7F', 'L2F']) for (const s of (await getRoute(id)).stations) { names.add(s.name); names.add(`Destino ${s.name}`); } const keys = [...names].map(voiceKey).sort((a, b) => b.length - a.length), lost: string[] = [];
+    const names = new Set(['Puertas']); for (const id of ['C10F', 'C7F', 'C8F', 'L2F']) for (const s of (await getRoute(id)).stations) { names.add(s.name); names.add(`Destino ${s.name}`); } const keys = [...names].map(voiceKey).sort((a, b) => b.length - a.length), lost: string[] = [];
     for (const f of inp.files ?? []) { const w = voiceKey(f.name.replace(/\.[^.]+$/, '')), k = keys.find(k => k === w) ?? (w.length > 8 ? keys.filter(k => k.startsWith(w) || w.startsWith(k))[0] : undefined); if (!k) { lost.push(f.name); continue; } try { const c = new AudioContext(); await c.decodeAudioData(await f.arrayBuffer()); await c.close(); await recordings.save(k, f); } catch { lost.push(f.name); } }
     await draw(); if (lost.length) document.querySelector('dialog [role=alert]')!.textContent = `Couldn't match or read: ${lost.join(', ')}. Name each file after its station.`;
   };

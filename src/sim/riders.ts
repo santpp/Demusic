@@ -1,7 +1,7 @@
 import type { Sim } from './sim';
 
 /** How busy each station is, 1 = an ordinary suburban stop. Estimates, not Renfe counts. */
-const BUSY: [string, number][] = [['Atocha', 4.6], ['Chamartín', 3], ['Nuevos Ministerios', 3.8], ['Méndez Álvaro', 2.6], ['Príncipe Pío', 2.6], ['Recoletos', 1.8], ['Alcalá de Henares', 2.4], ['Torrejón', 2], ['Coslada', 1.6], ['Vallecas', 1.4], ['Vicálvaro', 1.5], ['Villalba', 2.2], ['Pozuelo', 1.6], ['Las Rozas', 1.4], ['Majadahonda', 1.6], ['Aravaca', 1.4], ['Delicias', 1.2], ['Pirámides', 1.6], ['Sol', 3], ['Ventas', 2]];
+const BUSY: [string, number][] = [['Atocha', 4.6], ['Chamartín', 3], ['Nuevos Ministerios', 3.8], ['Méndez Álvaro', 2.6], ['Príncipe Pío', 2.6], ['Recoletos', 1.8], ['Alcalá de Henares', 2.4], ['Torrejón', 2], ['Coslada', 1.6], ['Vallecas', 1.4], ['Vicálvaro', 1.5], ['Villalba', 2.2], ['El Escorial', 1.4], ['San Yago', .5], ['Zorreras', .5], ['Pozuelo', 1.6], ['Las Rozas', 1.4], ['Majadahonda', 1.6], ['Aravaca', 1.4], ['Delicias', 1.2], ['Pirámides', 1.6], ['Sol', 3], ['Ventas', 2]];
 /** People on the move through the day, 1 at the height of the rush. */
 export function rush(clock: number, weekend = false) {
   const h = (clock / 3600) % 24, hill = (c: number, w: number) => Math.exp(-(((h - c) / w) ** 2));

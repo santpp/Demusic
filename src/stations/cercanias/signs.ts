@@ -5,7 +5,7 @@ import { type UV, rng } from './geo';
 import { CERC_RED, cercLogo, codeOf, emblem, face, pill, type Dep, departures, dial, hhmm, idle, list, nameOf, platform, type Row } from '../../world/screens';
 
 /** Official line colours, from the public Cercanías timetable feed. */
-export const LINE_COL: Record<string, string> = { 'C-1': '#75b6e0', 'C-2': '#00943d', 'C-3': '#952585', 'C-4': '#2c2a86', 'C-5': '#fecb00', 'C-7': '#e5202a', 'C-8': '#868584', 'C-10': '#bccf00' };
+export const LINE_COL: Record<string, string> = { 'C-1': '#75b6e0', 'C-2': '#00943d', 'C-3': '#952585', 'C-4': '#2c2a86', 'C-5': '#fecb00', 'C-7': '#e5202a', 'C-8': '#868584', 'C-8a': '#868584', 'C-10': '#bccf00' };
 const INK = '#1d2126', RED = CERC_RED;
 type G = CanvasRenderingContext2D;
 const R = (x: number, y: number, w: number, h: number): UV => [(x + 1) / 1024, (y + 1) / 1024, (x + w - 1) / 1024, (y + h - 1) / 1024];
