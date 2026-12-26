@@ -40,3 +40,4 @@ dialog{border:1px solid var(--line);border-radius:14px;background:#161b20;color:
 
 .asfa{top:calc(var(--st) + 66px);left:var(--sl);background:var(--panel);border-left:4px solid var(--warn);border-radius:8px;padding:8px 12px;display:flex;gap:12px;align-items:baseline;font-size:14px}.asfa b{font-size:17px;font-variant-numeric:tabular-nums}.asfa.over{background:var(--warn);color:#241a00}
 .ln{flex:none}.hud.open .act{bottom:calc(var(--sb) + 186px)}
+@media (max-height:460px){.lines{gap:2px}.lines h1{margin:0 0 4px;font-size:18px}.ln{min-height:46px;padding:4px 8px;gap:10px;line-height:1.2;font-size:14px}.ln small{display:none}.lines .btn{min-height:40px}.lines>.muted{font-size:11px;line-height:1.2}}
