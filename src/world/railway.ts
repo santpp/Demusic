@@ -22,9 +22,9 @@ interface Pt { x: number; y: number; z: number; tx: number; tz: number; s: numbe
 interface Nb { pts: Pt[]; tunnel: boolean }
 interface Chunk { k: number; group: THREE.Group; origin: THREE.Vector3; own: { dispose(): void }[] }
 interface Portal { s: number; into: 1 | -1 }
-/** Stations with lattice portals over all tracks: along-track reach and mast lines in the reference frame, metres. `at`: surveyed places of the portals, `rev`: origin of the reverse route, `mid`: masts between the outer ones, `low`: feet of the two outer masts, `plain`: ordinary track bed instead of a viaduct. */
-interface Gantry { a: [number, number]; d: [number, number]; foot: number; at?: number[]; rev?: [number, number]; mid?: number[]; low?: [number, number]; plain?: boolean }
-const GANTRY: Record<string, Gantry> = { Pitis: { a: [-176, 128], d: [-13.15, 22.9], foot: .68, rev: [-62.9, -4.06], low: [-1, -.6], plain: true }, 'Ramón y Cajal': { a: [-128, 176], d: [-8, 7.2], foot: .68, rev: [79.4, -3.62], low: [-1.4, -.9], plain: true }, Aravaca: { a: [-60, 190], d: [-8.9, 7.3], foot: .68, at: [-50, -4, 60.5, 112, 162], rev: [.5, -3.51], plain: true }, 'Pinar de Las Rozas': { a: [-175, 172], d: [-15.4, 29.4], foot: .55, at: [-167, -115, -69, -29, 62, 110, 160], rev: [16.6, -3.66], mid: [4.35], low: [-1.4, .3], plain: true },  Vallecas: { a: [-140, 140], d: [-21.7, 8.1], foot: .55 } };
+/** Stations with lattice portals over all tracks: along-track reach and mast lines in the reference frame, metres. `at`: surveyed places of the portals, `rev`: origin of the reverse route, `mid`: masts between the outer ones, `low`: feet of the two outer masts, `plain`: ordinary track bed instead of a viaduct, `full`: ballast with its shoulders between the platforms. */
+interface Gantry { a: [number, number]; d: [number, number]; foot: number; at?: number[]; rev?: [number, number]; mid?: number[]; low?: [number, number]; plain?: boolean; full?: boolean }
+const GANTRY: Record<string, Gantry> = { Pitis: { a: [-176, 128], d: [-13.15, 22.9], foot: .68, rev: [-62.9, -4.06], low: [-1, -.6], plain: true }, 'Ramón y Cajal': { a: [-128, 176], d: [-8, 7.2], foot: .68, rev: [79.4, -3.62], low: [-1.4, -.9], plain: true }, Aravaca: { a: [-60, 190], d: [-8.9, 7.3], foot: .68, at: [-50, -4, 60.5, 112, 162], rev: [.5, -3.51], plain: true }, 'Pinar de Las Rozas': { a: [-175, 172], d: [-15.4, 29.4], foot: .55, at: [-167, -115, -69, -29, 62, 110, 160], rev: [16.6, -3.66], mid: [4.35], low: [-1.4, .3], plain: true },  Vallecas: { a: [-140, 140], d: [-21.7, 8.1], foot: .55 }, 'El Escorial': { a: [-112, 112], d: [-30.6, 6], foot: .68, at: [-105, -66, -26, 33, 72, 108], rev: [-48.25, -5.8], low: [-1, .68], plain: true, full: true }, 'Las Zorreras-Navalquejigo': { a: [-126, 126], d: [-8.25, 4.8], foot: .68, at: [-119, -76, -23.5, 21, 71, 119], rev: [-.15, -3.45], low: [.68, .68], plain: true, full: true } };
 
 /** Everything that follows the track: rails, wires, tunnels, bridges, signals and stations. */
 export class Railway {
@@ -147,7 +147,7 @@ export class Railway {
     const at = (p: Pt, d: number, h: number) => new V3(p.x - org.x - p.tz * d, p.y - org.y + h, p.z - org.z + p.tx * d); // right = (-tz, tx)
     const up = new V3(0, 1, 0);
     const lay = (a: Pt, b: Pt, tun: boolean, wide: boolean, len0: number, len: number) => {
-      const own = this.gantry(a.s), deck = !!own && Math.abs(own.a) < 100 /* on a deck between platforms the ballast has no shoulders */, st = tun ? slab : bed, w = tun ? 2.3 : deck ? 1.6 : 1.75, v0 = len0 / 4.8, v1 = (len0 + len) / 4.8, nr = new V3(-a.tz, 0, a.tx);
+      const own = this.gantry(a.s), deck = !!own && !own.full && Math.abs(own.a) < 100 /* on a deck between platforms the ballast has no shoulders */, st = tun ? slab : bed, w = tun ? 2.3 : deck ? 1.6 : 1.75, v0 = len0 / 4.8, v1 = (len0 + len) / 4.8, nr = new V3(-a.tz, 0, a.tx);
       quad(st, at(a, -w, -.2), at(a, w, -.2), at(b, w, -.2), at(b, -w, -.2), up, [.5 - w / 4.8, .5 + w / 4.8, v0, v1]);
       if (!tun && !deck) for (const sd of [-1, 1]) { const n = nr.clone().multiplyScalar(sd * .5).add(up).normalize(); const e = [at(a, sd * w, -.2), at(a, sd * (w + 1.1), -.95), at(b, sd * (w + 1.1), -.95), at(b, sd * w, -.2)] as const; sd > 0 ? quad(st, e[0], e[1], e[2], e[3], n, [.02, .3, v0, v1]) : quad(st, e[1], e[0], e[3], e[2], n, [.02, .3, v0, v1]); }
       for (const g of [-this.gauge, this.gauge]) {
@@ -230,7 +230,7 @@ export class Railway {
     mesh(st, this.mats.tunnel, false); mesh(fl, this.mats.conc, false);
   }
   /** Portal lines of a station, in the player's frame. */
-  private gantry(s: number) { for (const st of this.route.stations) { const g = GANTRY[st.name]; if (!g) continue; const rv = against(st.name, this.route.d.id), f = rv ? -1 : 1, [o, e] = rv && g.rev ? g.rev : [0, 0], a = (s - st.s) * f + o, F = (d: number) => f * (d - e), w = (x: [number, number]) => (rv ? [x[1], x[0]] : x) as [number, number], z = w(g.d); if (a > g.a[0] && a < g.a[1]) return { a, foot: g.foot, d: [F(z[0]), F(z[1])] as [number, number], mid: (g.mid ?? []).map(F), low: g.low && w(g.low), plain: !!g.plain }; } return null; }
+  private gantry(s: number) { for (const st of this.route.stations) { const g = GANTRY[st.name]; if (!g) continue; const rv = against(st.name, this.route.d.id), f = rv ? -1 : 1, [o, e] = rv && g.rev ? g.rev : [0, 0], a = (s - st.s) * f + o, F = (d: number) => f * (d - e), w = (x: [number, number]) => (rv ? [x[1], x[0]] : x) as [number, number], z = w(g.d); if (a > g.a[0] && a < g.a[1]) return { a, foot: g.foot, d: [F(z[0]), F(z[1])] as [number, number], mid: (g.mid ?? []).map(F), low: g.low && w(g.low), plain: !!g.plain, full: !!g.full }; } return null; }
   /** Príncipe Pío: the ballast goes on under the footbridge to the tunnel mouth in the end wall. */
   private pioHall(s: number) { const k = this.route.d.id, S = k === 'C7F' || k === 'C10R' ? this.route.stations.find(t => t.name === 'Príncipe Pío')?.s ?? 0 : 0; return S > 0 && (k === 'C7F' ? s > S && s < S + 98 : s < S && s > S - 169.8); }
   private viaduct(s: number) { const g = this.gantry(s); return !!g && !g.plain; }
