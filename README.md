@@ -27,6 +27,7 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 - Estimated: ASFA speed curves, passenger numbers, the length of the platforms at Las Matas, Pirámides, Nuevos Ministerios and Villalba, speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
 - Station screens follow the design of Adif's own passenger monitors and use Renfe's timetable for one weekday (`tools/map/boards.py`). Atocha's afternoon Ouigo and iryo departures, and the platforms on boards where none was known, are made up or left blank.
 - Vallecas, Príncipe Pío, Atocha, Pinar de Las Rozas, Aravaca and El Barrial were modelled after street photographs. Parts no photograph shows, such as most platform furniture at Aravaca and El Barrial and the ground outside Atocha, are estimated, and so are the details of the tracks on both sides of Chamartín.
+- The hills around El Escorial use the Spanish terrain model (IGN, 5 m) and land cover from ESA WorldCover (CC BY 4.0). The monastery and the Valle de los Caídos cross stand at their true places and sizes; heights of their lesser parts are estimated.
 - Shops, chains, building outlines and many heights come from Overture Maps; other building heights, parked cars, street trees and lamps are filled in.
 - Trains are modelled in code from public dimensions and photographs.
 
