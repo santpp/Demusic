@@ -42,7 +42,7 @@ let now = 'C7F';
 /** The routes put the rails at different heights, so the ground beside them depends on the one in use. Set before the landscape is loaded. */
 export function pioRoute(route: string, s: number): [number, number, number, number][] {
   now = route; const f = route.endsWith('R') ? -1 : 1, a0 = (REFS[route] ?? [0])[0], out: [number, number, number, number][] = [];
-  for (let a = -600; a < -206; a += 12) { const D = own(route, 0, a + 6), k = pioKerb(a + 6), put = (l: number, r: number) => { const A = [f * (a - a0), f * (a + 12 - a0)].sort((x, y) => x - y), Z = [f * (l - D), f * (r - D)].sort((x, y) => x - y); out.push([s + A[0], s + A[1], Z[0], Z[1]]); }; put(k - .1, k + .1); if (a > -470) put(pioBare(a + 6), k); if (a > -224) put(k, 27); } // nothing generic on the wall or in the cutting
+  for (let a = -600; a < 119; a += 12) { const D = own(route, 0, a + 6), k = pioKerb(a + 6), put = (l: number, r: number) => { const A = [f * (a - a0), f * (a + 12 - a0)].sort((x, y) => x - y), Z = [f * (l - D), f * (r - D)].sort((x, y) => x - y); out.push([s + A[0], s + A[1], Z[0], Z[1]]); }; if (a >= -206) { put(17.5, 27); continue; } put(k - .1, k + .1); if (a > -470) put(pioBare(a + 6), k); if (a > -224) put(k, 27); } // nothing generic on the wall or in the cutting
   return out;
 }
 const REFS: Record<string, [number, number]> = { C10F: [-20.6, 14.71], C7R: [-20.4, 14.7], C10R: [-71.8, -26.28] };
