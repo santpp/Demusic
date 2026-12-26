@@ -5,9 +5,10 @@ import { pair } from './photo';
 import { concreteTex, normalFrom } from './textures';
 import { bridgeLevel } from './chamartinthroat';
 import type { Lane } from './city';
+import { marks } from './ground';
 
 /** A street or path over the line, from tools/map/overbridges.ts: samples of east, north, deck and ground in cm and how the deck stands (0 on walls, 1 open, 2 over a track); stairs at the ends; the stretch missing from the street map, in dm. */
-interface Data { w: number; c: number; p: number[]; d: number[]; t?: number[] }
+interface Data { w: number; c: number; p: number[]; d: number[]; t?: number[]; /** From tools/map/roads.ts: 1 one way as drawn, -1 the other way round. */ f?: number }
 type V = [number, number, number];
 class Mesh3 {
   p: number[] = []; n: number[] = []; u: number[] = []; c: number[] = [];
@@ -37,13 +38,13 @@ export class Bridges {
       .filter(s => { for (let i = 0; i < s.n; i++) if (s.d.p[i * 5 + 4] === 2 && (own(s.d.p[i * 5] / 100, -s.d.p[i * 5 + 1] / 100, s.d.p[i * 5 + 2] / 100) || bridgeLevel(s.d.p[i * 5] / 100, -s.d.p[i * 5 + 1] / 100) !== null)) return false; return true; });
     for (const s of this.S) for (let i = 0; i + 1 < s.n; i++) { const p = s.d.p, j = i * 5, e = [p[j] / 100, -p[j + 1] / 100, p[j + 2] / 100, p[j + 5] / 100, -p[j + 6] / 100, p[j + 7] / 100, s.hw] as [number, number, number, number, number, number, number], h = s.hw + 1, K = new Set<string>(); for (const [x, z] of [[e[0], e[1]], [e[3], e[4]]]) for (const u of [-h, 0, h]) for (const v of [-h, 0, h]) K.add(`${Math.floor((x + u) / 8)},${Math.floor((z + v) / 8)}`); for (const k of K) { const l = this.cell.get(k); if (l) l.push(e); else this.cell.set(k, [e]); } }
   }
-  static async load(q: Quality, fence: THREE.Material, own: (x: number, z: number, y: number) => boolean) { return new Bridges(await loadJson<Data[]>('bridges.json').catch(() => []), q, fence, own); }
+  static async load(q: Quality, fence: THREE.Material, own: (x: number, z: number, y: number) => boolean) { const [a, b] = await Promise.all(['bridges.json', 'spans.json'].map(f => loadJson<Data[]>(f).catch(() => [] as Data[]))); return new Bridges([...a, ...b], q, fence, own); }
   /** Height of a deck at a world position, or null beside one. `m` widens or narrows it; with `h`, only a deck that runs along this heading. */
   level(x: number, z: number, m = 0, h?: number): number | null {
     let o: number | null = null; for (const [ax, az, ay, bx, bz, by, h] of this.cell.get(`${Math.floor(x / 8)},${Math.floor(z / 8)}`) ?? []) { const dx = bx - ax, dz = bz - az; if (h !== undefined && Math.abs(Math.sin(h) * dx + Math.cos(h) * dz) < .8 * Math.hypot(dx, dz)) continue; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < h + m) o = Math.max(o ?? -1e9, ay + (by - ay) * t); } return o;
   }
   /** The stretches the street map leaves out, for the traffic. */
-  lanes(): Lane[] { return this.S.flatMap(s => { const d = s.d.d, n = d.length / 2; if (n < 2) return []; const p = new Float32Array(d.length); let len = 0; for (let i = 0; i < n; i++) { p[i * 2] = d[i * 2] / 10; p[i * 2 + 1] = -d[i * 2 + 1] / 10; if (i) len += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); } return [{ p, c: s.d.c, len, tile: 'bridges' }]; }); }
+  lanes(): Lane[] { return this.S.flatMap(s => { const d = s.d.d, n = d.length / 2; if (n < 2) return []; const p = new Float32Array(d.length), back = s.d.f === -1; let len = 0; for (let i = 0; i < n; i++) { const j = back ? n - 1 - i : i; p[i * 2] = d[j * 2] / 10; p[i * 2 + 1] = -d[j * 2 + 1] / 10; if (i) len += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); } return [{ p, c: s.d.c, len, tile: 'bridges', h: s.d.w / 2, side: s.d.w / 2 + .8, f: s.d.f ? 1 : 0 }]; }); }
   update(x: number, z: number, o: THREE.Vector3) {
     const R = this.q === 'high' ? 2300 : this.q === 'medium' ? 1500 : 850; let done = false;
     for (const s of this.S) { const d = Math.hypot(s.x - x, s.z - z) - s.r; if (!s.group && d < R && !done) { this.build(s); done = d > 400; } else if (s.group && d > R + 300) { this.group.remove(s.group); for (const w of s.own) w.dispose(); s.own = []; s.group = undefined; } if (s.group) s.group.position.set(s.x - o.x, -o.y, s.z - o.z); }
@@ -55,7 +56,7 @@ export class Bridges {
       const j = i + 1, L = Math.hypot(P[j].x - P[i].x, P[j].z - P[i].z), open = P[i].k > 0 || P[j].k > 0;
       // running surface; positive offsets are on the right-hand side of travel
       if (foot) A.quad(at(i, -hw, .02), at(i, hw, .02), at(j, hw, .02), at(j, -hw, .02), 0x8c8a85, 4); else { A.quad(at(i, -half, .02), at(i, half, .02), at(j, half, .02), at(j, -half, .02), 0x55565a, 4); for (const e of [-1, 1]) { const a = e * half, b = e * hw; if (hw - half < .1) continue; const [u, v] = e > 0 ? [a, b] : [b, a]; B.quad(at(i, u, .16), at(i, v, .16), at(j, v, .16), at(j, u, .16), 0xd2cec4); if (e > 0) B.quad(at(j, a, 0), at(i, a, 0), at(i, a, .16), at(j, a, .16), PALE); else B.quad(at(i, a, 0), at(j, a, 0), at(j, a, .16), at(i, a, .16), PALE); } }
-      if (!foot && fine) { const dash = Math.floor((run + L / 2) / 4) % 2 === 0, W = d.w, lines: [number, number][] = W > 11 ? [[-half + .5, .15], [half - .5, .15], ...(dash ? [[-W / 6, .12], [W / 6, .12]] as [number, number][] : [])] : W >= 6 ? [...(W > 8 ? [[-half + .35, .12], [half - .35, .12]] as [number, number][] : []), ...(dash ? [[0, .12]] as [number, number][] : [])] : []; for (const [e, w] of lines) T.quad(at(i, e - w / 2, .045), at(i, e + w / 2, .045), at(j, e + w / 2, .045), at(j, e - w / 2, .045), 0xe8e6de); }
+      if (!foot && fine) { const dash = Math.floor((run + L / 2) / 4) % 2 === 0, W = d.w, K = d.f === undefined ? null : marks(d.c, half, d.f ? 1 : 0), lines: [number, number][] = K ? [...K.solid.map((e): [number, number] => [-e * (d.f || 1), .15]), ...(dash ? K.dash.map((e): [number, number] => [-e * (d.f || 1), .12]) : [])] : W > 11 ? [[-half + .5, .15], [half - .5, .15], ...(dash ? [[-W / 6, .12], [W / 6, .12]] as [number, number][] : [])] : W >= 6 ? [...(W > 8 ? [[-half + .35, .12], [half - .35, .12]] as [number, number][] : []), ...(dash ? [[0, .12]] as [number, number][] : [])] : []; for (const [e, w] of lines) T.quad(at(i, e - w / 2, .045), at(i, e + w / 2, .045), at(j, e + w / 2, .045), at(j, e - w / 2, .045), 0xe8e6de); }
       for (const e of [-1, 1]) {
         const h = e * hw, out = e * (hw + side), face = (a: V, b: V, c: V, q: V, k: number, S = 3) => (e > 0 ? B.quad(b, a, q, c, k, S) : B.quad(a, b, c, q, k, S));
         if (open) { face(at(i, out, -dep), at(j, out, -dep), at(j, out, .1), at(i, out, .1), col); } else face(gr(i, out), gr(j, out), at(j, out, .1), at(i, out, .1), CONC);

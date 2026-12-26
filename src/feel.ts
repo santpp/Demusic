@@ -4,7 +4,7 @@ import type { TrainId } from './types';
 
 const KEY = 'madrid-feel', reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Player's choices, kept on this device. */
-export const feel = { motion: !reduced(), haptics: true };
+export const feel = { motion: !reduced(), haptics: true, /** ASFA may apply the emergency brake. */ asfaBrakes: false };
 try { Object.assign(feel, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* storage unavailable */ }
 export const saveFeel = () => { try { localStorage.setItem(KEY, JSON.stringify(feel)); } catch { /* storage unavailable */ } };
 

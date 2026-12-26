@@ -15,7 +15,7 @@ export interface Env {
   /** Trains that stand in the station. */ yard: Stand[]; /** More people, drawn with lighter figures. */ folk?: Spot[]; /** Materials only this station uses, by part name. */ own?: (u: Uniforms) => Record<string, THREE.Material>;
   b: Builder; c: StationCtx; cfg: Cfg; tf: Tf; plats: Plat[]; tr(a: number): number[]; q: number; r(): number; ug: boolean; ground(d: number, a: number): number;
   /** Roofed stretches with the height things can hang from. */
-  covers: Cover[]; clear: [number, number, number, number][]; solid: (Hole & { over?: boolean; /** Stands on straight axes through this point. */ at?: number })[]; /** Paved areas, where the ground must not show. */ floors: Floor[]; shell: [number, number] | null; /** Real number of the driver's track, 0 if unknown. */ via: number; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
+  /** Real track numbers, where they cannot be counted off. */ num?: (p: Plat, side: number, a: number) => number; covers: Cover[]; clear: [number, number, number, number][]; solid: (Hole & { over?: boolean; /** Stands on straight axes through this point. */ at?: number })[]; /** Paved areas, where the ground must not show. */ floors: Floor[]; shell: [number, number] | null; /** Real number of the driver's track, 0 if unknown. */ via: number; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
 }
 const FAR = (q: number) => (q > 1 ? 42 : q ? 34 : 26);
 const wAt = (p: Plat, a: number) => p.R(a) - p.L(a);
@@ -26,7 +26,7 @@ const drumT = ringOf(28, [.08, -.08], false), dialT = ringOf(28, [0], true);
 const hang = (e: Env, d: number, a: number, y: number, top: number, w: number, lr = false) => { for (const s of [-1, 1]) e.b.rbox('paint', d + (lr ? 0 : s * w * .4), y, a + (lr ? s * w * .4 : 0), .04, Math.max(.05, top - y), .04, { col: C.dark }); };
 const shadow = (e: Env, d: number, y: number, a: number, w: number, l: number) => { if (e.q) e.b.panel('ao', d, y + .008, a, w, l, 'U', {}); };
 /** Tracks are numbered from the left in the reference direction, the same whichever way the train runs. */
-const viaOf = (e: Env, p: Plat, s: number, a: number) => { const T = [...e.tr(a)].sort((x, y) => x - y), g = s < 0 ? p.L(a) : p.R(a); let k = 0; T.forEach((t, i) => { if (Math.abs(t - g) < Math.abs(T[k] - g)) k = i; }); return U.via[Math.min(15, viaNo(k, T, e.tf.s, e.via) - 1)]; };
+const viaOf = (e: Env, p: Plat, s: number, a: number) => { if (e.num) return U.via[e.num(p, s, a) - 1]; const T = [...e.tr(a)].sort((x, y) => x - y), g = s < 0 ? p.L(a) : p.R(a); let k = 0; T.forEach((t, i) => { if (Math.abs(t - g) < Math.abs(T[k] - g)) k = i; }); return U.via[Math.min(15, viaNo(k, T, e.tf.s, e.via) - 1)]; };
 /** Number of the k-th track. Counted across the station, from whichever side agrees with the real number of the driver's track. */
 export function viaNo(k: number, T: number[], s: number, real: number) { let o = 0; T.forEach((t, i) => { if (Math.abs(t) < Math.abs(T[o])) o = i; }); const n = T.length, a = o + 1 === real, b = n - o === real, up = a === b ? s > 0 : a;
   if (!a && !b && n < 6 && (real === 1 || real === 2)) { if (k === o) return real; const m = T.map((t, i) => [Math.abs(t), i]).sort((x, y) => x[0] - y[0]).findIndex(x => x[1] === k); return m === 1 ? 3 - real : m + 1; } // running lines are 1 and 2, sidings follow
@@ -68,23 +68,25 @@ export function furnish(e: Env, p: Plat, idx: number) {
       const nb = [4, 5.2, 2.8, 6.2, 1.8].map(o => a + o * k).find(x => { const d = p.island ? p.mid(x) : p.line(x) + f * .25; return !poles.some(o => o.a1 - o.a0 < 1.3 && Math.abs((o.a0 + o.a1) / 2 - x) < 1.5 && Math.abs((o.d0 + o.d1) / 2 - d) < .45) && ![-5, -2.5, 0, 2.5, 5].some(o => low(x + o)); }) ?? NaN; if (nb === nb && (!e.ug || p.island) && L > 12 && wAt(p, nb) > 1.8 && !(p.island && p.w < 4.4 && occupied(p, nb, .5))) { const d = p.island ? p.mid(nb) : p.line(nb) + f * .25, yn = Math.min(top - .4, h + 2.75); nameBoard(b, p, d, yn, nb, .86); hang(e, d, nb, yn + .28, top, 2.6, true); }
     }
   }
+  // an end where another piece of the same platform goes on is no end
+  const goes = (s: number) => { const a = s < 0 ? p.a0 : p.a1; return e.plats.some(o => o !== p && a + s * 1.5 > o.a0 && a + s * 1.5 < o.a1 && o.a0 - 1 < a && o.a1 + 1 > a && Math.min(o.R(a), p.R(a)) - Math.max(o.L(a), p.L(a)) > 1); };
   // name boards on posts beyond the canopies, square to the driver at both ends
   for (const [a, dir] of [[p.a0 + 5, 'F'], [p.a1 - 5, 'B']] as [number, 'F' | 'B'][]) {
-    if (len < 60 || e.ug && Math.abs(p.mid(a)) > 40) continue; const w = Math.min(2.9, Math.min(p.w, wAt(p, a)) - 1.9); if (w < 1.3 || occupied(p, a, 1)) continue; const d = p.island ? p.mid(a) : p.line(a) + f * (w / 2 - .1);
+    if (goes(dir === 'F' ? -1 : 1) || len < 60 || e.ug && Math.abs(p.mid(a)) > 40) continue; const w = Math.min(2.9, Math.min(p.w, wAt(p, a)) - 1.9); if (w < 1.3 || occupied(p, a, 1)) continue; const d = p.island ? p.mid(a) : p.line(a) + f * (w / 2 - .1);
     for (const s of [-1, 1]) b.rbox('paint', d + s * w * .42, h, a, .08, 2.7, .08, { col: C.steel }); signBox(b, d, h + 2.35, a, w, w * .1465, 'B', U.name, { back: U.name, lit: .8 }); void dir;
   }
   if (!e.ug && cfg.lamp !== 'own') for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
   // help posts come last, at the nearest spot clear of every name board
   for (const a of help) for (let i = 0; i < 37; i++) { const x = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .5, d = p.line(x) + f * .1; if (x < p.a0 + 4 || x > p.a1 - 4 || wAt(p, x) < 2.9 || occupied(p, x, .7) || !e.ug && low(x, 1.2) || b.names.some(n => Math.abs(n[0] - d) < 2.6 && Math.abs(n[1] - x) < n[2] + 1.7)) continue; put('help', x, .1, ry, .4, .4); break; }
   // stopping points and door-check monitors for the driver
-  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) { const near = Math.abs(side < 0 ? p.L(0) : p.R(0)) < 2.5, ours = near && e.c.stop !== undefined ? Math.min(e.c.stop - e.c.station.s + 1.6, p.a1 - .2) : 0; // on the player's track the board stands where the train must stop
-    for (const [t, uv] of [[ours || 51.5, U.stop5], [Math.min(100, p.a1 - 1.5), U.stop10]] as [number, typeof U.stop5][]) {
-    if (uv === U.stop10 && ours && ((e.c.coaches ?? 0) > 9 || Math.abs(t - ours) < 4) || t > p.a1 - (ours ? 0 : 1) || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
+  for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) { const at0 = Math.max(p.a0 + 1, Math.min(p.a1 - 1, 0)), near = Math.abs(side < 0 ? p.L(at0) : p.R(at0)) < 2.5, ours = near && e.c.stop !== undefined ? Math.min(e.c.stop - e.c.station.s + 1.6, p.a1 - .2) : 0, own = near && e.c.stop !== undefined; if (own && (e.c.stop! - e.c.station.s < p.a0 || e.c.stop! - e.c.station.s > p.a1 + 1)) continue; /* the train stops along another piece */ const ten = own ? Math.min((p.a0 + p.a1) / 2 + 99.8, p.a1 - .9) : Math.min(100, p.a1 - 1.5); // on the player's track the board stands where the train must stop
+    for (const [t, uv] of [[ours || 51.5, U.stop5], [ten, U.stop10]] as [number, typeof U.stop5][]) {
+    if (uv === U.stop10 && ours && (!!e.c.station.halt || e.c.index === e.c.count - 1 || (e.c.coaches ?? 0) > 9 || Math.abs(t - ours) < 4) || t > p.a1 - (ours ? 0 : 1) || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
     b.rbox('paint', d, h, t + .075, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.rbox('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
   } }
   // passengers stop at a barrier at each end; relay cabinets stand behind it
   if (!e.ug) for (const s of [-1, 1]) {
-    const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
+    if (goes(s)) continue; const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
     const n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) b.rbox('paint', l + (w * i) / n, h, a, .06, 1.1, .06, { col: C.steel }); for (const y of [.14, 1.08]) b.pipe('paint', [[l, h + y, a], [R, h + y, a]], .024, { col: C.steel });
     b.panel('mesh', m, h + .6, a, w, .92, 'B', { col: C.steel, uv: [0, 0, w, 1] }); b.rbox('paint', m, h, a, .06, 1.95, .06, { col: C.steel }); signBox(b, m, h + 1.72, a, .46, .49, 'B', U.nocross, { back: U.nocross, lit: .5, t: .04 });
   }
@@ -159,7 +161,7 @@ export function lampPosts(e: Env, p: Plat) {
 }
 /** Waiting passengers: loose groups around entrances, benches and canopies, with empty stretches between them. */
 export function crowdSpots(e: Env): Spot[] {
-  const { r, b, cfg, q } = e, out: Spot[] = [], n = Math.round((q > 1 ? 32 : q ? 22 : 12) * Math.min(q > 1 ? 1.6 : 1.4, cfg.crowd)), W = e.plats.filter(p => p.a1 - p.a0 > 20).map(p => ({ p, w: (p.main ? 6 : 1) * Math.min(1, (p.a1 - p.a0) / 150) * (Math.abs(p.mid(0)) > 35 ? .3 : 1), A: anchors(p) })), tot = W.reduce((s, x) => s + x.w, 0) || 1;
+  const { r, b, cfg, q } = e, out: Spot[] = [], n = Math.round((q > 1 ? 32 : q ? 22 : 12) * Math.min(q > 1 ? 1.6 : 1.4, cfg.crowd) * (.45 + .75 * (e.c.rush ?? .7))), W = e.plats.filter(p => p.a1 - p.a0 > 20).map(p => ({ p, w: (p.main ? 6 : 1) * Math.min(1, (p.a1 - p.a0) / 150) * (Math.abs(p.mid(0)) > 35 ? .3 : 1), A: anchors(p) })), tot = W.reduce((s, x) => s + x.w, 0) || 1;
   function anchors(p: Plat): { a: number; d?: number; s: number; w: number }[] {
     const A: { a: number; d?: number; s: number; w: number }[] = [], lim = (a: number) => Math.max(p.a0 + 4, Math.min(p.a1 - 4, a));
     for (const o of p.holes.concat(p.busy)) if (o.a1 - o.a0 > 4.5) A.push({ a: lim((r() < .5 ? o.a0 - 3 : o.a1 + 3)), s: 4.5, w: 2.2 });
@@ -177,6 +179,16 @@ export function crowdSpots(e: Env): Spot[] {
     const a = k.a + (r() + r() - 1) * k.s, w = wAt(p, a), left = p.snapL && (!p.snapR || r() < .5), t = Math.min(.95, .12 + r() ** .8 * .85), D = k.d !== undefined ? k.d - p.f * r() * .5 : p.island ? p.L(a) + w * (.2 + .6 * r()) : left ? p.L(a) + Math.min(w, 8) * t : p.R(a) - Math.min(w, 8) * t, track = left ? Math.PI / 2 : -Math.PI / 2, size = r();
     if (size < .5) { const u = r(), back = !p.island && t > .8; put(p, D, a, back || u < .45 ? track + (r() - .5) * 1.7 : u < .72 ? (r() - .5) * 1.1 : Math.PI + (r() - .5) * 1.1); }
     else { const m = size < .86 ? 2 : 3, th = r() * 6.28, R = m === 2 ? .4 : .5; for (let j = 0; j < m; j++) { const h = th + (j * 2 * Math.PI) / m + (r() - .5) * .3, dd = Math.cos(h) * R, da = Math.sin(h) * R; put(p, D + dd, a + da, Math.atan2(dd, -da) + (r() - .5) * .5); } }
+  }
+  return out;
+}
+/** People who will get off the train: each walks to a way out of the platform. */
+export function arrivals(e: Env, n: number): Spot[] {
+  const p = e.plats.find(q => q.main && q.a0 < 0 && q.a1 > 0 && (Math.abs(q.L(0) - 1.65) < .5 || Math.abs(q.R(0) + 1.65) < .5)); if (!p) return [];
+  const left = Math.abs(p.L(0) - 1.65) < .5, dir = left ? 1 : -1, ways = p.holes.concat(p.busy).filter(o => o.a1 - o.a0 > 3.5).map(o => (o.a0 + o.a1) / 2), ends = [p.a0 + 3, p.a1 - 3], out: Spot[] = [];
+  for (let i = 0; i < n; i++) { // walk along a clear lane near the edge, then turn in at the stairs, the lift or the end of the platform
+    const from = (e.r() - .5) * 150, W = ways.length ? ways : ends, to = W.reduce((m, x) => (Math.abs(x - from) < Math.abs(m - from) ? x : m)) + (e.r() - .5) * 2, a = Math.max(p.a0 + 2, Math.min(p.a1 - 2, to)), E = left ? p.L(a) : p.R(a);
+    out.push({ d: E + dir * (1.1 + e.r() * .9), y: p.h, a, ry: 0, lit: Math.min(1.15, e.b.light(E + dir, p.h + 1.2, a, 0, 1) * .85), edge: E, off: dir });
   }
   return out;
 }

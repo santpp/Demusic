@@ -8,9 +8,9 @@ export class Systems implements TrainSystems {
   battery = true; panto = true; pantoUp = 1; breaker = true; compressor = true; compressorRunning = false;
   reverser: 1 | 0 | -1 = 1; parking = false; sand = false; dynamic = true; cruise: number | null = null;
   head: 0 | 1 | 2 = 2; tail = true; cabLight = false; deskLight = true; saloon: 0 | 1 | 2 = 2; wipers: 0 | 1 | 2 = 0; climate = true;
-  asfa = true; asfaAlert = false; tripped = false; vigilance = false; vigilanceAlert = false; mainRes = 8.6; slipping = false;
+  asfa = true; get asfaAlert() { return this.sim.asfa.ackLeft > 0; } tripped = false; vigilance = false; vigilanceAlert = false; mainRes = 8.6; slipping = false;
   /** Way the train is actually rolling: forwards or backwards. */
-  way: 1 | -1 = 1; wet = false; manualRearm = false; private alertT = 0; private vigT = 0; private lastLever = 0; private lastBrake = 0;
+  way: 1 | -1 = 1; wet = false; manualRearm = false; private vigT = 0; private lastLever = 0; private lastBrake = 0;
   constructor(private sim: Sim) {}
   /** Everything off, as the train is left overnight. */
   cold() { Object.assign(this, { battery: false, panto: false, pantoUp: 0, breaker: false, compressor: false, reverser: 0, parking: true, head: 0, tail: false, deskLight: false, saloon: 0, climate: false, asfa: false, mainRes: 3.6, manualRearm: true }); }
@@ -22,7 +22,7 @@ export class Systems implements TrainSystems {
     const s = this.sim;
     if (!this.battery) return 'Switch the battery on'; if (!this.panto) return 'Raise the pantograph'; if (this.pantoUp < .98) return 'Pantograph rising'; if (!this.breaker) return 'Close the main breaker';
     if (this.mainRes < 5) return this.compressor ? 'Waiting for air pressure' : 'Switch the compressor on'; if (this.tripped || s.emergency) return 'Rearm the emergency brake'; if (this.reverser === 0) return 'Choose a direction';
-    if (this.parking) return 'Release the parking brake'; if (!s.doorsClosed) return 'Close the doors'; return null;
+    if (this.parking) return 'Release the parking brake'; if (s.incidents.door) return 'A door is not locked'; if (!s.doorsClosed) return 'Close the doors'; return null;
   }
   get canPull() { return this.blocker === null; }
   /** Returns a message when the control can't be used now. */
@@ -44,8 +44,10 @@ export class Systems implements TrainSystems {
       case 'saloon': this.saloon = cycle(this.saloon); break;
       case 'wipers': this.wipers = cycle(this.wipers); break;
       case 'climate': this.climate = !this.climate; break;
-      case 'asfa': if (!this.battery) return 'Switch the battery on first'; this.asfa = !this.asfa; this.asfaAlert = false; break;
-      case 'asfaAck': this.asfaAlert = false; break;
+      case 'asfa': if (!this.battery) return 'Switch the battery on first'; this.asfa = !this.asfa; this.sim.asfa.reset(); break;
+      case 'asfaAck': this.sim.asfa.ack(); break;
+      case 'override': { if (!this.asfa) return 'ASFA is off'; const no = s.incidents.permit(); if (no) return no; s.asfa.allow(); break; }
+      case 'isolate': return s.incidents.isolate();
       case 'rearm': if (!still) return 'Stop before rearming'; if (s.lever > 0) return 'Let go of the accelerator first'; this.tripped = s.emergency = false; break;
       case 'vigilance': this.vigilance = !this.vigilance; this.pedal(); break;
       case 'pedal': this.pedal(); break;
@@ -56,16 +58,13 @@ export class Systems implements TrainSystems {
   setWay(w: 1 | 0 | -1) { if (this.sim.v > .05) return 'Stop before changing direction'; this.reverser = w; if (w) this.lastWay = this.way = w; return null; }
   private lastWay: 1 | -1 = 1;
   private pedal() { this.vigT = 0; this.vigilanceAlert = false; }
-  /** Passing a signal at caution sounds a warning to acknowledge; nothing here ever applies the brakes. */
-  signal(aspect: string) { if (this.asfa && this.battery && !this.sim.auto && aspect === 'yellow') { this.asfaAlert = true; this.alertT = 0; } }
   step(dt: number) {
     const s = this.sim; this.pantoUp = near(this.pantoUp, this.panto ? 1 : 0, dt / 4.5);
     if (this.breaker && !this.live) this.breaker = false;
     const low = this.mainRes < 7.6, run = this.compressor && this.powered && (this.compressorRunning ? this.mainRes < 9 : low); this.compressorRunning = run; if (run) this.mainRes += dt * .11;
     const br = Math.max(0, -s.effort); if (br > this.lastBrake) this.mainRes -= (br - this.lastBrake) * .22; this.lastBrake = br; this.mainRes = Math.max(0, this.mainRes - dt * .0006);
     if (s.emergency && this.manualRearm) this.tripped = true;
-    if (s.auto) { this.asfaAlert = this.vigilanceAlert = false; this.cruise = null; return; }
-    if (this.asfaAlert) { this.alertT += dt; if (this.alertT > 5) this.asfaAlert = false; }
+    if (s.auto) { this.vigilanceAlert = false; this.cruise = null; return; }
     if (this.vigilance && s.v > .5) { if (Math.abs(s.lever - this.lastLever) > .01) this.pedal(); this.vigT += dt; if (this.vigT > 30) this.vigilanceAlert = true; } else this.pedal();
     this.lastLever = s.lever; if (this.cruise !== null && (s.lever < -.04 || s.emergency || !this.canPull)) this.cruise = null;
   }

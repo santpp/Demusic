@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Throat, throatBed, throatBox, throatPlace, throatPortals } from './chamartinthroat';
-import { pioTrack } from './paseorey';
+import { pioAt, pioKerb, pioReach, pioStreet, pioTrack, PIO_STOREY } from './paseorey';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quality, RouteId, StationModel } from '../types';
 import { buildStation } from '../stations';
@@ -57,7 +57,7 @@ export class Railway {
       pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; });
       // Follow the player's track height wherever the tracks run side by side.
       for (const p of pts) { const h = route.at(p.s).y; if (Math.abs(h - p.y) < 3) p.y = h; }
-      { const st = route.stations.find(x => x.name === 'Príncipe Pío'); if (st) { const y0 = route.at(st.s).y; for (const p of pts) p.y = pioTrack(route.d.id, p.x, -p.z, p.y, y0); } } // two levels of tracks
+      { const st = route.stations.find(x => x.name === 'Príncipe Pío'); if (st) { const y0 = route.at(st.s).y; for (const p of pts) p.y = pioTrack(route.d.id, p.x, -p.z, p.y, y0, route.at(p.s).y); } } // two levels of tracks
       this.nb.push({ pts, tunnel: !!t.t });
     }
     if (!m) { this.throat = Throat.make(q, this.mats.ballast); if (this.throat) this.group.add(this.throat.group); }
@@ -93,7 +93,7 @@ export class Railway {
   }
   private addStation(i: number) {
     const st = this.route.stations[i], o = this.route.at(st.s), base = this.route;
-    const m = buildStation({ station: st, line: base.line, route: base.d.id as RouteId, index: i, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, stop: this.sim.stops[i].stop, frame: s => base.frame(s, o), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } });
+    const m = buildStation({ station: st, line: base.line, route: base.d.id as RouteId, index: i, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, rush: this.sim.rush, stop: this.sim.stops[i].stop, frame: s => base.frame(s, o), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } });
     m.group.position.subVectors(o, this.origin); this.group.add(m.group); this.stations.set(i, { m, o, pave: this.plan(m) });
   }
   /** Plan of a station's paved areas, white on black, w metres across. */
@@ -103,7 +103,7 @@ export class Railway {
   }
   tick(dt: number, o: { clock: string; night: number; open: number; s: number }) {
     if (this.throat) { const a = this.chm(o.s); this.throat.tick(o.night, a === a ? a : null); }
-    for (const [i, x] of this.stations) { const stop = this.sim.stops[i], mins = Math.max(0, Math.round((stop.due - 25 - this.sim.time) / 60)); x.m.update(dt, { clock: o.clock, eta: stop.state === 'served' ? '--' : mins <= 0 || (i === this.sim.next && this.sim.distance < 300) ? 'Entra' : `${mins} min`, open: i === this.sim.next ? o.open : 0, night: o.night, trainS: o.s }); }
+    for (const [i, x] of this.stations) { const stop = this.sim.stops[i], mins = Math.max(0, Math.round((stop.due - 25 - this.sim.time) / 60)); x.m.update(dt, { clock: o.clock, eta: stop.state === 'served' ? '--' : mins <= 0 || (i === this.sim.next && this.sim.distance < 300) ? 'Entra' : `${mins} min`, open: i === this.sim.next ? o.open : 0, night: o.night, trainS: o.s, doors: i === this.sim.next ? this.sim.doorAt.map(d => this.sim.s - d) : [] }); }
     { let near: { m: StationModel; o: THREE.Vector3; pave?: { t: THREE.Texture; w: number } } | undefined, d = 1e9, up = 4.5; for (const [i, x] of this.stations) { const z = Math.abs(this.route.stations[i].s - o.s - 60); if (x.pave && z < d) { d = z; near = x; up = this.route.stations[i].name === 'Príncipe Pío' ? 12.5 : this.route.stations[i].name === 'Delicias' ? 14 : 4.5; /* its street stands on a wall beside the tracks */ } } const A = this.paveAt.value; this.pave.value = near?.pave?.t ?? null; if (near) A.set(near.o.x - this.origin.x, near.o.z - this.origin.z, 1 / near.pave!.w, near.o.y - this.origin.y + up); else A.w = -1e9; }
     for (const f of this.fine) { const a = f.k * CH - o.s; f.im.visible = a < f.d && a > -CH - 260; }
     for (const l of this.lamps) { const a = this.sim.signals[l.i].aspect; l.m.forEach((x, j) => ((x.material as THREE.MeshBasicMaterial).color.setHex(['green', 'red', 'yellow'][j] === a ? [0x38ff8c, 0xff2a1c, 0xffb52a][j] : 0x15120f))); }
@@ -117,6 +117,20 @@ export class Railway {
     for (const d of P) { for (const x of [-.16, .16]) box(M.mast, A, d + x, 3.6, .07, 9.4, .24); if (!low) for (let y = .2; y < 8; y += .8) box(M.mast, A, d, y, .3, .05, .22); box(M.conc, A, d, -.75, .8, .6, .8); }
     for (let k = 0; k + 1 < P.length; k++) { const w = P[k + 1] - P[k], c = (P[k] + P[k + 1]) / 2, n = Math.max(2, Math.round(w / (low ? 2.6 : 1.3))); for (const y of [7.3, 8.05]) box(M.mast, A, c, y, w, .09, .22); for (let i = 0; i < n; i++) box(M.mast, A, P[k] + (i + .5) * w / n, 7.675, Math.hypot(w / n, .75), .045, .05, (i % 2 ? 1 : -1) * Math.atan2(.75, w / n)); }
     for (let i = i0; i <= i1; i++) { const d = t[i], o = i % 2 ? 1 : -1, z = d ? 0 : this.pull(n0); box(M.mast, A, d + o * 1.1, 6.5, .07, 1.7, .07); if (low) continue; box(M.insul, A, d + o * .95, 6.62, .3, .12, .12); box(M.steel, A, (d + o * .85 + d + z) / 2, 6.62, .8, .04, .04); box(M.insul, A, d + o * .95, 5.74, .3, .11, .11); box(M.steel, A, d + z + o * .42, 5.52, .9, .035, .035, o * .28); }
+  }
+  /** Overhead line at Príncipe Pío: one portal over the whole fan of upper tracks, vía 1 on brackets of its own beside the cutting. */
+  private pioLine(s: number, a: number, d0: number, A: Pt, n0: number, st: { s: number }, box: (m: THREE.Material, p: Pt, d: number, h: number, w: number, hh: number, l: number, roll?: number, yaw?: number) => void) {
+    const M = this.mats, R = this.route, f = R.d.id.endsWith('R') ? -1 : 1, low = R.d.id === 'C10F' || R.d.id === 'C7R', y0 = R.at(st.s).y, r = pioReach(a), step = low ? (y0 + PIO_STOREY - A.y) * r : (A.y - y0 + PIO_STOREY) * r, q = this.q !== 'low', D = (d: number) => f * (d - d0) /* reference axis to the player's */, T = R.tracksAt(s).map(d => [d, d0 + f * d]).filter(t => Math.abs(t[1]) < 40);
+    const lattice = (d: number, y: number, h: number) => { for (const x of [-.16, .16]) box(M.mast, A, d + x, y + h / 2, .07, h, .24); if (q) for (let z = .35; z < h - .2; z += .8) box(M.mast, A, d, y + z, .3, .05, .22); box(M.conc, A, d, y, .8, .6, .8); };
+    const hang = (d: number, y: number, top: number, o: number) => { const z = d ? 0 : this.pull(n0); box(M.mast, A, d + o * 1.1, y + (top + 5.6) / 2, .07, top - 5.6, .07); if (!q) return; box(M.insul, A, d + o * .95, y + 6.62, .3, .12, .12); box(M.steel, A, d + (o * .85 + z) / 2, y + 6.62, .8, .04, .04); box(M.insul, A, d + o * .95, y + 5.74, .3, .11, .11); box(M.steel, A, d + z + o * .42, y + 5.52, .9, .035, .035, o * .28); };
+    // vía 1: a post on the street wall reaching over the track, or a mast beside it where the wall is still low
+    const via = T.filter(t => t[1] > 8 && (a > -492 || T.length < 2 || T.every(u => u === t || Math.abs(u[0] - t[0]) > 6.5))), fan = T.filter(t => !via.includes(t)), yl = low ? 0 : -step;
+    for (const [d, c] of via) { const w = a > -212 ? 18.35 : pioKerb(a) + .16, wall = a > -470 && pioStreet(a) > 1, p = D(wall ? w : c + 2.85), b = yl + (wall ? (a > -212 ? 4.4 : pioStreet(a) + 1.3) : -.7), n = Math.sign(d - p), L = Math.abs(d - p); box(M.steel, A, p, (b + yl + 7.5) / 2, .18, yl + 7.5 - b, .18); box(M.conc, A, p, b, .5, .3, .5); box(M.steel, A, (d + p) / 2, yl + 6.95, L, .06, .06, -n * .06); box(M.steel, A, (d + p) / 2, yl + 5.95, L, .05, .05, n * .2); box(M.insul, A, p + n * .4, yl + 6.92, .36, .13, .13); box(M.insul, A, p + n * .4, yl + 5.72, .36, .13, .13); }
+    if (!fan.length) return; const yu = low ? step : 0, C = fan.map(t => t[1]).sort((x, y) => x - y), hall = a > -236, right = hall ? 5.55 : Math.min(C[C.length - 1] + 3, a > -350 ? 7.9 : 99), left = hall ? -31.9 : C[0] - 3, top = 8.05, P = [left];
+    for (let i = 0; i + 1 < C.length; i++) { const m = (C[i] + C[i + 1]) / 2; if (!hall && C[i + 1] - C[i] >= 5.6 && m - P[P.length - 1] > 11 && right - m > 9) P.push(m); } P.push(right);
+    for (const c of P) { const on = a > -127 && c === right; lattice(D(c), yu + (on ? .68 : -.9), on ? 7.9 : 9.45); }
+    for (let k = 0; k + 1 < P.length; k++) { const l = D(P[k]), e = D(P[k + 1]), w = Math.abs(e - l), n = Math.max(2, Math.round(w / (q ? 1.3 : 2.6))), h = hall ? .95 : .75; for (const y of [top - h, top]) box(M.mast, A, (l + e) / 2, yu + y, w, .09, .22); for (let i = 0; i < n; i++) box(M.mast, A, Math.min(l, e) + (i + .5) * w / n, yu + top - h / 2, Math.hypot(w / n, h), .045, .05, (i % 2 ? 1 : -1) * Math.atan2(h, w / n)); }
+    fan.forEach(([d], i) => hang(d, yu, 7.2, i % 2 ? 1 : -1));
   }
   private inShell(s: number) { for (const x of this.stations.values()) if (x.m.shell && s > x.m.shell[0] + .01 && s < x.m.shell[1] - .01) return true; return false; }
   private shells() { return [...this.stations.values()].map(x => x.m.shell).filter((x): x is [number, number] => !!x); }
@@ -151,6 +165,7 @@ export class Railway {
     // Overhead line
     /** Contact or carrying wire at s: straight from one support to the next, which pull it to either side in turn or to the outside of a curve. */
     const wire = (s: number, h: number, k0 = -1, u0 = 0) => { const [k, u] = k0 < 0 ? this.phase(s) : [k0, u0], S = this.sup, a = S[k], b = Math.min(R.length, S[k + 1] ?? a + 50), A = at(pt(a), this.pull(k), 0), B = at(pt(b), this.pull(k + 1), 0); A.lerp(B, u); A.y = R.at(s).y - org.y + h; return A; };
+    const pio = R.metro ? undefined : R.stations.find(x => x.name === 'Príncipe Pío');
     if (R.metro) { const sw = this.piece(s0, CH, 10); for (let s = s0; s < s1 - .01; s += sw) box(M.steel, pt(s + sw / 2), 0, this.wire + .06, .07, .12, sw + .03); for (let s = s0; s < s1; s += 10) { const p = pt(s + 5); if (!this.inShell(s + 5)) box(M.dark, p, 0, this.wire + .36, .05, .5, .06); } for (const [a, b] of nbs) box(M.steel, { ...a, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, tx: (b.x - a.x), tz: (b.z - a.z) }, 0, this.wire + .06, .07, .12, Math.hypot(b.x - a.x, b.z - a.z)); }
     else {
       for (let z0 = this.sup.findIndex(x => x >= s0 - .01); z0 >= 0 && this.sup[z0] < s1 - .01; z0++) {
@@ -167,6 +182,7 @@ export class Railway {
           continue;
         }
         if (throatPortals(this.chm(s))) { this.portal(s, A, box, z0); continue; }
+        { const [a, d0] = pioAt(R.at(s).x, R.at(s).z); if (pio && Math.abs(d0) < 40 && a > -700 && a < 84) { this.pioLine(s, a, d0, A, z0, pio, box); continue; } }
         const cl = this.cluster(s, 8.2).filter(d => Math.abs(d) < 26), l = clearOf(s, cl[0] - 2.75), r = clearOf(s, cl[cl.length - 1] + 2.75);
         const org = this.origin, wall = (d: number) => { const w = at(A, d, 0); return !!this.terrain?.built(w.x + org.x, w.z + org.z); }, noL = wall(l), noR = wall(r);
         const mast = (d: number) => { if (d === l ? noL : noR) return; { const w = at(A, d, 0), y = roofMast(w.x + org.x, -(w.z + org.z)); if (y) { box(M.steel, A, d, (y[0] + y[1]) / 2, .16, y[1] - y[0], .16); return; } } box(M.steel, A, d, 3.3, .2, 8.4, .2); box(M.conc, A, d, -.75, .7, .7, .7); };
@@ -230,6 +246,7 @@ export class Railway {
     const R = this.route, M = this.mats, side = this.route.metro ? 1.72 : 2.45, free = (s: number, d: number) => !R.tracksAt(s).some(t => t !== 0 && Math.abs(t - d) < side - .15) && !R.stations.some(x => x.plats.some(p => s > p[0] - 1 && s < p[1] + 1 && d > p[2] - .3 && d < p[3] + .3)), place = (s: number) => (free(s, side) ? side : free(s, -side) ? -side : 0);
     const board = (s: number, h: number, w: number, mat: THREE.Material) => { let d = place(s), wall = false; if (!R.metro && R.tunnel(s) && !this.inShell(s)) { const [l, r] = this.extent(s), o = [r - w / 2 - .08, l + w / 2 + .08].filter(x => Math.abs(x) < 5 && !R.stations.some(t => t.plats.some(q => s > q[0] - 1 && s < q[1] + 1 && x > q[2] - .3 && x < q[3] + .3))).sort((x, y) => Math.abs(x) - Math.abs(y)); if (o.length) { d = o[0]; wall = true; h = Math.max(h, 2.1); } } /* on the tunnel wall, at the height of the driver's eyes */ if (!d) return; const p = pt(s), g = new THREE.PlaneGeometry(w, w), x = new THREE.Mesh(g, mat); x.position.copy(at(p, d, h)); x.rotation.y = Math.atan2(-p.tx, -p.tz); c.group.add(x); c.own.push(g); if (wall) box(M.steel, pt(s + .06), d + Math.sign(d) * (w / 2 - .1), h, .4, .05, .05); else if (!R.metro || !R.tunnel(s)) box(M.steel, pt(s + .06), d, (h - .8) / 2, .06, h + .8, .06); };
     for (const [s, v] of R.d.speeds) if (s >= s0 && s < s1 && s > 5) board(s, 2.1, .62, this.label(String(v), '#f7f5ee', '#111'));
+    for (const w of this.sim.works) for (const [s, t, bg] of [[w.a - 700, String(w.v), '#ffcf1a'], [w.a, String(w.v), '#ffcf1a'], [w.b, 'FIN', '#f7f5ee']] as const) if (s >= s0 && s < s1) board(s, 2.2, .8, this.label(t, bg, '#111')); // temporary limit
     if (!R.metro) for (let s = Math.ceil(s0 / 1000) * 1000; s < s1; s += 1000) if (s) { let x = s + 4; /* in an underground station: on the tunnel wall if that starts within a few metres, else on a tall post */ const hall = R.tunnel(x) && this.inShell(x); if (hall) for (let k = 1; k < 8; k++) if (!this.inShell(x + k * 2) && R.tunnel(x + k * 2)) { x += k * 2; break; } board(x, hall ? 2 : .75, .42, this.label(String(s / 1000), '#ffffff', '#222')); }
     this.sim.signals.forEach((g, i) => {
       if (g.s < s0 || g.s >= s1) return; let d = place(g.s); const hang = !d; if (hang) d = R.metro ? 1.45 : 1.75; const p = pt(g.s), h = hang ? (R.metro ? 3.75 : 5.6) : R.metro ? 2.5 : 4.1, z = R.metro ? .62 : 1; if (!hang) { box(M.steel, p, d, (h - .9) / 2, .12, h + .9, .12); box(M.dark, p, d, h, .5 * z, 1.25 * z, .16); } else {

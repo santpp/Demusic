@@ -23,7 +23,7 @@ const ST = 2.5;
 /** Tracks beside the platforms. Lines crossing at a steep angle run at another level (C-5 at Méndez Álvaro) and are left out. */
 export function cachedTracks(c: StationCtx) { const m = new Map<number, number[]>(), at = (k: number) => { let t = m.get(k); if (!t) m.set(k, (t = c.tracksAt(c.station.s + k / 2))); return t; }, f = new Map<number, number[]>(); return (a: number) => { const k = Math.round(a * 2); let t = f.get(k); if (!t) { const A = at(k - 2), B = at(k + 2); f.set(k, (t = at(k).filter(x => A.some(y => Math.abs(x - y) < .8) || B.some(y => Math.abs(x - y) < .8)))); } return t; }; }
 /** Turn mapped rectangles into slabs whose edges follow the real neighbouring tracks, never overlapping one. */
-export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: number, bend: (a: number) => number = () => 0): Plat[] {
+export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: number, bend: (a: number) => number = () => 0, /** Each rectangle is one platform: where a track cuts across it, only the strip that goes on counts. */ one = false): Plat[] {
   const out: Plat[] = [], rs = rects.map(r => [...r] as PlatformRect).filter(r => r[1] - r[0] > 6);
   for (const p of rs) for (const q of rs) if (p !== q && Math.min(p[1], q[1]) - Math.max(p[0], q[0]) > 5 && p[3] > q[2] && p[3] < q[3] && p[2] < q[2]) { if (p[3] - q[2] < 1.6) q[2] = p[3]; else p[3] = q[2]; }
   for (const r of rs) {
@@ -31,6 +31,7 @@ export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: nu
     for (let i = 0; i <= n; i++) {
       const a = r[0] + ((r[1] - r[0]) * i) / n, T = tr(a); let segs: [number, number][] = [[r[2], r[3]]];
       for (const t of T) segs = segs.flatMap(([x, y]) => (t + EDGE <= x || t - EDGE >= y ? [[x, y] as [number, number]] : ([[x, t - EDGE], [t + EDGE, y]] as [number, number][]).filter(s => s[1] - s[0] > 1.3)));
+      if (one && segs.length > 1) { const w = rows[rows.length - 1]?.seg[0], m = w ? (w[0] + w[1]) / 2 : (r[2] + r[3]) / 2; segs = [segs.reduce((x, y) => (Math.abs((y[0] + y[1]) / 2 - m) < Math.abs((x[0] + x[1]) / 2 - m) ? y : x))]; }
       rows.push({ a, seg: segs.map(([x, y]) => {
         let sl = false, sr = false; const lo = Math.max(...T.filter(t => t <= x - EDGE + .01), -1e9), hi = Math.min(...T.filter(t => t >= y + EDGE - .01), 1e9), blockL = rs.some(q => q !== r && a >= q[0] && a <= q[1] && q[3] <= x + .3 && q[3] > lo), blockR = rs.some(q => q !== r && a >= q[0] && a <= q[1] && q[2] >= y - .3 && q[2] < hi);
         const g = EDGE + throwAt(bend(a)); if (x - lo < 4.3 && !blockL) { x = lo + g; sl = true; } if (hi - y < 4.3 && !blockR) { y = hi - g; sr = true; } return [x, y, sl, sr] as [number, number, boolean, boolean];
@@ -40,8 +41,10 @@ export function layout(rects: PlatformRect[], tr: (a: number) => number[], h: nu
     let i = 0;
     while (i < rows.length) {
       const k = rows[i].seg.length; let j = i; while (j + 1 < rows.length && rows[j + 1].seg.length === k && rows[j + 1].seg.every((s, q) => Math.abs(s[0] - rows[j].seg[q][0]) < 1.4 && Math.abs(s[1] - rows[j].seg[q][1]) < 1.4)) j++;
-      const run = rows.slice(i, j + 1);
-      if (run.length > 1) for (let q = 0; q < k; q++) {
+      const part = rows.slice(i, j + 1), last = part[part.length - 1];
+      if (part.length > 1) for (let q = 0; q < k; q++) {
+        // where the width changes at once, the narrower strip reaches the wider one: no hole between them
+        const in_ = (w: Row | undefined, s: Row['seg'][number]) => !!w?.seg.some(x => x[0] < s[0] + .3 && x[1] > s[1] - .3 && x[1] - x[0] > s[1] - s[0] + .5), run = [...(in_(rows[i - 1], part[0].seg[q]) ? [{ a: rows[i - 1].a, seg: part[0].seg }] : []), ...part, ...(in_(rows[j + 1], last.seg[q]) ? [{ a: rows[j + 1].a, seg: last.seg }] : [])];
         const A = run.map(x => x.a), maj = (z: 2 | 3) => run.filter(x => x.seg[q][z]).length > run.length / 2;
         // stretches that follow a track are exact; the rest is eased into them
         const sm = (k: 0 | 1) => { let v = run.map(x => x.seg[q][k]); for (let n = 0; n < 8; n++) v = v.map((x, z) => (run[z].seg[q][k ? 3 : 2] || !z || z === v.length - 1 ? x : (v[z - 1] + 2 * x + v[z + 1]) / 4)); return v; }, l = sm(0), rr = sm(1);

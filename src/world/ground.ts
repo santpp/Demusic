@@ -53,22 +53,30 @@ export function noiseTex(n = 256) {
 /** Metres either side of an edge that the field can hold. */
 const SPAN = 4;
 let tmp = new Float32Array(0);
-/** Distances to the edges of roads, pavements and paths, and the place across the road, for one tile. `half` gives [road, pavement] half widths, or a path's as [0, w]. */
-export function streetField(roads: number[][], TS: number, N: number, half: (c: number) => [number, number]) {
+/** Distances to the edges of roads, pavements and paths, and the place across the road, for one tile. `half` gives [road, pavement] half widths by class and number, a path's as [0, w], paving without a carriageway as [-1, w]. */
+export function streetField(roads: number[][], TS: number, N: number, half: (c: number, i: number) => [number, number]) {
   const S = N / TS, L = N * N; if (tmp.length !== L * 4) tmp = new Float32Array(L * 4); tmp.fill(9);
-  for (const a of roads) {
-    const [w, p] = half(a[0]), path = w === 0, reach = p + SPAN + .5;
+  for (let ri = 0; ri < roads.length; ri++) {
+    const a = roads[ri], [w, p] = half(a[0], ri), path = w === 0, plaza = w < 0, reach = p + SPAN + .5;
     for (let i = 1; i + 3 < a.length; i += 2) {
       const X0 = a[i] / 10, Y0 = a[i + 1] / 10, X1 = a[i + 2] / 10, Y1 = a[i + 3] / 10, parts = Math.max(1, Math.ceil(Math.hypot(X1 - X0, Y1 - Y0) / 14));
       for (let k = 0; k < parts; k++) {
         const ax = X0 + (X1 - X0) * k / parts, ay = Y0 + (Y1 - Y0) * k / parts, dx = (X1 - X0) / parts, dy = (Y1 - Y0) / parts, l2 = dx * dx + dy * dy || 1e-6;
         const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - reach) * S)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, ax + dx) + reach) * S)), j0 = Math.max(0, Math.floor((Math.min(ay, ay + dy) - reach) * S)), j1 = Math.min(N - 1, Math.ceil((Math.max(ay, ay + dy) + reach) * S));
-        for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) { const x = (q + .5) / S - ax, y = (j + .5) / S - ay, t = Math.max(0, Math.min(1, (x * dx + y * dy) / l2)), d = Math.hypot(x - dx * t, y - dy * t), o = (j * N + q) * 4; if (path) { if (d - p < tmp[o + 2]) tmp[o + 2] = d - p; } else { if (d - w < tmp[o]) { tmp[o] = d - w; tmp[o + 3] = d / w * 2; } if (d - p < tmp[o + 1]) tmp[o + 1] = d - p; } }
+        for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) { const x = (q + .5) / S - ax, y = (j + .5) / S - ay, t = Math.max(0, Math.min(1, (x * dx + y * dy) / l2)), d = Math.hypot(x - dx * t, y - dy * t), o = (j * N + q) * 4; if (path) { if (d - p < tmp[o + 2]) tmp[o + 2] = d - p; } else { if (!plaza && d - w < tmp[o]) { tmp[o] = d - w; tmp[o + 3] = d / w * 2; } if (d - p < tmp[o + 1]) tmp[o + 1] = d - p; } }
       }
     }
   }
   const out = new Uint8Array(L * 4); for (let i = 0; i < L * 4; i += 4) { for (let c = 0; c < 3; c++) out[i + c] = Math.max(0, Math.min(255, (tmp[i + c] / SPAN / 2 + .5) * 255 + .5)); out[i + 3] = Math.min(255, tmp[i + 3] * 100); }
   const t = new THREE.DataTexture(out, N, N); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+/** What a road carries, from its half width and the exporter's flags (1 one way, 2 slip road, 4 roundabout): unbroken and broken lines, metres left of its direction, and the middles of its lanes, metres right of the way driven. */
+export function marks(c: number, h: number, f: number): { solid: number[]; dash: number[]; run: number[] } {
+  if (f & 1 && f & 2) return { solid: [.45 - h, h - .35].map(v => (c < 2 && v < 0 ? v + .6 : v)), dash: [], run: [c < 2 ? -.2 : 0] };
+  if (f & 1) { const fast = c < 2, r = fast ? (h > 6.4 ? 2.4 : 1.6) : 0, l = fast ? .7 : 0, n = Math.max(1, Math.round((2 * h - r - l) / (fast ? 3.5 : 3.4))), w = (2 * h - r - l) / n, solid = fast ? [r - h, h - l] : [], dash: number[] = [], run: number[] = []; for (let i = 0; i < n; i++) { run.push(h - r - (i + .5) * w); if (i) dash.push(r - h + i * w); } return { solid, dash: f & 4 ? [] : dash, run }; }
+  if (c === 1) return { solid: [.9 - h, h - .9], dash: [0], run: [(h - .9) / 2] };
+  if (h > 4.9) return { solid: [-.12, .12], dash: [-h / 2, h / 2], run: [h * .25, h * .75] };
+  return { solid: [], dash: c < 5 && h > 2.8 ? [0] : [], run: [h > 2.6 ? h / 2 : h * .45] };
 }
 /** Nothing near: used for distant tiles, whose streets are in the land map itself. */
 export const noField = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };

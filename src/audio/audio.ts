@@ -46,7 +46,7 @@ export class TrainAudio {
   systems(y: TrainSystems, o: { live: boolean; emergency: boolean; braking: boolean; aspect: string }) {
     const p = this.sms; if (!p) return; const w = this.was, first = w.panto === undefined, now = { panto: +y.panto, sand: +y.sand, wipers: +(y.wipers > 0), climate: +(y.climate && o.live), park: +y.parking, bat: +y.battery, cab: +y.cabLight, head: y.head, rev: y.reverser, vig: +y.vigilanceAlert, emg: +o.emergency, brk: +o.braking, asp: ['', 'green', 'yellow', 'red'].indexOf(o.aspect) }, pair = (k: keyof typeof now, on: number, off: number) => { if ((w[k] ?? 0) !== now[k]) now[k] ? p.fire(on, off) : p.fire(off); };
     pair('panto', 45, 46); pair('sand', 4, 5); pair('wipers', 6, 7); pair('climate', 162, 163); if ((w.vig ?? 0) !== now.vig) { if (now.vig) p.fire(56, 57); else { p.fire(57); p.fire(48); } }
-    if (!first) { if (w.park !== now.park) p.fire(now.park ? 22 : 21); if (w.bat !== now.bat) p.fire(now.bat ? 189 : 190); if (w.cab !== now.cab) p.fire(161); if (w.head !== now.head) p.fire(37); if (w.rev !== now.rev) { p.fire(now.rev ? 103 : 104); p.fire(15); } if (now.emg && !w.emg) p.fire(53); else if (w.brk !== now.brk) p.fire(now.brk ? 14 : 54); if (w.asp !== now.asp && y.asfa && now.asp > 0) p.extra(['', 'r463_asfa_via_libre.wav', 'r463_asfa_pre-parada.wav', 'r463_asfa1.wav'][now.asp], .4); }
+    if (!first) { if (w.park !== now.park) p.fire(now.park ? 22 : 21); if (w.bat !== now.bat) p.fire(now.bat ? 189 : 190); if (w.cab !== now.cab) p.fire(161); if (w.head !== now.head) p.fire(37); if (w.rev !== now.rev) { p.fire(now.rev ? 103 : 104); p.fire(15); } if (now.emg && !w.emg) p.fire(53); else if (w.brk !== now.brk) p.fire(now.brk ? 14 : 54); }
     this.was = now;
   }
   private set(k: string, gain: number, freq?: number, t = .06) { const n = this.n[k], now = this.ctx.currentTime; n.g.gain.setTargetAtTime(gain, now, t); if (freq !== undefined) (n.o ? n.o.frequency : n.f!.frequency).setTargetAtTime(freq, now, .03); }
@@ -78,6 +78,16 @@ export class TrainAudio {
   /** A switch on the desk, and the breaker or pantograph thump behind the cab. */
   click() { if (!this.hasReal) this.burst(.03, 3200, .25); }
   thump() { if (!this.hasReal) this.burst(.18, 130, 1.1, 'lowpass'); }
+  /** The equipment's own tones, from the recordings when this copy has them. */
+  asfa(k: 'clear' | 'caution' | 'stop' | 'ack' | 'over' | 'brake') {
+    const f = { clear: 'r463_asfa_via_libre.wav', caution: 'r463_asfa_pre-parada.wav', stop: 'r463_asfa1.wav', ack: '', over: '', brake: '' }[k]; if (f && this.sms?.extra(f, .45)) return;
+    const T = { clear: [[1000, 0, .12]], caution: [[1200, 0, .18], [1200, .26, .18]], stop: [[1500, 0, .16], [1500, .22, .16], [1500, .44, .16]], ack: [[800, 0, .07]], over: [[1700, 0, .09], [1700, .14, .09]], brake: [[620, 0, .5]] }[k]; for (const [q, at, len] of T) this.tone(q, at, len, .07, 'square');
+  }
+  private pa: { b: AudioBuffer[]; chime?: AudioBuffer } | null = null;
+  /** Recorded station announcements, if this copy has them. */
+  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; chime?: string }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); this.pa = { b: await Promise.all(j.station.map(get)), chime: j.chime ? await get(j.chime) : undefined }; } catch { this.pa = null; } }
+  /** A station's own loudspeakers, heard through the open doors. */
+  stationCall(k: number) { const p = this.pa; if (!p?.b.length || this.muted) return; let at = this.ctx.currentTime + .2; for (const b of [p.chime, p.b[k % p.b.length]]) if (b) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = .32; s.connect(g).connect(this.bus); s.start(at); at += b.duration + .15; } }
   alert() { if (this.hasReal && this.was.vig) return; this.tone(1350, 0, .12, .08, 'square'); }
   brakeRelease() { if (!this.hasReal) this.burst(.9, 2800, .28); }
   warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }

@@ -43,7 +43,7 @@ export type CabAction =
   | 'battery' | 'panto' | 'breaker' | 'compressor' | 'reverser' | 'parking'
   | 'sand' | 'dynamic' | 'cruise'               // sand while held; electric brake on/off; hold the present speed
   | 'lights' | 'tail' | 'cabLight' | 'deskLight' | 'saloon' | 'wipers' | 'climate'
-  | 'asfa' | 'asfaAck' | 'rearm' | 'vigilance' | 'pedal' // train protection on/off, acknowledge, rearm after a trip; dead-man on/off, press
+  | 'asfa' | 'asfaAck' | 'override' | 'isolate' | 'rearm' | 'vigilance' | 'pedal' // train protection on/off, acknowledge, rearm after a trip; dead-man on/off, press
   | 'announce' | 'announceDoors';
 
 /** Position of every switch and the state of what it feeds. */
@@ -97,7 +97,7 @@ export interface StationCtx {
   index: number; count: number; stationNames: string[]; // in running order
   frame(s: number): Frame;
   /** The player's train, and where its front stands when stopped here, in route metres. */
-  train?: TrainId; stop?: number; /** Coaches in the player's train. */ coaches?: number;
+  train?: TrainId; stop?: number; /** Coaches in the player's train. */ coaches?: number; /** How busy the day is now, 0..1. */ rush?: number;
   /** Seconds of the day at which the player's train is due at a station, by index. */
   due?(i: number): number;
   /** Lateral offsets of every track (incl. player's 0) at s, right positive. */
@@ -111,6 +111,6 @@ export interface StationModel {
   /** Range in which the station supplies its own tunnel/cavern walls and roof. null when open air. */
   shell: [number, number] | null;
   /** Clock, next-train boards, passengers. open: doors open, 0..1. */
-  update(dt: number, o: { clock: string; eta: string; open: number; night: number; trainS: number }): void;
+  update(dt: number, o: { clock: string; eta: string; open: number; night: number; trainS: number; /** Route metres of the doors on the platform side. */ doors?: number[] }): void;
   dispose(): void;
 }

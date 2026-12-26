@@ -4,6 +4,7 @@ import { LU, U } from './signs';
 import type { Env } from './furnish';
 import { type Front, type Hole, type Word, nw, word } from './noroeste';
 import { lampT, rodT } from './west';
+import { layout } from './platforms';
 
 /*
  * Villalba de Guadarrama, after photographs from the square and from the platforms: a flat concrete roof with a deep rendered edge on tall round
@@ -24,6 +25,8 @@ export function villalba(e: Env) {
   const mid = (i: number, F0 = .09): [number, number, number, number] => { const [a, c, z, k] = word(i), m = (a + z) / 2, h = (z - a) * F0; return [m - h, c, m + h, k]; };
   /** The little train of the station boards, drawn with flat pieces. */
   const icon = (f: Front, u: number, y: number, h: number, o: number, c: RGB, g2: RGB) => { const k = h, bx = (x0: number, x1: number, y0: number, y1: number, m: RGB, z = 0) => f.quad('paint', u + x0 * k, u + x1 * k, y + y0 * k, y + y1 * k, o + z, { col: m, lit: .4 }); bx(-.3, .3, .22, .9, c); bx(-.2, .2, .9, .98, c); bx(-.22, .22, .5, .74, g2, .004); bx(-.13, .13, .79, .84, g2, .004); bx(-.22, -.12, .3, .39, g2, .004); bx(.12, .22, .3, .39, g2, .004); for (const s of [-1, 1]) poly('paint', (s > 0 ? [[.12, .22], [.32, 0], [.42, 0], [.24, .22]] : [[-.24, .22], [-.42, 0], [-.32, 0], [-.12, .22]]).map(([x, z]) => f.at(u + x * k, y + z * k, o)), c); };
+  // the middle platform runs on at its north end into the narrowing space between two tracks, long enough for a double train
+  { const S0 = e.c.station.s, k = e.c.station.plats.find(p => Math.abs((p[2] + p[3]) / 2 - tf.d(-18)) < 3 && p[1] - p[0] > 340); if (k) { const old = e.plats.filter(p => Math.abs(p.mid((p.a0 + p.a1) / 2) - tf.d(-16.5)) < 4); for (const p of old) e.plats.splice(e.plats.indexOf(p), 1); e.plats.push(...layout([[k[0] - S0, k[1] - S0, k[2], k[3]]], e.tr, P, a => b.sp.bend(a), true)); } }
   b.sp.rigid(tf.a(0), () => {
     const ref = (a: number) => e.tr(tf.a(a)).map(t => tf.s * (t - tf.d(0))); const bay = -8; // the sixth track ends short of the hall
     // ---- bridge: deck, steel sides, vaulted roof
