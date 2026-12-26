@@ -18,6 +18,9 @@ import { majadahonda } from './majadahonda';
 import { lasMatas } from './lasmatas';
 import { torrelodones } from './torrelodones';
 import { galapagar } from './galapagar';
+import { sanYago } from './sanyago';
+import { lasZorreras } from './laszorreras';
+import { escorial } from './escorial';
 import { mirasierra } from './mirasierra';
 import { mendezAlvaro } from './mendezalvaro';
 import { alcala } from './alcala';
@@ -77,7 +80,7 @@ export function roadBridge(e: Env, a: number, w: number) {
 
 type Fn = (e: Env) => void;
 export const BESPOKE: Record<string, Fn> = {
-  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, majadahonda, lasMatas, torrelodones, galapagar, mirasierra, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, sanFernando, garena, soto, ramonycajal: ramonYCajal, pitis, pozo,
+  pinar, aravaca, barrial, pozuelo, villalba, lasRozas, majadahonda, lasMatas, torrelodones, galapagar, sanYago, lasZorreras, escorial, mirasierra, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, sanFernando, garena, soto, ramonycajal: ramonYCajal, pitis, pozo,
   atocha: atochaCercanias,
   recoletos,
   nm: nuevosMinisterios,
