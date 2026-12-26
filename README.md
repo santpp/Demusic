@@ -15,13 +15,16 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 - Two hold buttons: brake on the left, accelerate on the right. Let go to coast. Near a platform a guide shows where the train would stop if you held the brake now; keep its arrow on the green mark. Within 1 m is a perfect stop.
 - Everything in the cab can also be tapped, and the sliders button opens a panel with every system.
 - Drag to look around, pinch to zoom. The camera button changes between cab, outside, trackside and passenger views.
-- Only the driver applies the emergency brake. Signals, speed and vigilance give warnings.
+- Only the driver applies the emergency brake. Signals, speed and vigilance give warnings. "ASFA braking" in the panel lets the ASFA equipment stop the train too.
+- C-10 runs with two units on weekdays and one at weekends. On C-7 the length is a choice.
+- "Incidents" adds doors that will not lock, signals held at danger, breaker trips and temporary speed limits.
+- Announcements use the browser's voice. Add recordings under "Sounds and credits", each named after its station (`Atocha.mp3`, `Destino Villalba.mp3`, `Puertas.mp3`).
 - The pause menu turns the cab movement and the phone vibration on or off. Phone vibration works in Android browsers; iPhones allow at most a light tick on taps.
 
 ## What is real and what is estimated
 
 - Real: track positions, platforms, tunnels, buildings, streets and heights (OpenStreetMap, Overture Maps, Terrarium), stations and timetables (Renfe and Metro open data).
-- Estimated: speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
+- Estimated: ASFA speed curves, passenger numbers, the length of the platforms at Las Matas, Pirámides, Nuevos Ministerios and Villalba, speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
 - Station screens follow the design of Adif's own passenger monitors and use Renfe's timetable for one weekday (`tools/map/boards.py`). Atocha's afternoon Ouigo and iryo departures, and the platforms on boards where none was known, are made up or left blank.
 - Vallecas, Príncipe Pío, Atocha, Pinar de Las Rozas, Aravaca and El Barrial were modelled after street photographs. Parts no photograph shows, such as most platform furniture at Aravaca and El Barrial and the ground outside Atocha, are estimated, and so are the details of the tracks on both sides of Chamartín.
 - Shops, chains, building outlines and many heights come from Overture Maps; other building heights, parked cars, street trees and lamps are filled in.
@@ -34,6 +37,7 @@ The game looks for optional packs in `public/private/`, which git ignores. They 
 - `private/civia/`: detailed Civia (`civia.bin`, `civia-rgb.webp`, `civia-a.webp`, `credits.json`).
 - `private/m6000/`, `private/m6000-sound/`: Metro series 6000. `private/s102/`: AVE series 102.
 - `private/s446-sound/` and `private/civia465-sound/`: the pack's `.sms` scripts, its sound files and an `index.json`. The scripts are played as written: which recording, at what speed, how loud.
+- `private/megafonia/`: station announcements, with an `index.json` listing `station` files, `chime` and `credit`.
 - `private/brand/`: Adif's typeface and logo, line and train-product logos, and sheets with company logos (`signs.webp`, `ads.webp`, `adsm.webp`). Without them signs and screens use plain lettering.
 
 ## Map data
