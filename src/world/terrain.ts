@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Quality } from '../types';
 import { type BrandRow, Brands } from './brands';
 import { isTorre, Torres } from './torres';
-import { sierraColor, sierraMaterial } from './sierra';
+import { Sierra, type SierraParts } from './hills';
 import { isMonasterio } from './monasterio';
 import { isValleBlock, isValleFence, isValleShop, isValleSign, streetLevel, valleBank, valleBlocks, valleNight, valleShops } from './vallecas';
 import { carColor, CityKit, type Lane, Streets, Swarm } from './city';
@@ -398,39 +398,15 @@ export class TerrainMaterials {
   dark = 0; readonly city: CityKit; readonly brands = new Brands(); night(n: number) { this.city.setNight(n); this.dark = n; this.brands.night(n); valleNight(n); this.dusk.value = n; if (!this.fancy) for (const w of this.walls) w.emissiveIntensity = n * .4; this.lampMat.emissiveIntensity = n * 7; }
 }
 
-/** The Guadarrama range and the land below it at its true height, from tools/map/c8/sierra8.py. Goes just under the detailed tiles while they are there. */
-interface HillsJson { x0: number; y0: number; step: number; n: number; v: string; t: string; /** How far each corner goes down under tiles, in quarters of a metre. */ d: string }
-class Hills {
-  readonly group = new THREE.Group(); private geo: THREE.BufferGeometry[] = []; private mat: THREE.Material; private pos: THREE.BufferAttribute; private y: Float32Array; private sink: Uint8Array; private on: Uint8Array; private at = new Map<string, number[]>(); private down = new Set<string>();
-  constructor(d: HillsJson, tiles: Set<string>, q: Quality) {
-    const v = u16(d.v), ix = u16(d.t), n = v.length / 3, p = new Float32Array(n * 3), c = new Float32Array(n * 3), g = new THREE.BufferGeometry(), C = new THREE.Color(); this.y = new Float32Array(n); this.on = new Uint8Array(n); this.sink = Uint8Array.from(atob(d.d), q => q.charCodeAt(0));
-    for (let i = 0; i < n; i++) { p[i * 3] = d.x0 + v[i * 3] * d.step; p[i * 3 + 1] = this.y[i] = v[i * 3 + 2] / 10; p[i * 3 + 2] = -(d.y0 + v[i * 3 + 1] * d.step); }
-    g.setAttribute('position', (this.pos = new THREE.BufferAttribute(p, 3))); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeVertexNormals(); const N = g.attributes.normal;
-    for (let i = 0; i < n; i++) { sierraColor(p[i * 3], -p[i * 3 + 2], this.y[i], 1 - N.getY(i), C); c[i * 3] = C.r; c[i * 3 + 1] = C.g; c[i * 3 + 2] = C.b; }
-    for (let i = 0; i < ix.length; i += 3) { const q = [ix[i], ix[i + 1], ix[i + 2]]; if (!q.some(j => this.sink[j])) continue; const X = q.map(j => p[j * 3]), Y = q.map(j => -p[j * 3 + 2]); for (let a = Math.floor(Math.min(...X) / TS); a * TS < Math.max(...X); a++) for (let b = Math.floor(Math.min(...Y) / TS); b * TS < Math.max(...Y); b++) { const k = `${a}_${b}`; if (!tiles.has(k)) continue; let l = this.at.get(k); if (!l) this.at.set(k, (l = [])); l.push(...q); } }
-    for (const [k, l] of this.at) this.at.set(k, [...new Set(l)]);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.mat = sierraMaterial(q); this.group.name = 'sierra';
-    // in squares of 6.4 km, so that what lies behind the camera is not drawn
-    const S: number[][] = [], W = 8, L = d.n * d.step / W; for (let i = 0; i < ix.length; i += 3) { const u = Math.min(W - 1, Math.floor(((p[ix[i] * 3] + p[ix[i + 1] * 3] + p[ix[i + 2] * 3]) / 3 - d.x0) / L)), w = Math.min(W - 1, Math.floor((-(p[ix[i] * 3 + 2] + p[ix[i + 1] * 3 + 2] + p[ix[i + 2] * 3 + 2]) / 3 - d.y0) / L)); (S[w * W + u] ??= []).push(ix[i], ix[i + 1], ix[i + 2]); }
-    for (const l of S) { if (!l) continue; const f = new THREE.BufferGeometry(), B = new THREE.Box3(), V = new THREE.Vector3(); for (const n of ['position', 'normal', 'color']) f.setAttribute(n, g.attributes[n]); f.setIndex(new THREE.BufferAttribute(Uint16Array.from(l), 1)); for (const i of l) B.expandByPoint(V.fromArray(p, i * 3)); B.min.y -= 64; f.boundingBox = B; f.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); this.geo.push(f); this.group.add(new THREE.Mesh(f, this.mat)); }
-  }
-  /** Follows the tiles that are shown now. */
-  update(shown: Map<string, unknown>) {
-    let ch = false; const go = (k: string, s: 1 | -1) => { for (const i of this.at.get(k) ?? []) { this.on[i] += s; this.pos.setY(i, this.y[i] - (this.on[i] ? this.sink[i] / 4 : 0)); ch = true; } };
-    for (const [k, t] of shown) if (t && !this.down.has(k)) { this.down.add(k); go(k, 1); } for (const k of this.down) if (!shown.get(k)) { this.down.delete(k); go(k, -1); } if (ch) this.pos.needsUpdate = true;
-  }
-  dispose() { for (const g of this.geo) g.dispose(); this.mat.dispose(); }
-}
-
 export class Terrain {
   readonly group = new THREE.Group(); readonly mat: TerrainMaterials; private tiles = new Map<string, Tile | null>(); private avail = new Set<string>(); private ready: { k: string; tx: number; ty: number; d: TileJson }[] = []; far!: THREE.Mesh; private skyline!: THREE.Mesh; private origin = new THREE.Vector3(); private gen = 0;
-  constructor(private q: Quality, readonly w: WorldJson, hills?: HillsJson | null) {
+  constructor(private q: Quality, readonly w: WorldJson, hills: SierraParts = []) {
     this.mat = new TerrainMaterials(q); this.streets = new Streets(this.mat.city, q, ROADW, (x, z, h) => this.bridges?.level(x, z, .5, h) ?? bridgeLevel(x, z) ?? this.height(x, z));
     for (const [x, y] of w.tiles) this.avail.add(`${x}_${y}`); this.distance = new Distance(q, this.avail); this.group.add(this.distance.group);
     const f = w.far, h = u16(f.h), p: number[] = [], c: number[] = [], ix: number[] = [], C = new THREE.Color(), near = new Set(this.avail);
     for (let j = 0; j < f.ny; j++) for (let i = 0; i < f.nx; i++) { const x = f.x0 + i * f.step, y = f.y0 + j * f.step, z = h[j * f.nx + i], t = near.has(`${Math.floor(x / TS)}_${Math.floor(y / TS)}`); p.push(x, z - (t ? 26 : 9), -y); const n = Math.sin(i * 12.9 + j * 78.2) * .5 + .5; C.set(z > 1700 ? '#8b8a83' : z > 1050 ? '#56603f' : z > 800 ? '#7c7b50' : n > .6 ? '#a5976d' : '#989066').multiplyScalar(.85 + n * .2); c.push(C.r, C.g, C.b); }
-    for (let j = 0; j < f.ny - 1; j++) for (let i = 0; i < f.nx - 1; i++) { const a = j * f.nx + i; if (hills && f.x0 + i * f.step >= hills.x0 && f.x0 + (i + 2) * f.step <= hills.x0 + hills.n * hills.step && f.y0 + j * f.step >= hills.y0 && f.y0 + (j + 1) * f.step <= hills.y0 + hills.n * hills.step) continue; ix.push(a, a + 1, a + f.nx, a + 1, a + f.nx + 1, a + f.nx); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); this.far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); this.far.frustumCulled = false; this.group.add(this.far); if (hills) { this.hills = new Hills(hills, this.avail, q); this.group.add(this.hills.group); }
+    for (let j = 0; j < f.ny - 1; j++) for (let i = 0; i < f.nx - 1; i++) { const a = j * f.nx + i; if (Sierra.covers(hills, f.x0 + i * f.step, f.y0 + j * f.step, f.x0 + (i + 1) * f.step, f.y0 + (j + 1) * f.step)) continue; ix.push(a, a + 1, a + f.nx, a + 1, a + f.nx + 1, a + f.nx); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); this.far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); this.far.frustumCulled = false; this.group.add(this.far); if (hills.length) { this.hills = new Sierra(hills, w.tiles, q); this.group.add(this.hills.group); }
     const sp: number[] = [], su: number[] = [], sc: number[] = [], sn: number[] = []; // tall skyline buildings (Cuatro Torres and friends)
     for (const b of w.sky) { if (isTorre((b[2] + b[6]) / 2, (b[3] + b[7]) / 2)) continue; const n = (b.length - 2) / 2, y0 = b[1] - 3, y1 = b[1] + b[0], c = b[0] > 150 ? [.62, .72, .8] : [.8, .74, .68]; let u = 0; for (let i = 0; i < n; i++) { const ax = b[2 + i * 2], ay = b[3 + i * 2], k = (i + 1) % n, bx = b[2 + k * 2], by = b[3 + k * 2], L = Math.hypot(bx - ax, by - ay) || 1, u1 = u + Math.max(1, Math.round(L / 3)) / 4, v = Math.round((y1 - y0) / 3) / 4, nx = (by - ay) / L, nz = (bx - ax) / L; sp.push(ax, y0, -ay, bx, y0, -by, bx, y1, -by, ax, y0, -ay, bx, y1, -by, ax, y1, -ay); su.push(u, 0, u1, 0, u1, v, u, 0, u1, v, u, v); for (let j = 0; j < 6; j++) { sn.push(nx, 0, nz); sc.push(...c); } u = u1; } }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); if (this.mat.fancy) { const u = sg.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 4, u.getY(i) * 4); sg.setAttribute('bld', new THREE.BufferAttribute(new Uint8Array(u.count * 2), 2)); } this.skyline = new THREE.Mesh(sg, this.mat.walls[this.mat.fancy ? 0 : 2]); this.skyline.frustumCulled = false; this.group.add(this.skyline); this.group.add(this.torres.group);
@@ -439,19 +415,19 @@ export class Terrain {
   async span(own: (x: number, z: number, y: number) => boolean) { const b = (this.bridges = await Bridges.load(this.q, this.mat.city.fence, own)); Tile.raised = (x, z, m) => b.level(x, z, m); this.streets.add('bridges', b.lanes()); this.group.add(b.group); } private bridges?: Bridges;
   readonly streets: Streets; readonly torres = new Torres();
   /** `sierra`: whether the mountains can be seen from the line. */
-  static async load(q: Quality, sierra = true) { const [w, h] = await Promise.all([loadJson<WorldJson>('world.json'), sierra ? loadJson<HillsJson>(q === 'low' ? 'sierra_low.json' : 'sierra.json').catch(() => null) : null]); return new Terrain(q, w, h); }
-  private hills?: Hills; private distance: Distance; private over = new Map<string, unknown>();
+  static async load(q: Quality, sierra = true) { const [w, h] = await Promise.all([loadJson<WorldJson>('world.json'), sierra ? Sierra.load(q) : []]); return new Terrain(q, w, h); }
+  private hills?: Sierra; private distance: Distance; private over = new Map<string, unknown>();
   built(x: number, z: number) { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS); return this.tiles.get(`${tx}_${ty}`)?.built(x - tx * TS, -z - ty * TS) ?? false; }
   /** Paved ground at a world position. */ paved(x: number, z: number) { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS); return this.tiles.get(`${tx}_${ty}`)?.paved(x - tx * TS, -z - ty * TS) ?? false; }
   height(x: number, z: number): number | null { const tx = Math.floor(x / TS), ty = Math.floor(-z / TS), t = this.tiles.get(`${tx}_${ty}`); return t ? t.local(x - tx * TS, -z - ty * TS) : null; }
-  rebase(o: THREE.Vector3) { this.origin.copy(o); this.distance.rebase(o); this.far.position.set(-o.x, -o.y, -o.z); this.hills?.group.position.copy(this.far.position); this.skyline.position.copy(this.far.position); this.torres.group.position.copy(this.far.position); for (const t of this.tiles.values()) t?.group.position.subVectors(t.origin, o); }
+  rebase(o: THREE.Vector3) { this.origin.copy(o); this.distance.rebase(o); this.far.position.set(-o.x, -o.y, -o.z); this.hills?.rebase(o); this.skyline.position.copy(this.far.position); this.torres.group.position.copy(this.far.position); for (const t of this.tiles.values()) t?.group.position.subVectors(t.origin, o); }
   /** Load around a world position, biased towards travel; builds at most one tile per call unless `all`. */
   update(x: number, z: number, dx: number, dz: number, all = false): Promise<unknown> {
     const R = this.q === 'high' ? 2700 : this.q === 'medium' ? 1800 : 1000, N = this.q === 'high' ? 900 : this.q === 'medium' ? 700 : 480, cx = x + dx * R * .3, cz = z + dz * R * .3, nx = x + dx * 300, nz = z + dz * 300, far = (tx: number, ty: number) => Math.hypot((tx + .5) * TS - nx, (ty + .5) * TS + nz), want: [number, string, number, number][] = [], jobs: Promise<unknown>[] = [];
     for (let ty = Math.floor((-cz - R) / TS); ty <= Math.floor((-cz + R) / TS); ty++) for (let tx = Math.floor((cx - R) / TS); tx <= Math.floor((cx + R) / TS); tx++) { const k = `${tx}_${ty}`, d = Math.hypot((tx + .5) * TS - cx, (ty + .5) * TS + cz); if (this.avail.has(k) && !this.tiles.has(k) && d < R + 200) want.push([far(tx, ty), k, tx, ty]); }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, k, tx, ty] of want.slice(0, all ? 999 : 3)) { this.tiles.set(k, null); const g = this.gen; jobs.push(this.pack(tx >> 2, ty >> 2).then(p => p[k]).then(d => { if (g === this.gen) this.ready.push({ k, tx, ty, d }); }).catch(() => { this.tiles.delete(k); })); }
-    this.distance.update(x, z, dx, dz, this.tiles, this.mat.dark); if (this.hills) { this.over.clear(); for (const k of this.distance.shown) this.over.set(k, 1); for (const [k, t] of this.tiles) if (t) this.over.set(k, t); this.hills.update(this.over); }
+    this.distance.update(x, z, dx, dz, this.tiles, this.mat.dark); if (this.hills) { this.over.clear(); for (const k of this.distance.shown) this.over.set(k, 1); for (const [k, t] of this.tiles) if (t) this.over.set(k, t); this.hills.update(this.over, x, z, all); }
     this.bridges?.update(x, z, this.origin); this.torres.night(this.mat.dark); this.streets.eye.x = x; this.streets.eye.z = z; for (const t of this.tiles.values()) { t?.setDistance(Math.hypot((t.tx + .5) * TS - x, (t.ty + .5) * TS + z), x, z); t?.lit(this.mat.dark); }
     for (const [k, t] of this.tiles) if (t && Math.hypot((t.tx + .5) * TS - cx, (t.ty + .5) * TS + cz) > R + 800) { this.group.remove(t.group); t.dispose(); this.streets.remove(k); this.tiles.delete(k); }
     // swap a tile between its simple and detailed forms as the train gets near or leaves

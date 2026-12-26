@@ -9,7 +9,7 @@ import { loadJson } from './load';
 import type { Route } from './route';
 import { canvas, rng } from './textures';
 
-interface Data { a0: number; ref: number[]; r0: number; rows: number[][]; /** Tracks beyond those of the routes: east, north, rail height in dm. */ far?: number[][] }
+interface Data { a0: number; ref: number[]; r0: number; rows: number[][]; /** Tracks beyond those of the routes: east, north, rail height in dm. */ far?: number[][]; /** Two high-speed tracks from their platforms to the tunnel mouths in the north: east, north in dm. */ av?: number[][] }
 const N0 = -1118, N1 = -1397, S0 = 815, NEW = 776;
 /** Middle of the newer Cercanías tunnel and of the high-speed one, by a. */
 const lerpT = (T: number[][], x: number) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x < T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (x - a) / (b - a); } return T[T.length - 1][1]; };
@@ -48,6 +48,11 @@ class Site {
     }
     for (const f of this.far) for (const p of f) Site.put(this.bank, 24, p);
   }
+  /** The high-speed tracks from north to south, at the height of the rails drawn there. */
+  fast() {
+    return (this.D.av ?? []).map(a => { const P: { x: number; y: number; z: number }[] = []; for (let i = a.length - 2; i >= 0; i -= 2) { const x = a[i] / 10, n = a[i + 1] / 10; P.push({ x, z: -n, y: (Site.pick(this.near, 4, x, n, 3) ?? Site.pick(this.bank, 24, x, n, 5))?.[2] ?? NaN }); }
+      let k = -1; P.forEach((p, i) => { if (p.y !== p.y) return; for (let j = k + 1; j < i; j++) P[j].y = k < 0 ? p.y : P[k].y + (p.y - P[k].y) * (j - k) / (i - k); k = i; }); for (let j = k + 1; j < P.length && k >= 0; j++) P[j].y = P[k].y; for (let n = 0; n < 6; n++) for (let i = 1; i + 1 < P.length; i++) P[i].y = (P[i - 1].y + 2 * P[i].y + P[i + 1].y) / 4; return P; });
+  }
   /** Ground beside the tracks of `far`. */
   sink(x: number, y: number, h: number) { const p = Site.pick(this.bank, 24, x, y, 24); if (!p) return h; const o = Math.max(0, Math.hypot(p[0] - x, p[1] - y) - 9), v = p[2] - 1.1; return Math.max(v - .15 - o * .5, Math.min(v + o * .6, h)); }
   /** World east, north and rail height at (a, d). */
@@ -64,6 +69,8 @@ class Site {
   clear(a: number, d: number, m: number) { for (const o of [-6, -3, 0, 3, 6]) if (this.row(a + o).some(t => Math.abs(t - d) < m)) return false; return true; }
 }
 let site: Site | null = null;
+/** High-speed tracks north of Chamartín, for the trains on them. */
+export const throatFast = () => site?.fast() ?? [];
 export async function prepareThroat(r: Route) { site = /^C/.test(r.d.id) ? new Site(await loadJson<Data>('chamartin.json'), r) : null; }
 
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

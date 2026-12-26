@@ -33,7 +33,9 @@ const atlasTex = (q: Quality) => atlas ??= canvas(q === 'high' ? 1024 : 512, q =
 }, { repeat: true, aniso: 8 });
 
 /** Fog that thins the way clear mountain air does: far slopes stay blue and visible instead of fading into the sky. */
-export const HAZE = '#ifdef USE_FOG\nfloat hzF = 1.0 - exp( - max( 0., vFogDepth - fogNear ) / ( fogFar * 1.15 ) ); hzF = max( hzF, smoothstep( fogFar * 1.6, fogFar * 3.4, vFogDepth ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( vec3( .74, .87, 1.0 ), vec3( 1. ), hzF * hzF ), hzF );\n#endif';
+/** How far the ground at a point sinks below the level of the eye: the round Earth less ordinary refraction. Same rule in the mesh's shader, sierra.ts. */
+export const earthDrop = (p: THREE.Vector3, eye: THREE.Vector3) => ((p.x - eye.x) ** 2 + (p.z - eye.z) ** 2) / 1.47e7;
+export const HAZE = '#ifdef USE_FOG\nfloat hzF = 1.0 - exp( - max( 0., vFogDepth - fogNear ) / ( fogFar * 1.15 ) ); hzF = min( hzF, mix( 1., .7, smoothstep( 5000., 15000., fogFar ) ) ); /* on a clear day even the farthest range stays a blue outline */ gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( vec3( .74, .87, 1.0 ), vec3( 1. ), hzF * hzF * mix( 1., .5, smoothstep( 5000., 15000., fogFar ) ) ), hzF );\n#endif';
 /** Granite and slate; `glow` in each vertex is how much floodlight falls there. */
 export const nightLight = { value: 0 };
 export function stoneMaterial(q: Quality) {
@@ -183,9 +185,10 @@ const NEAR = { low: 0, medium: 1500, high: 2400 };
 export class Monasterio {
   readonly group = new THREE.Group(); private far: THREE.Mesh; private near?: THREE.Mesh; private mat: THREE.MeshStandardMaterial; readonly at = new THREE.Vector3(CX, BASE, -CY);
   constructor(private q: Quality) { this.mat = stoneMaterial(q); const f = new Cantera(); escorial(f, false); this.far = f.build(this.mat); this.group.add(this.far); this.group.rotation.y = TURN; }
-  rebase(o: THREE.Vector3) { this.group.position.subVectors(this.at, o); }
+  rebase(o: THREE.Vector3) { this.group.position.subVectors(this.at, o); this.y0 = this.group.position.y; } private y0 = 0;
   /** eye: camera in scene coordinates. The near model is built the first time it is wanted. */
   update(night: number, eye: THREE.Vector3) {
+    this.group.position.y = this.y0 - earthDrop(this.group.position, eye);
     nightLight.value = night * .5; const x = eye.x - this.group.position.x, z = eye.z - this.group.position.z, d = Math.hypot(x, z), n = d < NEAR[this.q]; if (n && !this.near) { const c = new Cantera(); escorial(c, true); this.near = c.build(this.mat); this.group.add(this.near); }
     this.far.visible = !n; if (this.near) this.near.visible = n; const c = Math.cos(TURN), s = Math.sin(TURN); (n ? this.near! : this.far).userData.face(x * c - z * s, x * s + z * c);
   }

@@ -2,7 +2,7 @@
 // Position, axis and the semicircular gallery from Overture Maps; ground from the IGN 5 m model; 150 m in all: 25 base, 17 middle body, 108 shaft; arms 46.4 m.
 import * as THREE from 'three';
 import type { Quality } from '../types';
-import { Cantera, stoneMaterial } from './monasterio';
+import { Cantera, earthDrop, stoneMaterial } from './monasterio';
 
 type V = [number, number, number];
 const CX = -38573.5, CY = 22463.6, TURN = 2.4 * Math.PI / 180, BASE = 1392;
@@ -38,8 +38,9 @@ const NEAR = { low: 0, medium: 2500, high: 9000 };
 export class Cuelgamuros {
   readonly group = new THREE.Group(); private far: THREE.Mesh; private near?: THREE.Mesh; private mat: THREE.MeshStandardMaterial; readonly at = new THREE.Vector3(CX, BASE, -CY);
   constructor(private q: Quality) { this.mat = stoneMaterial(q); const f = new Cantera(); monument(f, false); this.far = f.build(this.mat); this.group.add(this.far); this.group.rotation.y = TURN; }
-  rebase(o: THREE.Vector3) { this.group.position.subVectors(this.at, o); }
+  rebase(o: THREE.Vector3) { this.group.position.subVectors(this.at, o); this.y0 = this.group.position.y; } private y0 = 0;
   update(_night: number, eye: THREE.Vector3) {
+    this.group.position.y = this.y0 - earthDrop(this.group.position, eye);
     const x = eye.x - this.group.position.x, z = eye.z - this.group.position.z, n = Math.hypot(x, z) < NEAR[this.q]; if (n && !this.near) { const c = new Cantera(); monument(c, true); this.near = c.build(this.mat); this.group.add(this.near); }
     this.far.visible = !n; if (this.near) this.near.visible = n; const c = Math.cos(TURN), s = Math.sin(TURN); (n ? this.near! : this.far).userData.face(x * c - z * s, x * s + z * c);
   }
