@@ -50,7 +50,7 @@ def('planter', () => merge([{ t: B(1.4, .5, .7), c: rgb(0x8f8d87) }, ...[[-.4, 0
 
 export const occupied = (p: Plat, a: number, r = 1.6) => p.holes.concat(p.busy).some(h => a > h.a0 - r && a < h.a1 + r);
 export const signBox = (b: Builder, d: number, y: number, a: number, w: number, h: number, dir: 'L' | 'R' | 'F' | 'B', uv: UV, o: { lit?: number; back?: UV; t?: number; frame?: RGB; mat?: string } = {}) => {
-  const t = o.t ?? .08, lr = dir === 'L' || dir === 'R'; b.rbox('paint', d, y - h / 2 - .025, a, lr ? t : w + .05, h + .05, lr ? w + .05 : t, { col: o.frame ?? C.dark, r: .014 });
+  const t = o.t ?? .08, lr = dir === 'L' || dir === 'R'; if (uv === U.name) b.names.push([d, a, lr ? w / 2 : 0]); b.rbox('paint', d, y - h / 2 - .025, a, lr ? t : w + .05, h + .05, lr ? w + .05 : t, { col: o.frame ?? C.dark, r: .014 });
   const m = o.mat ?? 'sign'; if (o.back) b.both(m, d, y, a, w, h, dir, { uv, lit: o.lit }, t + .012); else { const g = t / 2 + .006, s = dir === 'R' ? [1, 0] : dir === 'L' ? [-1, 0] : dir === 'F' ? [0, 1] : [0, -1]; b.panel(m, d + s[0] * g, y, a + s[1] * g, w, h, dir, { uv, lit: o.lit }); }
 };
 export const nameBoard = (b: Builder, p: Plat, d: number, y: number, a: number, k = 1, two = true) => signBox(b, d, y, a, 4.1 * k, .6 * k, p.f < 0 ? 'L' : 'R', U.name, { back: two ? U.name : undefined, lit: .75 });

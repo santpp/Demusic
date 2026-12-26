@@ -12,16 +12,16 @@ const running = (s: CabState): TrainSystems => ({
   asfa: true, asfaAlert: false, tripped: false, vigilance: false, vigilanceAlert: false, mainRes: s.mainRes, slipping: false,
 });
 export function finish(o: { u: Uni; cars: CarModel[]; cab: Cab; mats: Mats; textures: THREE.Texture[]; eye: THREE.Vector3; pax: TrainModel['passengerView']; wheelR: number; panto: (up: number) => void; dest: (line: string, text: string) => void; next?: (s: CabState) => void }): TrainModel {
-  const { u, cars, cab } = o, e = u.uE.value, li = { head: true, tail: true, interior: 1 }; let t = 0, wash = 0, night = 0, shown = '', told = '', bat = true, dip = false;
+  const { u, cars, cab } = o, e = u.uE.value, li = { head: true, tail: true, interior: 1, rear: false }; let t = 0, wash = 0, night = 0, shown = '', told = '', bat = true, dip = false;
   const lights = () => {
-    e[E.head] = li.head && bat ? dip ? 2.2 : 5 : 0; e[E.tail] = 0; e[E.headR] = 0; e[E.tailR] = li.tail && bat ? 3.2 : 0;
+    const red = li.tail && bat ? 3.2 : 0; e[E.head] = li.head && bat ? dip ? 2.2 : 5 : 0; e[E.tail] = li.rear ? red : 0; e[E.headR] = 0; e[E.tailR] = li.rear ? 0 : red;
     const i = bat ? li.interior : 0; e[E.saloon] = i * (.36 + .12 * night); e[E.strip] = i * 2; e[E.sign] = bat ? 1.5 : 0;
   };
   cars[0].group.add(...cab.wipers); retainDetail(); lights();
   return {
     cars, length: cars.reduce((a, c) => a + c.length, 0), eye: o.eye, passengerView: o.pax, cab: cab.group,
     setDoors(side: Side, open: number) { side < 0 ? u.uDoor.value.x = open : u.uDoor.value.y = open; },
-    setLights(l) { Object.assign(li, l); lights(); },
+    setLights(l) { Object.assign(li, l, { rear: false }); lights(); }, setRear(l) { Object.assign(li, l, { head: false, rear: true }); lights(); },
     setDestination(line, text) { const k = `${line}|${text}`; if (k !== shown) { shown = k; o.dest(line, text); } },
     setPantograph: o.panto,
     update(dt: number, s0: CabState) {

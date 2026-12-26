@@ -21,13 +21,18 @@ export class Sim {
   /** Hold-to-drive controls: 1 while power is held, -1 while the brake is held, 0 to coast. Null leaves the lever alone. */
   pedal: number | null = null;
   readonly sys = new Systems(this); signals: Signal[] = []; private announced = -1; private emitted: SimEvent[] = [];
-  constructor(readonly route: Route, readonly train: TrainDef, readonly length: number, start: number, clock: number) {
+  constructor(readonly route: Route, readonly train: TrainDef, readonly length: number, start: number, clock: number, /** Coaches in the whole train. */ readonly coaches = 0) {
     const base = TIMES[route.d.id]?.map(m => m * 60) ?? (() => { let t = 0; return route.stations.map((st, i) => (i ? (t += 38 + (st.s - route.stations[i - 1].s) / 11.5) : 0)); })();
     this.t0 = clock - base[start]; this.time = clock;
     this.stops = route.stations.map((st, i) => {
       const adj = [...st.plats].sort((a, b) => Math.min(Math.abs(a[2]), Math.abs(a[3])) - Math.min(Math.abs(b[2]), Math.abs(b[3])))[0];
       const on = st.halt ?? adj, mid = on ? (on[0] + on[1]) / 2 : st.s, end = on ? on[1] - 2.5 : st.s + length / 2;
-      return { st, stop: Math.min(mid + length / 2, Math.max(end, mid)), side: adj && adj[2] + adj[3] < 0 ? -1 : 1, due: this.t0 + base[i] + 25, state: i < start ? 'served' : 'ahead' };
+      let stop = Math.min(mid + length / 2, Math.max(end, mid));
+      if (length > 120 && !st.halt) { // a double train draws up along the whole platform, whose edge the map may hold in pieces
+        const near = st.plats.filter(q => Math.min(Math.abs(q[2]), Math.abs(q[3])) < 3); if (near.length) stop = Math.max(stop, Math.min(Math.max(...near.map(q => q[1])) - 2.5, Math.min(...near.map(q => q[0])) + length + 3));
+      }
+      if (i === route.stations.length - 1) stop = Math.min(stop, this.lineEnd - 3);
+      return { st, stop, side: adj && adj[2] + adj[3] < 0 ? -1 : 1, due: this.t0 + base[i] + 25, state: i < start ? 'served' : 'ahead' };
     });
     this.next = this.first = start; this.s = this.stops[start].stop;
     const gap = route.metro ? 380 : 1400;
@@ -38,6 +43,8 @@ export class Sim {
     });
     this.signals.sort((a, b) => a.s - b.s); this.updateSignals();
   }
+  /** Alcalá is a bay with a buffer stop. */
+  private get lineEnd() { const r = this.route; return r.d.id === 'C7R' ? r.stations[r.stations.length - 1].s + 54 : r.length - 5; }
   get stopNow() { return this.stops[this.next] as Stop | undefined; }
   /** Still at the station the journey began from, so there is nothing to stop for. */
   get leaving() { return this.next === this.first; }
@@ -137,7 +144,7 @@ export class Sim {
         const left = this.next === this.first; st.state = left ? 'served' : 'missed'; if (left) { this.next++; this.updateSignals(); this.emit('depart', st); return; } this.streak = 0; this.score -= 10; this.next++; this.updateSignals(); this.emit('missed', st);
       }
     }
-    const end = this.route.d.id === 'C7R' ? this.route.stations[this.route.stations.length - 1].s + 54 : this.route.length - 5; /* Alcalá: a bay with a buffer stop */ if (this.s > end) { this.s = end; this.v = 0; } const low = Math.min(this.length + 2, this.stops[0].stop); if (this.s < low) { this.s = low; this.v = 0; }
+    const end = this.lineEnd; if (this.s > end) { this.s = end; this.v = 0; } const low = Math.min(this.length + 2, this.stops[0].stop); if (this.s < low) { this.s = low; this.v = 0; }
   }
   private served() {
     const st = this.stopNow; if (!st || !this.atPlatform || !this.doorsClosed) return;

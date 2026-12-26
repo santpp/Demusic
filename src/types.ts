@@ -74,6 +74,8 @@ export interface TrainModel {
   cab: THREE.Group;
   setDoors(side: Side, open: number): void;       // 0 closed .. 1 open, animates leaf positions
   setLights(o: { head: boolean; tail: boolean; interior: number }): void;
+  /** Lights for a unit coupled backwards at the end of a train: its own front shows red and its other end is dark. */
+  setRear?(o: { tail: boolean; interior: number }): void;
   setDestination(line: string, text: string): void;
   /** Driver's view on or off, for models that swap bodies between views. */
   setView?(cab: boolean): void;
@@ -95,7 +97,7 @@ export interface StationCtx {
   index: number; count: number; stationNames: string[]; // in running order
   frame(s: number): Frame;
   /** The player's train, and where its front stands when stopped here, in route metres. */
-  train?: TrainId; stop?: number;
+  train?: TrainId; stop?: number; /** Coaches in the player's train. */ coaches?: number;
   /** Seconds of the day at which the player's train is due at a station, by index. */
   due?(i: number): number;
   /** Lateral offsets of every track (incl. player's 0) at s, right positive. */

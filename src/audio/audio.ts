@@ -23,6 +23,8 @@ let shared: AudioContext | undefined;
 /** Call from a tap: phones only allow sound that a gesture has started. */
 export function unlockAudio() { shared ??= new AudioContext(); void shared.resume(); return shared; }
 
+/** Key of a recorded announcement: station name without accents, spaces or signs. */
+export const voiceKey = (n: string) => `voice/${n.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`;
 export class TrainAudio {
   readonly ctx = unlockAudio(); private out: GainNode; private bus: GainNode; private filter: BiquadFilterNode; private wet: GainNode; private noise: AudioBuffer; private n: Record<string, { g: GainNode; o?: OscillatorNode; f?: BiquadFilterNode }> = {}; private rec: Partial<Record<Slot, AudioBuffer>> = {}; private loops: Partial<Record<Slot, { s: AudioBufferSourceNode; g: GainNode }>> = {}; private hornOn: (() => void) | null = null; private jointS = 0; private warnT = 0;  private voice; muted = false; private real!: GainNode; private echo!: GainNode; private sms: SmsPlayer | null = null; private was: Record<string, number> = {}; private ann?: SpeechSynthesisVoice;
   constructor(readonly train: TrainId) {
@@ -79,6 +81,12 @@ export class TrainAudio {
   alert() { if (this.hasReal && this.was.vig) return; this.tone(1350, 0, .12, .08, 'square'); }
   brakeRelease() { if (!this.hasReal) this.burst(.9, 2800, .28); }
   warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }
-  announce(text: string) { if (this.muted) return; if (!this.shot('chime', .7)) { const c = this.train[0] === 'm' ? [659, 523] : [523, 659, 784]; c.forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); } if (!('speechSynthesis' in window)) return; setTimeout(() => { const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 1100); }
+  private said?: AudioBufferSourceNode;
+  /** Speak an announcement. A recording of the real voice is used when the player has added one under any of these names. */
+  async announce(text: string, ...names: string[]) {
+    if (this.muted) return; for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (!b) continue; const a = await this.ctx.decodeAudioData(await b.arrayBuffer()); try { this.said?.stop(); } catch { /* already over */ } if ('speechSynthesis' in window) speechSynthesis.cancel(); const s = this.said = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = a; g.gain.value = .95; s.connect(g).connect(this.out); s.start(); return; } catch { /* unreadable: use the synthetic voice */ }
+    this.speak(text);
+  }
+  private speak(text: string) { if (!this.shot('chime', .7)) { const c = this.train[0] === 'm' ? [659, 523] : [523, 659, 784]; c.forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); } if (!('speechSynthesis' in window)) return; setTimeout(() => { const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 1100); }
   dispose() { this.sms?.dispose(); if ('speechSynthesis' in window) speechSynthesis.cancel(); void this.ctx.close(); shared = undefined; }
 }

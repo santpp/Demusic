@@ -6,6 +6,7 @@ import { TrainAudio } from './audio/audio';
 import { Arc, feel, haptics, Motion, Press } from './feel';
 import { Sim, type SimEvent } from './sim/sim';
 import { TRAINS } from './trains';
+import { doubled } from './trains/double';
 import { civiaFromPack, loadCiviaPack } from './trains/pack/civia';
 import { loadM6000Pack, m6000FromPack } from './trains/pack/m6000';
 import { Railway } from './world/railway';
@@ -17,7 +18,7 @@ import { Terrain } from './world/terrain';
 
 /** Frame rate cap: keeps phones cool. */
 const MAX_FPS = 49;
-export interface Setup { route: RouteId; train: TrainId; start: number; clock: number; auto: boolean; cold: boolean; rain: boolean; quality: Quality }
+export interface Setup { route: RouteId; train: TrainId; start: number; clock: number; auto: boolean; cold: boolean; rain: boolean; quality: Quality; /** Two units coupled. */ double?: boolean }
 export const CAMS = ['Cab', 'Outside', 'Trackside', 'Passenger'] as const;
 const LINKS: Record<string, string> = { Sol: 'líneas 1 y 3, y Cercanías Renfe', 'Ópera': 'línea 5 y ramal', 'San Bernardo': 'línea 4', Canal: 'línea 7', 'Cuatro Caminos': 'líneas 1 y 6', Noviciado: 'líneas 3 y 10', 'Príncipe de Vergara': 'línea 9', Goya: 'línea 4', 'Manuel Becerra': 'línea 6', Ventas: 'línea 5', Atocha: 'media y larga distancia, y metro', 'Nuevos Ministerios': 'metro', 'Chamartín-Clara Campoamor': 'media y larga distancia, y metro', 'Príncipe Pío': 'metro', 'Méndez Álvaro': 'metro', Pirámides: 'metro', Delicias: 'metro', Pitis: 'metro', 'Mirasierra-Paco de Lucía': 'metro', 'Vicálvaro': 'metro', 'San Fernando de Henares': 'metro', Villalba: 'línea C 8' };
 const V3 = THREE.Vector3;
@@ -36,7 +37,8 @@ export class Game {
   private resize = () => { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
   async load(o: Setup, progress: (p: number, t: string) => void) {
     const tick = () => new Promise(r => setTimeout(r)); progress(.05, 'Reading the line'); [this.route] = await Promise.all([Route.load(o.route), loadScreens()]); progress(.2, 'Building the train'); await tick();
-    this.def = TRAINS[o.train]; const pack = o.train === 'civia465' ? await loadCiviaPack(this.quality) : null, m6 = o.train === 'm6000' ? await loadM6000Pack(this.quality) : null; this.model = m6 ? m6000FromPack(m6) : this.def.build(this.quality); if (pack) this.model = civiaFromPack(pack, this.model); this.sim = new Sim(this.route, this.def, this.model.length, o.start, o.clock); this.sim.auto = o.auto; this.sim.sys.wet = o.rain; if (o.cold && !o.auto) this.sim.sys.cold(); this.sky = new Sky(this.scene, this.renderer, this.quality); if (o.rain) { this.sky.rain = 1; this.rain = new Rain(this.quality === 'high' ? 3600 : this.quality === 'medium' ? 1800 : 800); this.scene.add(this.rain.mesh); }
+    this.def = TRAINS[o.train]; const pack = o.train === 'civia465' ? await loadCiviaPack(this.quality) : null, m6 = o.train === 'm6000' ? await loadM6000Pack(this.quality) : null; this.model = m6 ? m6000FromPack(m6) : this.def.build(this.quality); if (pack) this.model = civiaFromPack(pack, this.model);
+    if (o.double && !this.route.metro) { await tick(); const u = this.def.build(this.quality === 'high' && !pack ? 'medium' : 'low'); this.model = doubled(this.model, pack ? civiaFromPack(pack, u, true) : u); } this.sim = new Sim(this.route, this.def, this.model.length, o.start, o.clock, this.route.metro ? 0 : this.model.cars.length); this.sim.auto = o.auto; this.sim.sys.wet = o.rain; if (o.cold && !o.auto) this.sim.sys.cold(); this.sky = new Sky(this.scene, this.renderer, this.quality); if (o.rain) { this.sky.rain = 1; this.rain = new Rain(this.quality === 'high' ? 3600 : this.quality === 'medium' ? 1800 : 800); this.scene.add(this.rain.mesh); }
     for (const c of this.model.cars) this.scene.add(c.group); let d = 0; this.carS = this.model.cars.map(c => { const s = d + c.length / 2; d += c.length; return s; }); this.scene.add(this.spot, this.spot.target); this.model.cars[0].group.add(this.cabLamp); this.cabLamp.position.copy(this.model.eye).add(new V3(0, .28, .1)); this.model.setLights({ head: true, tail: true, interior: 1 }); this.model.setDestination(this.route.line, this.route.stations[this.route.stations.length - 1].name);
     if (!this.route.metro) { progress(.4, 'Laying out Madrid'); this.terrain = await Terrain.load(this.quality); this.scene.add(this.terrain.group, this.terrain.streets.group); const { Tile } = await import('./world/terrain'); const n = this.route.n; const grid = new Set<string>(); for (let i = 0; i < n; i++) for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) grid.add(`${Math.round(this.route.X[i] / 6) + x},${Math.round(this.route.Z[i] / 6) + z}`); const cell = new Map<string, [number, number][]>(); for (let s = 0; s < this.route.length; s += 5) { if (this.route.tunnel(s)) continue; const q = this.route.frame(s); const D = [...this.route.tracksAt(s)]; for (const st of this.route.stations) for (const p of st.plats) if (s > p[0] && s < p[1]) { const right = p[2] + p[3] > 0; for (let e = 0; e < p[3] - p[2] - 2.9; e += 2) D.push(right ? p[2] + e : p[3] - e); } for (const d of D) { const x = q.p.x + q.r.x * d, z = q.p.z + q.r.z * d, k = `${Math.floor(x / 16)},${Math.floor(z / 16)}`; const l = cell.get(k); if (l) l.push([x, z]); else cell.set(k, [[x, z]]); } }
       const { cercaniasClear } = await import('./stations/cercanias'); for (const st of this.route.stations) for (const [a, b, c, d] of cercaniasClear(st.name, this.route.d.id, st.s)) for (let s = Math.max(1, a); s <= Math.min(this.route.length - 1, b); s += 4) { const q = this.route.frame(s); for (let e = c; e <= d; e += 4) { const x = q.p.x + q.r.x * e, z = q.p.z + q.r.z * e, k = `${Math.floor(x / 16)},${Math.floor(z / 16)}`, l = cell.get(k); if (l) l.push([x, z]); else cell.set(k, [[x, z]]); } }
@@ -93,8 +95,8 @@ export class Game {
     const a = this.audio, metro = this.route.metro, last = this.route.stations[this.route.stations.length - 1].name;
     if (e.type === 'doorsOpen' || e.type === 'doorsClose') haptics.thud(); else if (e.type === 'emergency') haptics.emergency(); else if (e.type === 'overspeed' || e.type === 'spad' || e.type === 'wrongSide') haptics.alarm();
     if (e.type === 'doorsOpen') a?.doors(true); else if (e.type === 'doorsClose') a?.doors(false); else if (e.type === 'overspeed') a?.warn(); else if (e.type === 'emergency') a?.brakeRelease(); else if (e.type === 'wrongSide') { a?.doors(true); a?.warn(); }
-    else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name.replace('C.C.', 'Centro Comercial'), l = LINKS[e.stop.st.name]; a?.announce(`Próxima ${metro ? 'estación' : 'parada'}: ${n}.${l ? ` Correspondencia con ${l}.` : ''}${e.stop.st.name === last ? ' Final de trayecto.' : ''}`); }
-    else if (e.type === 'depart' && !metro) a?.announce(`Tren con destino ${last}.`);
+    else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name.replace('C.C.', 'Centro Comercial'), l = LINKS[e.stop.st.name]; a?.announce(`Próxima ${metro ? 'estación' : 'parada'}: ${n}.${l ? ` Correspondencia con ${l}.` : ''}${e.stop.st.name === last ? ' Final de trayecto.' : ''}`, e.stop.st.name); }
+    else if (e.type === 'depart' && !metro) a?.announce(`Tren con destino ${last}.`, `Destino ${last}`);
     this.onEvent?.(e);
   }
   doors() { const s = this.sim, side: Side = s.doors[0] > 0 ? -1 : s.doors[1] > 0 ? 1 : s.stopNow?.side ?? 1; return s.toggleDoors(side); }
@@ -114,7 +116,7 @@ export class Game {
       case 'horn': case 'hornLow': this.setHorn(true, a === 'hornLow'); setTimeout(() => this.setHorn(false), 600); break;
       case 'sand': y.sand = true; setTimeout(() => (y.sand = false), 4000); break;
       case 'announce': this.event({ type: 'approach', stop: s.stopNow }); break;
-      case 'announceDoors': this.audio?.announce('Atención, cierre de puertas.'); break;
+      case 'announceDoors': this.audio?.announce('Atención, cierre de puertas.', 'Puertas'); break;
       case 'lever': break; // drag it; it springs back
       default: no = y.use(a);
     }

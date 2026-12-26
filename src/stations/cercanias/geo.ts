@@ -56,6 +56,7 @@ export class Builder {
   readonly parts = new Map<string, Part>(); private o = [0, 0, 0, 0, 0]; private o2 = [0, 0, 0, 0, 0];
   /** While true, new faces ignore the sun and use only their baked light. */
   indoor = false; /** Rounded edges and fine parts, for what the player sees from close by. */ fine = false; inside: ((a: number, y: number) => boolean) | null = null; ambient = .3; private lamps: Lamp[] = []; private grid = new Map<number, Lamp[]>();
+  /** Name boards hung so far: across, along, half their length along the platform. */ readonly names: [number, number, number][] = [];
   constructor(readonly sp: Space, readonly q: number) {}
   addLamp(l: Lamp) { this.lamps.push(l); for (let k = Math.floor((l.a0 - 16) / 12); k <= Math.floor((l.a1 + 16) / 12); k++) { let g = this.grid.get(k); if (!g) this.grid.set(k, (g = [])); g.push(l); } }
   /** Baked light from strip lamps running along the track. */
