@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { type Stand, Standing } from '../trains/standing';
+import { stone } from './atochafan';
 import { loadJson } from './load';
 import type { Route } from './route';
 import { canvas, rng } from './textures';
 
-interface Data { a0: number; ref: number[]; r0: number; rows: number[][] }
+interface Data { a0: number; ref: number[]; r0: number; rows: number[][]; /** Tracks beyond those of the routes: east, north, rail height in dm. */ far?: number[][] }
 const N0 = -1118, N1 = -1397, S0 = 815, NEW = 776;
 /** Middle of the newer Cercanías tunnel and of the high-speed one, by a. */
 const lerpT = (T: number[][], x: number) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x < T[i][0]) { const [a, p] = T[i - 1], [b, q] = T[i]; return p + (q - p) * (x - a) / (b - a); } return T[T.length - 1][1]; };
@@ -23,8 +24,32 @@ class Site {
     const st = r.stations.find(s => s.name.startsWith('Chamart'))!, i0 = Math.max(0, Math.floor((st.s - 2100) / 10)), i1 = Math.min(r.n - 1, Math.ceil((st.s + 2100) / 10)); let last = 0, first = -1;
     for (let i = 0; i < n; i++) { let b = 1600, k = -1; for (let j = i0; j <= i1; j++) { const e = (r.X[j] - this.x[i]) ** 2 + (-r.Z[j] - this.y[i]) ** 2; if (e < b) { b = e; k = j; } } if (k > i0 && k < i1) { last = r.Y[k] - D.ref[i * 3 + 2] / 100; if (first < 0) { first = i; for (let j = 0; j < i; j++) this.z[j] = D.ref[j * 3 + 2] / 100 + last; } } this.z[i] = D.ref[i * 3 + 2] / 100 + last; }
     for (let k = 0; k < 2; k++) for (let i = 1; i + 1 < n; i++) this.z[i] = (this.z[i - 1] + 2 * this.z[i] + this.z[i + 1]) / 4;
-    this.box = [Math.min(...this.x) - 220, Math.max(...this.x) + 220, Math.min(...this.y) - 220, Math.max(...this.y) + 220]; const a = this.find(r.X[i0], -r.Z[i0]), b = this.find(r.X[i1], -r.Z[i1]); this.own = [a ? a[0] : D.a0, b ? b[0] : 960];
+    this.box = [Math.min(...this.x) - 220, Math.max(...this.x) + 220, Math.min(...this.y) - 220, Math.max(...this.y) + 220]; const a = this.find(r.X[i0], -r.Z[i0]), b = this.find(r.X[i1], -r.Z[i1]); this.own = [a ? a[0] : D.a0, b ? b[0] : 960]; this.extend(r, st.s);
   }
+  /** Pieces of the yard and of the lines leaving it that the route being driven does not carry, in steps of about 5 m. */
+  readonly far: [number, number, number][][] = []; private near = new Map<string, [number, number, number][]>(); private bank = new Map<string, [number, number, number][]>();
+  private static pick(m: Map<string, [number, number, number][]>, c: number, x: number, y: number, lim: number) { const i = Math.floor(x / c), j = Math.floor(y / c); let b = lim * lim, o: [number, number, number] | null = null; for (let u = i - 1; u <= i + 1; u++) for (let v = j - 1; v <= j + 1; v++) for (const p of m.get(`${u},${v}`) ?? []) { const e = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (e < b) { b = e; o = p; } } return o; }
+  private static put(m: Map<string, [number, number, number][]>, c: number, p: [number, number, number]) { const k = `${Math.floor(p[0] / c)},${Math.floor(p[1] / c)}`, l = m.get(k); if (l) l.push(p); else m.set(k, [p]); }
+  /** Whether a mast can stand here. */
+  free(x: number, y: number) { return !Site.pick(this.near, 4, x, y, 2.5) && !Site.pick(this.bank, 24, x, y, 2.9); }
+  /** Whether a track lies within a few metres. */
+  rails(x: number, y: number) { return !!Site.pick(this.near, 4, x, y, 4) || !!Site.pick(this.bank, 24, x, y, 5.5); }
+  private extend(r: Route, s: number) {
+    if (!this.D.far) return; const add = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))); for (let i = 0; i <= n; i++) { const t = i / n; Site.put(this.near, 4, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t]); } };
+    /* close the gaps of a few metres where the survey cut a track in two */ const T = r.d.tracks.filter(t => !t.t && t.p.length > 5 && t.s[1] > s - 2500 && t.s[0] < s + 2500), E = T.flatMap(t => { const p = t.p, n = p.length; return [{ t, i: 0, x: p[0], y: p[1], h: Math.atan2(p[1] - p[4], p[0] - p[3]) }, { t, i: n - 3, x: p[n - 3], y: p[n - 2], h: Math.atan2(p[n - 2] - p[n - 5], p[n - 3] - p[n - 6]) }]; });
+    for (const e of E) { if (e.h === 99) continue; let b = 900, f: typeof e | null = null; for (const o of E) { if (o.t === e.t) continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < b) { b = d; f = o; } } if (!f || b < 100) continue; b = 900; f = null; for (const o of E) { if (o.t === e.t) continue; const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy); if (d < b && (dx * Math.cos(e.h) + dy * Math.sin(e.h)) / d > .985 && Math.cos(o.h - e.h) < -.98) { b = d; f = o; } } if (!f) continue; const z = f.i ? f.t.p.slice(-3) : f.t.p.slice(0, 3); if (e.i) e.t.p.push(...z); else e.t.p.unshift(...z); f.h = e.h = 99; }
+    /* beyond the ends of the route its side tracks lie level with the yard */ for (const { s: q, t, p } of r.d.tracks) if (!t && q[1] > s - 1200 && q[0] < s + 1200) for (let i = 0; i + 2 < p.length; i += 3) { const f = this.find(p[i] / 100, p[i + 1] / 100); if (!f || f[0] < N0 || f[0] > 775 || (f[0] > -338 && f[0] < 326)) continue; const z = this.at(f[0], 0)[2] * 100; if (Math.abs(z - p[i + 2]) < 300) p[i + 2] = Math.round(z); }
+    for (const { s: q, t, p } of r.d.tracks) if (!t && q[1] > s - 2500 && q[0] < s + 2500) { /* drawn at the height of the route beside them */ const j0 = Math.max(0, Math.floor(q[0] / 10) - 3), j1 = Math.min(r.n - 1, Math.ceil(q[1] / 10) + 3), h = (i: number) => { let b = 1e12, k = j0; for (let j = j0; j <= j1; j++) { const e = (r.X[j] - p[i] / 100) ** 2 + (r.Z[j] + p[i + 1] / 100) ** 2; if (e < b) { b = e; k = j; } } const z = p[i + 2] / 100; return k > 0 && k < r.n - 1 && Math.abs(r.Y[k] - z) < 3 ? r.Y[k] : z; }; let z0 = h(0); for (let i = 0; i + 5 < p.length; i += 3) { const z1 = h(i + 3); add(p[i] / 100, p[i + 1] / 100, z0, p[i + 3] / 100, p[i + 4] / 100, z1); z0 = z1; } }
+    for (let j = Math.max(0, Math.floor(s / 10) - 250); j < Math.min(r.n - 1, s / 10 + 250); j++) if (!r.tunnel(j * 10 + 5)) add(r.X[j], -r.Z[j], r.Y[j], r.X[j + 1], -r.Z[j + 1], r.Y[j + 1]);
+    const level = (x: number, y: number, z: number) => { let b = 1e9, k = 0; for (let i = 0; i < this.n; i += 2) { const e = (this.x[i] - x) ** 2 + (this.y[i] - y) ** 2; if (e < b) { b = e; k = i; } } const a = this.D.a0 + k * 10, d = (x - this.x[k]) * this.nx[k] + (y - this.y[k]) * this.ny[k]; if (a < N0 || a > 330 || Math.abs(d) > 260 || Math.sqrt(b) > Math.abs(d) + 30) return z; const [l, u] = this.span(Math.max(-1000, Math.min(-338, a))), w = 1 - Math.min(1, Math.max(0, l - d, d - u) / 80); return z + (this.at(a, 0)[2] - z) * w; };
+    for (const f of this.D.far) {
+      const P: [number, number, number][] = []; for (let i = 0; i + 5 < f.length; i += 3) for (let k = 0; k < 3; k++) { const t = k / 3, v = (j: number) => (f[i + j] * (1 - t) + f[i + 3 + j] * t) / 10; P.push([v(0), v(1), v(2)]); } P.push([f[f.length - 3] / 10, f[f.length - 2] / 10, f[f.length - 1] / 10]);
+      const has = P.map(p => Site.pick(this.near, 4, p[0], p[1], 1.1)); for (let i = 0; i < P.length; i++) { if (has[i]) continue; let j = i; while (j + 1 < P.length && !has[j + 1]) j++; const a = Math.max(0, i - 1), b = Math.min(P.length - 1, j + 1); { const run = P.slice(a, b + 1).map(p => [p[0], p[1], level(...p)] as [number, number, number]); /* meet the rails of the route's own tracks */ for (const [k, e] of [[a, 0], [b, run.length - 1]]) { const h = has[k]; if (!h) continue; const v = h[2] - run[e][2]; for (let m = 0; m < run.length; m++) run[m][2] += v * Math.max(0, 1 - Math.abs(m - e) / 16); } this.far.push(run); } i = j; }
+    }
+    for (const f of this.far) for (const p of f) Site.put(this.bank, 24, p);
+  }
+  /** Ground beside the tracks of `far`. */
+  sink(x: number, y: number, h: number) { const p = Site.pick(this.bank, 24, x, y, 24); if (!p) return h; const o = Math.max(0, Math.hypot(p[0] - x, p[1] - y) - 9), v = p[2] - 1.1; return Math.max(v - .15 - o * .5, Math.min(v + o * .6, h)); }
   /** World east, north and rail height at (a, d). */
   at(a: number, d: number): [number, number, number] { const u = Math.max(0, Math.min(this.n - 1.001, (a - this.D.a0) / 10)), i = u | 0, t = u - i, m = (v: number[]) => v[i] * (1 - t) + v[i + 1] * t; return [m(this.x) + m(this.nx) * d, m(this.y) + m(this.ny) * d, m(this.z)]; }
   find(x: number, y: number): [number, number] | null {
@@ -50,7 +75,7 @@ const onDeck = (a: number, d: number) => d > -34 && d < 40 && a - skew(d) > M30[
 export function bridgeLevel(x: number, z: number): number | null { const q = site?.find(x, -z); if (q && q[0] > 326 && q[0] < 450 && q[1] > -104 && q[1] < 90) return site!.at(q[0], 0)[2] + 7.35; if (!q || !onDeck(q[0], q[1])) return null; return site!.at(q[0], 0)[2] + deckTop; }
 /** Ground: level across the tracks, banks at the sides, cover above the tunnels. The elevation model has roofs and embankments smeared over the line. */
 export function throatLevel(x: number, y: number, h: number) {
-  const S = site, q = S?.find(x, y); if (!S || !q) return h; const [a, d] = q; if (a < -1940 || a > 950 || (a > -338 && a < 200)) return h;
+  const S = site; if (S) h = S.sink(x, y, h); const q = S?.find(x, y); if (!S || !q) return h; const [a, d] = q; if (a < -1940 || a > 950 || (a > -338 && a < 200)) return h;
   const r = S.at(a, 0)[2]; let v = h - r; const low = (l: number, u: number, up: number, down = .35) => { const o = Math.max(l - d, d - u, 0); v = Math.max(-1 - o * down, Math.min(-1 + o * up, v)); }, cover = (o: number, to: number, f: number) => { v = Math.max(v, to - Math.max(0, o) * f); };
   if (a >= 200) {
     if (a < 452) low(-110, 91, .95); else if (a < 770) { let l = 1e9, u = -1e9; for (const k of [-24, -12, 0, 12, 24]) { const [p, w] = S.span(Math.min(772, Math.max(330, a + k))); l = Math.min(l, p); u = Math.max(u, w); } low(l - 6, u + 6, .62); }
@@ -65,7 +90,9 @@ export function throatLevel(x: number, y: number, h: number) {
 /** Where the track bed of the yard lies: nothing grows there. */
 export function throatBed(x: number, z: number) { const q = site?.find(x, -z); if (!q || q[0] > 830 || q[0] < N0 || (q[0] > -338 && q[0] < 325)) return false; const [l, u] = site!.span(q[0]); return q[1] > l - 6 && q[1] < u + 6; }
 /** Streets of the map that run over or under the line here: no car is parked on the tracks. */
-export function throatKerb(x: number, y: number) { const q = site?.find(x, y); if (!q) return false; const [a, d] = q; return (a > 200 && a < 470 && d > -112 && d < 92) || (a > 470 && a < 776 && throatBed(x, -y)) || (a < -338 && a > N0 && throatBed(x, -y)) || (a <= N0 && a > -1860 && d > -14 && d < 10); }
+export function throatKerb(x: number, y: number) { if (site?.sink(x, y, 1e6) !== 1e6 && !site?.free(x, y)) return true; const q = site?.find(x, y); if (!q) return false; const [a, d] = q; return (a > 200 && a < 470 && d > -112 && d < 92) || (a > 470 && a < 776 && throatBed(x, -y)) || (a < -338 && a > N0 && throatBed(x, -y)) || (a <= N0 && a > -1860 && d > -14 && d < 10); }
+/** Tracks in and beside the yard: no tree stands on them. */
+export function throatRails(x: number, y: number) { if (!site) return false; if (site.rails(x, y)) return true; const q = site.find(x, y); if (!q || q[0] < N0 || q[0] > 812 || (q[0] > -338 && q[0] < 325)) return false; for (const o of [-30, -15, 0, 15, 30]) { const [l, u] = site.span(Math.max(q[0] < 0 ? N0 : 326, Math.min(q[0] < 0 ? -338 : 812, q[0] + o))); if (q[1] > l - 9 && q[1] < u + 9) return true; } return false; }
 /** Waste ground beside the yard towards the M-30, with scrub and a few trees. */
 export function throatScrub(x: number, y: number) { const q = site?.find(x, y); if (!q || q[0] < N0 || q[0] > -560) return false; const [l, u] = site!.span(Math.max(-1000, q[0])); return (q[1] < l - 9 && q[1] > l - 150) || (q[1] > u + 9 && q[1] < u + 45); }
 /** Position of a route point in the yard, or null when it is elsewhere. */
@@ -91,18 +118,18 @@ type V = [number, number, number];
 
 export class Throat {
   readonly group = new THREE.Group(); private own: { dispose(): void }[] = []; private S = site!; private o: V; private cur = new Map<Kind, Buf>(); private mats: Record<Kind, THREE.Material>; private lamp: THREE.MeshBasicMaterial; /** Plain concrete of the walls and portals. */ readonly wall: THREE.MeshStandardMaterial; private yard?: Standing; private dark = { value: 0 };
-  static make(q: Quality, ballast: THREE.MeshStandardMaterial) { return site ? new Throat(q, ballast) : null; }
-  private constructor(private q: Quality, ballast: THREE.MeshStandardMaterial) {
-    this.o = this.S.at(0, 0); const vc = (m: THREE.MeshStandardMaterial) => { const k = m.clone(); k.vertexColors = true; k.color.set(0xffffff); k.side = THREE.FrontSide; this.own.push(k); return k; }, plain = plainTex(), paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65, metalness: .1 }); this.lamp = new THREE.MeshBasicMaterial({ color: 0x404040, toneMapped: false }); const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.own.push(paint, this.lamp, glow);
-    this.wall = new THREE.MeshStandardMaterial({ map: plain, color: 0xc4c0b6, roughness: .95 }); const wall = this.wall.clone(); wall.vertexColors = true; wall.color.setScalar(1.3); this.own.push(plain, this.wall, wall); this.mats = { conc: wall, paint, bed: vc(ballast), lamp: this.lamp, glow }; this.group.name = 'throat';
-    this.bed(); this.covered(); this.mouths(); this.motorway(); this.box(); if (q !== 'low') { this.fittings(); this.wagons(); } this.stabled();
+  static make(q: Quality) { return site ? new Throat(q) : null; }
+  private constructor(private q: Quality) {
+    this.o = this.S.at(0, 0); const plain = plainTex(), paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65, metalness: .1 }); this.lamp = new THREE.MeshBasicMaterial({ color: 0x404040, toneMapped: false }); const gravel = new THREE.MeshStandardMaterial({ map: stone(), vertexColors: true, roughness: 1 }); this.own.push(gravel, gravel.map!); const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.own.push(paint, this.lamp, glow);
+    this.wall = new THREE.MeshStandardMaterial({ map: plain, color: 0xc4c0b6, roughness: .95 }); const wall = this.wall.clone(); wall.vertexColors = true; wall.color.setScalar(1.3); this.own.push(plain, this.wall, wall); this.mats = { conc: wall, paint, bed: gravel, lamp: this.lamp, glow }; this.group.name = 'throat';
+    this.bed(); this.further(); this.covered(); this.mouths(); this.motorway(); this.box(); if (q !== 'low') { this.fittings(); this.wagons(); } this.stabled();
   }
   /** Bed height drawn for the whole set of absolute positions relative to the station centre. */
   private v(a: number, d: number, y: number): V { const [x, n, z] = this.S.at(a, d); return [x - this.o[0], z - this.o[2] + y, -(n - this.o[1])]; }
   private buf(k: Kind) { let b = this.cur.get(k); if (!b) this.cur.set(k, (b = new Buf())); return b; }
-  private quad(k: Kind, a: V, b: V, c: V, e: V, col: RGB, uv?: number[]) {
-    const B = this.buf(k), x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = e[0] - a[0], Y = e[1] - a[1], Z = e[2] - a[2]; let nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    const f = (p: V): [number, number] => (Math.abs(ny) > .7 ? [p[0] / 9, p[2] / 9] : [(Math.abs(nx) > Math.abs(nz) ? p[2] : p[0]) / 9, p[1] / 9]), U = uv ?? [...f(a), ...f(b), ...f(c), ...f(e)]; [a, b, c, a, c, e].forEach((p, i) => { const j = [0, 1, 2, 0, 2, 3][i]; B.p.push(...p); B.n.push(nx, ny, nz); B.u.push(U[j * 2], U[j * 2 + 1]); B.c.push(...col); });
+  private quad(k: Kind, a: V, b: V, c: V, e: V, col: RGB, uv?: number[], cols?: RGB[]) {
+    const B = this.buf(k), x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = e[0] - a[0], Y = e[1] - a[1], Z = e[2] - a[2]; let nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X; const l = Math.hypot(nx, ny, nz); if (l < 1e-4) { nx = nz = 0; ny = 1; } else { nx /= l; ny /= l; nz /= l; }
+    const f = (p: V): [number, number] => (Math.abs(ny) > .7 ? [p[0] / 9, p[2] / 9] : [(Math.abs(nx) > Math.abs(nz) ? p[2] : p[0]) / 9, p[1] / 9]), U = uv ?? [...f(a), ...f(b), ...f(c), ...f(e)]; [a, b, c, a, c, e].forEach((p, i) => { const j = [0, 1, 2, 0, 2, 3][i]; B.p.push(...p); B.n.push(nx, ny, nz); B.u.push(U[j * 2], U[j * 2 + 1]); B.c.push(...(cols ? cols[j] : col)); });
   }
   /** Turn what has been gathered into meshes. */
   private flush(shadow = true) { for (const [k, b] of this.cur) { if (!b.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = shadow && (k === 'conc' || k === 'paint'); m.receiveShadow = true; this.group.add(m); this.own.push(g); } this.cur.clear(); }
@@ -121,11 +148,33 @@ export class Throat {
   private block(k: Kind, a: number, d: number, y: number, w: number, h: number, l: number, col: RGB, o: { top?: RGB } = {}) { this.prism(k, [[a - l / 2, d - w / 2], [a + l / 2, d - w / 2], [a + l / 2, d + w / 2], [a - l / 2, d + w / 2]], y, y + h, col, { ...o, ref: a }); }
   /** Ballast from track to track and gravel between the groups. */
   private bed() {
-    const S = this.S, r = rng(9), tone = (b: number): RGB => { const k = b * (.94 + r() * .1); return [k * .72, k * .67, k * .6]; };
-    for (const [a0, a1] of [[-1115, -338], [326, 812]]) { let n = 0; for (let a = a0; a < a1; a += 5) {
-      const T = S.row(a + 2.5), [l, u] = S.span(a + 2.5), I: [number, number][] = []; for (const t of T) { const e = I[I.length - 1]; if (e && t - e[1] < 7.4) e[1] = t + 3.9; else I.push([t - 3.9, t + 3.9]); }
-      const strip = (d0: number, d1: number, y: number, c: RGB) => { const A = this.v(a, d0, y), B = this.v(a + 5.05, d0, y), C = this.v(a + 5.05, d1, y), E = this.v(a, d1, y); this.quad('bed', E, C, B, A, c, [E, C, B, A].flatMap(p => [p[0] / 4.8, p[2] / 4.8])); };
-      for (const [x, y] of I) strip(x, y, -.46, tone(.86)); for (let i = 0; i + 1 < I.length; i++) if (I[i + 1][0] - I[i][1] < 34 && I[i][1] > l - 1 && I[i + 1][0] < u + 1) strip(I[i][1] - .1, I[i + 1][0] + .1, -.62, tone(.66)); strip(l - 7, l - 3.8, -.72, tone(.6)); strip(u + 3.8, u + 7, -.72, tone(.6)); if (++n % 30 === 0) this.flush(); } this.flush(); }
+    const S = this.S, W = this.q === 'low' ? 4 : 2, sm3 = (v: number[], n: number) => { for (; n > 0; n--) v = v.map((x, i) => (v[Math.max(0, i - 1)] + 2 * x + v[Math.min(v.length - 1, i + 1)]) / 4); return v; };
+    for (const [a0, a1] of [[-1115, -338], [326, 812]]) {
+      const N = Math.ceil((a1 - a0) / 5), T: number[][] = [], w = a0 < 0 ? 4 : 1; let L: number[] = [], U: number[] = []; for (let i = 0; i <= N; i++) { const a = Math.min(a1, a0 + i * 5), [l, u] = S.span(a); T.push(S.row(a)); L.push(l); U.push(u); }
+      const wide = (v: number[], f: (...x: number[]) => number) => v.map((_, i) => f(...v.slice(Math.max(0, i - w), i + w + 1))); L = sm3(wide(L, Math.min), w * 2).map(v => v - 7); U = sm3(wide(U, Math.max), w * 2).map(v => v + 7);
+      const P = (i: number, d: number): [V, number] => { const a = Math.min(a1, a0 + i * 5), e = Math.min(d - L[i], U[i] - d); let b = 99; for (const t of T[i]) b = Math.min(b, Math.abs(t - d)); const g = sm(3, 6, b); return [this.v(a, d, -.46 - .16 * g - .45 * (1 - sm(0, 4, e))), (.86 - .16 * g) * (1 + .05 * Math.sin(a * .07 + d * .19) + .04 * Math.sin(a * .031 - d * .083))]; }, tone = (b: number): RGB => [b * 1.2, b * 1.16, b * 1.1];
+      for (let i = 0; i < N; i++) { const c0 = Math.floor(Math.min(L[i], L[i + 1]) / W), c1 = Math.ceil(Math.max(U[i], U[i + 1]) / W), at = (r: number, c: number) => P(r, Math.max(L[r], Math.min(U[r], c * W))); let p = at(i, c0), q = at(i + 1, c0); for (let c = c0; c < c1; c++) { const s = at(i, c + 1), t = at(i + 1, c + 1); this.quad('bed', p[0], s[0], t[0], q[0], tone(p[1]), [p, s, t, q].flatMap(x => [x[0][0] / 4.8, x[0][2] / 4.8]), [p, s, t, q].map(x => tone(x[1]))); p = s; q = t; } if (i % 30 === 29) this.flush(); } this.flush();
+    }
+  }
+  /** The tracks of the yard and the lines to the north-east that the route does not carry: ballast, sleepers, rails and masts. */
+  private further() {
+    const S = this.S, cells = new Map<string, [number, number, number][][]>(); for (const f of S.far) for (let i = 0; i + 1 < f.length; i += 20) { const p = f.slice(Math.max(0, i - 1), Math.min(f.length, i + 22)), m = p[p.length >> 1], k = `${Math.floor(m[0] / 350)},${Math.floor(m[1] / 350)}`, l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); }
+    const step = this.q === 'high' ? .6 : this.q === 'medium' ? 1.2 : 0, B: RGB = [.55, .49, .41], E: RGB = [.46, .41, .34], TIE: RGB = [.27, .25, .22], RAIL: RGB = [.42, .4, .38];
+    for (const L of cells.values()) {
+      for (const f of L) {
+        const n = f.length, N = f.map((_, i) => { const a = f[Math.max(0, i - 1)], b = f[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }), P = (i: number, d: number, y: number): V => [f[i][0] + N[i][0] * d - this.o[0], f[i][2] + y - this.o[2], -(f[i][1] + N[i][1] * d - this.o[1])], lerp = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; let left = 0;
+        for (let i = 0; i + 1 < n; i++) {
+          for (const [l, y0, r, y1, c] of [[-3.4, -1.3, -1.8, -.3, E], [-1.8, -.3, 1.8, -.3, B], [1.8, -.3, 3.4, -1.3, E]] as [number, number, number, number, RGB][]) { const Q = [P(i, l, y0), P(i, r, y1), P(i + 1, r, y1), P(i + 1, l, y0)]; this.quad('bed', Q[0], Q[1], Q[2], Q[3], c, Q.flatMap(p => [p[0] / 4.8, p[2] / 4.8])); }
+          for (const g of [-.87, .87]) this.quad('paint', P(i, g - .04, 0), P(i, g + .04, 0), P(i + 1, g + .04, 0), P(i + 1, g - .04, 0), RAIL);
+          if (step) { const l = Math.hypot(f[i + 1][0] - f[i][0], f[i + 1][1] - f[i][1]); let u = left; for (; u < l; u += step) { const t0 = Math.max(0, u - .13) / l, t1 = Math.min(1, (u + .13) / l), a = P(i, -1.3, -.17), b = P(i, 1.3, -.17), c = P(i + 1, 1.3, -.17), d = P(i + 1, -1.3, -.17); this.quad('paint', lerp(a, d, t0), lerp(b, c, t0), lerp(b, c, t1), lerp(a, d, t1), TIE); } left = u - l; }
+        }
+      } this.flush(false);
+    }
+    // masts every 50 m, beside the track where there is room, and the wire they carry
+    const wire: number[] = []; for (const f of S.far) { const n = f.length; if (n < 24) continue; let li = -99; for (let i = 2; i < n - 1; i += 10) { const a = f[i - 1], b = f[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; let d = 0; for (const o of [3.2, -3.2, 3.9, -3.9, 4.8, -4.8, 6, -6]) if (S.free(f[i][0] + nx * o, f[i][1] + ny * o)) { d = o; break; } if (!d) continue;
+        const T = (o: number, y: number): V => [f[i][0] + nx * o - this.o[0], f[i][2] + y - this.o[2], -(f[i][1] + ny * o - this.o[1])], bar = (p: V, q: V, w: number) => { const u = Math.abs(q[1] - p[1]) > 2 ? [[w, 0, 0], [0, 0, w]] : [[0, w, 0], [nx ? ny * w : w, 0, nx * w]]; for (const e of u) { const A: V = [p[0] - e[0], p[1] - e[1], p[2] - e[2]], B: V = [p[0] + e[0], p[1] + e[1], p[2] + e[2]], C: V = [q[0] + e[0], q[1] + e[1], q[2] + e[2]], D: V = [q[0] - e[0], q[1] - e[1], q[2] - e[2]]; this.quad('paint', A, B, C, D, STEEL); this.quad('paint', D, C, B, A, STEEL); } };
+        bar(T(d, -1.2), T(d, 7.7), .13); bar(T(d, 7), T(0, 6.6), .035); bar(T(d, 5.9), T(0, 5.4), .035); if (i - li < 24) { const K = (t: number): V => { const v = li + (i - li) * t, k = Math.min(n - 2, v | 0), e = v - k; return [f[k][0] * (1 - e) + f[k + 1][0] * e - this.o[0], f[k][2] * (1 - e) + f[k + 1][2] * e - this.o[2], -(f[k][1] * (1 - e) + f[k + 1][1] * e - this.o[1])]; }; for (let k = 0; k < 5; k++) { const p = K(k / 5), q = K((k + 1) / 5), sag = (t: number) => 5.75 + .85 * 4 * (t - .5) ** 2; wire.push(p[0], p[1] + 5.3, p[2], q[0], q[1] + 5.3, q[2], p[0], p[1] + sag(k / 5), p[2], q[0], q[1] + sag((k + 1) / 5), q[2]); } } li = i; } } this.flush();
+    if (wire.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); const m = new THREE.LineBasicMaterial({ color: 0x2c2e30 }); this.own.push(g, m); this.group.add(new THREE.LineSegments(g, m)); }
   }
   /** Columns between the tracks, every `step` metres. */
   private columns(a0: number, a1: number, d0: number, d1: number, step: number, top: number) {

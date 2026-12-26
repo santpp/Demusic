@@ -9,7 +9,8 @@ import { isMonasterio } from './monasterio';
 import { isValleBlock, isValleFence, isValleShop, isValleSign, streetLevel, valleBank, valleBlocks, valleNight, valleShops } from './vallecas';
 import { carColor, CityKit, type Lane, Streets, Swarm } from './city';
 import { GROUND_HEAD, GROUND_MAP, layers, noField, marks, noiseTex, Paint, paintMat, streetField } from './ground';
-import { bridgeLevel, throatKerb, throatLevel, throatScrub } from './chamartinthroat';
+import { fanBed, fanLevel } from './atochafan';
+import { bridgeLevel, throatKerb, throatLevel, throatRails, throatScrub } from './chamartinthroat';
 import { Bridges } from './bridges';
 import { paseoLevel } from './paseorey';
 import { entreviasLevel } from './entrevias';
@@ -72,6 +73,7 @@ export class Tile {
     if (tx >= -19 && tx <= -14 && ty >= 1 && ty <= 5) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((pozueloLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 0 && tx <= 2 && ty >= -10 && ty <= -8) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((deliciasLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 4 && tx <= 5 && ty >= -14 && ty <= -12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((entreviasLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
+    if (tx >= 1 && tx <= 5 && ty >= -11 && ty <= -7) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((fanLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 1 && tx <= 5 && ty >= 5 && ty <= 12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((throatLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     const pos = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2), idx: number[] = [];
     for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) { const k = j * NV + i; pos.set([i * CELL, this.H[k] / 20 - 100, -j * CELL], k * 3); uv.set([i / (NV - 1), j / (NV - 1)], k * 2); }
@@ -179,7 +181,7 @@ export class Tile {
   paved(x: number, y: number) { const f = this.field; if (!f) return false; const { data, width: N } = f.image as { data: Uint8Array; width: number }, i = (Math.min(N - 1, Math.max(0, (y / TS * N) | 0)) * N + Math.min(N - 1, Math.max(0, (x / TS * N) | 0))) * 4, z = (.12 / 8 + .5) * 255; return data[i + 1] < z || data[i + 2] < z; }
   private trees(d: TileJson, m: TerrainMaterials, q: Quality) {
     const r = rng(this.tx * 13 + this.ty * 17 + 5), pts: [number, number, number][] = []; const max = (q === 'high' ? 900 : q === 'medium' ? 450 : 180) * (this.lite ? .35 : 1);
-    for (let i = 0; i < d.t.length; i += 2) { const x = d.t[i] / 10, y = d.t[i + 1] / 10, X = this.tx * TS + x, Z = -(this.ty * TS + y); if (!Tile.foul?.(X, Z, X, Z) && !ml2Clear(X, -Z)) pts.push([x, y, 0]); } // none inside a station
+    for (let i = 0; i < d.t.length; i += 2) { const x = d.t[i] / 10, y = d.t[i + 1] / 10, X = this.tx * TS + x, Z = -(this.ty * TS + y); if (!Tile.foul?.(X, Z, X, Z) && !ml2Clear(X, -Z) && !throatRails(X, -Z)) pts.push([x, y, 0]); } // none inside a station or on the tracks
     if (pts.length > max * .6) { for (let i = pts.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [pts[i], pts[j]] = [pts[j], pts[i]]; } pts.length = (max * .6) | 0; }
     for (const a of d.a) { // scatter in woodland, scrub, parks and orchards
       const dens = ({ 0: 1 / 110, 2: 1 / 420, 7: 1 / 160, 9: 1 / 260 } as Record<number, number>)[a[0]]; if (!dens) continue; const P: THREE.Vector2[] = []; for (let i = 1; i < a.length; i += 2) P.push(new THREE.Vector2(a[i] / 10, a[i + 1] / 10));
@@ -188,6 +190,7 @@ export class Tile {
     }
     if (!this.lite) this.open(d, r, q === 'high' ? 2600 : q === 'medium' ? 1200 : 420, (x, y, land) => { if (land === 4 || land === 5) { if (land === 4 && r() < .3) pts.push([x, y, r() < .3 ? 1 : 2]); else if (land === 5 && Math.sin(x * .09) + Math.sin(y * .11) + r() * 2.4 > 1.5 && throatScrub(this.tx * TS + x, this.ty * TS + y)) pts.push([x, y, r() < .86 ? 2 : r() < .5 ? 0 : 1]); return; } const n = Math.sin((x + this.tx * TS) * .043) + Math.sin((y + this.ty * TS) * .051 + x * .02) + r() * 1.6; if (n > (land === 11 || land < 0 ? -.2 : .35)) pts.push([x, y, n > (land === 11 || land < 0 ? 1.5 : 2.3) ? (r() < .5 ? 0 : 1) : 2]); });
     const dehesa = this.tx < -53, wild = (x: number, y: number) => !this.near(x, y); if (dehesa) for (const p of pts) if (p[2] < 2 && (p[2] === 1 || wild(p[0], p[1])) && (this.local(p[0], p[1]) < 1080)) p[2] = r() < .93 ? 3 : 1;
+    if (this.tx >= 1 && this.tx <= 5 && this.ty >= 5 && this.ty <= 12) for (let i = pts.length - 1; i >= 0; i--) if (throatRails(this.tx * TS + pts[i][0], this.ty * TS + pts[i][1])) pts.splice(i, 1);
     for (const k of [0, 1, 2, 3]) {
       const l = pts.filter(p => p[2] === k && !this.under(p[0], p[1], k === 2 ? .8 : 1.8) && p[0] > 0 && p[0] < TS && p[1] > 0 && p[1] < TS); if (!l.length) continue; for (let i = l.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [l[i], l[j]] = [l[j], l[i]]; } const T = m.trees[k], far = T.crown[T.crown.length - 1], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0), cast = q !== 'low' && !this.lite, n = l.length;
       const im = this.lite ? new THREE.InstancedMesh(far, m.leaf[T.leaf], n) : null, sw = this.lite ? null : new Swarm(T.crown, m.leaf[T.leaf], n, T.reach, cast), tr = this.lite || !T.wood ? null : new Swarm(T.wood, m.bark, n, [T.reach[0], 420], cast), bark = [new THREE.Color(k ? 0xb08c74 : 0xc4bda8), new THREE.Color(k ? 0x8d7060 : 0x9b9483)];

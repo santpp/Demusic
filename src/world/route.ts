@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { prepareFan } from './atochafan';
 import { prepareThroat } from './chamartinthroat';
 import { loadJson } from './load';
 import type { Frame, PlatformRect, StationData } from '../types';
@@ -48,7 +49,7 @@ export class Route {
   }
   /** Take out the centimetre rounding of the survey, so that the curvature changes gradually. Moves nothing by more than about a centimetre. */
   private even(a: Float64Array) { for (let k = 0; k < 2; k++) { const b = a.slice(); for (let i = 2; i + 2 < this.n; i++) { const e = (-b[i - 2] + 4 * b[i - 1] - 6 * b[i] + 4 * b[i + 1] - b[i + 2]) / 16; a[i] = b[i] + THREE.MathUtils.clamp(e, -.007, .007); } } }
-  static async load(id: string) { const r = new Route(await loadJson<RouteJson>(`${id}.json`)); await prepareThroat(r); return r; }
+  static async load(id: string) { const r = new Route(await loadJson<RouteJson>(`${id}.json`)); await Promise.all([prepareThroat(r), prepareFan(r)]); return r; }
   /** Catmull-Rom position. */
   at(s: number, out = new THREE.Vector3()) {
     const u = THREE.MathUtils.clamp(s / this.d.step, 0, this.n - 1.0001), i = Math.floor(u), t = u - i, c = (a: Float64Array) => {
