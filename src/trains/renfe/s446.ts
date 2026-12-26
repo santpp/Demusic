@@ -104,8 +104,6 @@ function buildNose(b: CarBuf, a: Art, q: Quality) {
   decal(b.decal, S, -1, 0, vy(1.94), .78, .3, a.renfe, true); decal(b.decal, S, -1, 0, vy(1.62), .27, .27, a.c, true); decal(b.decal, S, -1, .84, vy(3.29), .36, .14, a.num, true, st(0xffffff, .4), .006);
   for (const s of [-1, 1]) { decal(b.decal, S, -1, s * (U - .46), vy(1.92), .42, .16, a.renfe, true); decal(b.decal, S, -1, s * (U - .62), vy(1.42), .17, .17, a.cw, true); decal(b.decal, S, -1, s * (U - .4), vy(3.24), .3, .12, a.num, true); sideDecal(b.decal, P, s, ZB + .2, 2.68, .42, .78, s > 0 ? a.triR : a.tri); }
   b.gear.hdiv = 1;
-  // mirrors, handrails, cab steps
-  for (const s of [-1, 1]) { const p = S(s * (U - .95), vy(2.66)); b.gear.rbox(p[0] + s * .13, 2.64, p[2] + .02, .1, .42, .17, .04, st(0x1b1d20, .4), 2, 0, 0, 0); b.gear.rod([p[0], 2.8, p[2] + .04], [p[0] + s * .12, 2.8, p[2] + .02], .015, C.darkSteel); b.gear.rod([p[0], 2.5, p[2] + .04], [p[0] + s * .12, 2.5, p[2] + .02], .015, C.darkSteel); }
   // horns and radio aerial on the roof front
   if (hi) for (const s of [-1, 1]) { b.gear.cyl(s * .18, 3.92, ZB + .3, .035, .3, 'z', C.steel, 10, .06); } b.gear.prismX([[ZB + .9, 3.84], [ZB + 1.1, 3.84], [ZB + 1.08, 4.03], [ZB + .98, 4.06]], -.02, .02, C.dark);
   // dark curtain wall so the cab does not look hollow when the detailed cab is hidden

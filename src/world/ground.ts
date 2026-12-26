@@ -54,8 +54,8 @@ export function noiseTex(n = 256) {
 const SPAN = 4;
 let tmp = new Float32Array(0);
 /** Distances to the edges of roads, pavements and paths, and the place across the road, for one tile. `half` gives [road, pavement] half widths by class and number, a path's as [0, w], paving without a carriageway as [-1, w]. */
-export function streetField(roads: number[][], TS: number, N: number, half: (c: number, i: number) => [number, number]) {
-  const S = N / TS, L = N * N; if (tmp.length !== L * 4) tmp = new Float32Array(L * 4); tmp.fill(9);
+export function* streetField(roads: number[][], TS: number, N: number, half: (c: number, i: number) => [number, number]): Generator<void, THREE.DataTexture> {
+  let px = 0; const S = N / TS, L = N * N; if (tmp.length !== L * 4) tmp = new Float32Array(L * 4); tmp.fill(9);
   for (let ri = 0; ri < roads.length; ri++) {
     const a = roads[ri], [w, p] = half(a[0], ri), path = w === 0, plaza = w < 0, reach = p + SPAN + .5;
     for (let i = 1; i + 3 < a.length; i += 2) {
@@ -63,11 +63,12 @@ export function streetField(roads: number[][], TS: number, N: number, half: (c: 
       for (let k = 0; k < parts; k++) {
         const ax = X0 + (X1 - X0) * k / parts, ay = Y0 + (Y1 - Y0) * k / parts, dx = (X1 - X0) / parts, dy = (Y1 - Y0) / parts, l2 = dx * dx + dy * dy || 1e-6;
         const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - reach) * S)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, ax + dx) + reach) * S)), j0 = Math.max(0, Math.floor((Math.min(ay, ay + dy) - reach) * S)), j1 = Math.min(N - 1, Math.ceil((Math.max(ay, ay + dy) + reach) * S));
+        px += Math.max(0, j1 - j0) * Math.max(0, i1 - i0); if (px > 160000) { px = 0; yield; }
         for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) { const x = (q + .5) / S - ax, y = (j + .5) / S - ay, t = Math.max(0, Math.min(1, (x * dx + y * dy) / l2)), d = Math.hypot(x - dx * t, y - dy * t), o = (j * N + q) * 4; if (path) { if (d - p < tmp[o + 2]) tmp[o + 2] = d - p; } else { if (!plaza && d - w < tmp[o]) { tmp[o] = d - w; tmp[o + 3] = d / w * 2; } if (d - p < tmp[o + 1]) tmp[o + 1] = d - p; } }
       }
     }
   }
-  const out = new Uint8Array(L * 4); for (let i = 0; i < L * 4; i += 4) { for (let c = 0; c < 3; c++) out[i + c] = Math.max(0, Math.min(255, (tmp[i + c] / SPAN / 2 + .5) * 255 + .5)); out[i + 3] = Math.min(255, tmp[i + 3] * 100); }
+  const out = new Uint8Array(L * 4); for (let i = 0; i < L * 4; i += 4) { if (i % (L >> 1) === 0) yield; for (let c = 0; c < 3; c++) out[i + c] = Math.max(0, Math.min(255, (tmp[i + c] / SPAN / 2 + .5) * 255 + .5)); out[i + 3] = Math.min(255, tmp[i + 3] * 100); }
   const t = new THREE.DataTexture(out, N, N); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 /** What a road carries, from its half width and the exporter's flags (1 one way, 2 slip road, 4 roundabout): unbroken and broken lines, metres left of its direction, and the middles of its lanes, metres right of the way driven. */

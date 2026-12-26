@@ -86,9 +86,11 @@ export class Railway {
   /** Keep the line loaded around `s`. Builds one piece per call unless `all`. Returns true when nothing is pending. */
   update(s: number, all = false) {
     const under = this.route.tunnel(s), ahead = under ? 800 : this.q === 'high' ? 2600 : this.q === 'medium' ? 2000 : 1100, a = Math.max(0, Math.floor((s - 420) / CH)), b = Math.min(Math.floor(this.route.length / CH), Math.floor((s + ahead) / CH)); let pending = false;
+    // While the train stands with its doors open, every station that will be needed before the next stop is built: that work would be felt at speed.
+    const nx = Math.min(this.route.stations.length - 1, this.sim.next + 1), rest = !all && this.sim.v < .05 && Math.max(...this.sim.doors) > .98, upto = this.route.stations[nx].s + ahead + 250; this.warm();
     this.route.stations.forEach((_, i) => {
-      const [r0, r1] = this.stationRange(i), near = r1 > s - 450 && r0 < s + ahead + 150, have = this.stations.get(i);
-      if (near && !have) { if (all || !pending) this.addStation(i); pending = true; } else if (have && (r1 < s - 900 || r0 > s + ahead + 900)) { this.group.remove(have.m.group); have.m.dispose(); if (this.ml2 && this.route.stations[i].name === 'Aravaca') { this.ml2.dispose(); this.ml2 = undefined; } have.pave?.t.dispose(); this.stations.delete(i); }
+      const [r0, r1] = this.stationRange(i), near = (r1 > s - 450 && r0 < s + ahead + 150) || (rest && i >= nx && r0 < upto), keep = i >= this.sim.next && r0 < upto + 300, have = this.stations.get(i);
+      if (near && !have) { if (all || !pending) this.addStation(i); pending = true; } else if (have && (r1 < s - 900 || (r0 > s + ahead + 900 && !keep))) { this.group.remove(have.m.group); have.m.dispose(); if (this.ml2 && this.route.stations[i].name === 'Aravaca') { this.ml2.dispose(); this.ml2 = undefined; } have.pave?.t.dispose(); this.stations.delete(i); }
     });
     for (const [k, c] of this.chunks) if (k < a - 1 || k > b + 2) { this.group.remove(c.group); c.own.forEach(o => o.dispose()); this.chunks.delete(k); this.lamps = this.lamps.filter(l => l.k !== k); this.fine = this.fine.filter(l => l.k !== k); }
     if (!pending || all) for (let k = a, n = all ? 999 : 1; k <= b; k++) if (!this.chunks.has(k)) { if (n-- <= 0) { pending = true; break; } this.build(k); }
@@ -98,8 +100,11 @@ export class Railway {
     const st = this.route.stations[i], o = this.route.at(st.s), base = this.route;
     if (st.name === 'Aravaca' && this.terrain && !this.ml2) { const t = this.terrain; this.ml2 = new Ml2(this.q, o.y - ML2_AT.rail, (x, z) => { const h = t.height(x, z); return h === null ? null : h; }); this.ml2.rebase(this.origin); this.group.add(this.ml2.group); }
     const m = buildStation({ station: st, line: base.line, route: base.d.id as RouteId, index: i, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, rush: this.sim.rush, stop: this.sim.stops[i].stop, frame: s => base.frame(s, o), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } });
-    m.group.position.subVectors(o, this.origin); this.group.add(m.group); this.stations.set(i, { m, o, pave: this.plan(m) });
+    m.group.position.subVectors(o, this.origin); this.group.add(m.group); m.group.traverse(x => { if (x instanceof THREE.Mesh) for (const k of Array.isArray(x.material) ? x.material : [x.material]) for (const n of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'] as const) { const t = (k as THREE.MeshStandardMaterial)[n]; if (t?.image) this.cold.add(t); } }); this.stations.set(i, { m, o, pave: this.plan(m) });
   }
+  /** Pictures not yet on the graphics card; one goes over per frame, before the station comes into view. */
+  private cold = new Set<THREE.Texture>(); /** Set by the game. */ upload?: (t: THREE.Texture) => void;
+  private warm() { const t = this.cold.values().next().value; if (t) { this.cold.delete(t); this.upload?.(t); } }
   /** Plan of a station's paved areas, white on black, w metres across. */
   private plan(m: StationModel) {
     const P = m.group.userData.floors as [number, number][][] | undefined; if (!P?.length || !this.terrain) return; let w = 0; for (const p of P) for (const [x, z] of p) w = Math.max(w, Math.abs(x) * 2 + 4, Math.abs(z) * 2 + 4); const n = this.q === 'low' ? 512 : 1024, k = n / w, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.fillStyle = '#fff';
