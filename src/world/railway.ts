@@ -22,7 +22,7 @@ interface Chunk { k: number; group: THREE.Group; origin: THREE.Vector3; own: { d
 interface Portal { s: number; into: 1 | -1 }
 /** Stations with lattice portals over all tracks: along-track reach and mast lines in the reference frame, metres. `at`: surveyed places of the portals, `rev`: origin of the reverse route, `mid`: masts between the outer ones, `low`: feet of the two outer masts, `plain`: ordinary track bed instead of a viaduct. */
 interface Gantry { a: [number, number]; d: [number, number]; foot: number; at?: number[]; rev?: [number, number]; mid?: number[]; low?: [number, number]; plain?: boolean }
-const GANTRY: Record<string, Gantry> = { Aravaca: { a: [-60, 190], d: [-8.9, 7.3], foot: .68, at: [-50, -4, 60.5, 112, 162], rev: [.5, -3.51], plain: true }, 'Pinar de Las Rozas': { a: [-175, 172], d: [-15.4, 29.4], foot: .55, at: [-167, -115, -69, -29, 62, 110, 160], rev: [16.6, -3.66], mid: [4.35], low: [-1.4, .3], plain: true },  Vallecas: { a: [-140, 140], d: [-21.7, 8.1], foot: .55 } };
+const GANTRY: Record<string, Gantry> = { Pitis: { a: [-176, 128], d: [-13.15, 22.9], foot: .68, rev: [-62.9, -4.06], low: [-1, -.6], plain: true }, 'Ramón y Cajal': { a: [-128, 176], d: [-8, 7.2], foot: .68, rev: [79.4, -3.62], low: [-1.4, -.9], plain: true }, Aravaca: { a: [-60, 190], d: [-8.9, 7.3], foot: .68, at: [-50, -4, 60.5, 112, 162], rev: [.5, -3.51], plain: true }, 'Pinar de Las Rozas': { a: [-175, 172], d: [-15.4, 29.4], foot: .55, at: [-167, -115, -69, -29, 62, 110, 160], rev: [16.6, -3.66], mid: [4.35], low: [-1.4, .3], plain: true },  Vallecas: { a: [-140, 140], d: [-21.7, 8.1], foot: .55 } };
 
 /** Everything that follows the track: rails, wires, tunnels, bridges, signals and stations. */
 export class Railway {

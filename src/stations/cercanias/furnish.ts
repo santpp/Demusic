@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Uniforms } from './tex';
 import type { StationCtx } from '../../types';
-import { type Builder, type P3, type RGB, rgb } from './geo';
+import { type Builder, type P3, type RGB, type Tmpl, rgb } from './geo';
 import { C, K, ad, face, focus, led, nameBoard, occupied, signBox } from './kit';
 import { LU, U } from './signs';
 import type { Cfg, Tf } from './config';
@@ -10,7 +10,7 @@ import type { Spot } from './people';
 import type { Stand } from '../../trains/standing';
 
 export interface Floor { a0: number; a1: number; lo(a: number): number; hi(a: number): number }
-export interface Cover { p: Plat; a0: number; a1: number; y: number }
+export interface Cover { p: Plat; a0: number; a1: number; y: number; /** Clocks with a round lit face. */ round?: boolean }
 export interface Env {
   /** Trains that stand in the station. */ yard: Stand[]; /** More people, drawn with lighter figures. */ folk?: Spot[]; /** Materials only this station uses, by part name. */ own?: (u: Uniforms) => Record<string, THREE.Material>;
   b: Builder; c: StationCtx; cfg: Cfg; tf: Tf; plats: Plat[]; tr(a: number): number[]; q: number; r(): number; ug: boolean; ground(d: number, a: number): number;
@@ -20,6 +20,9 @@ export interface Env {
 const FAR = (q: number) => (q > 1 ? 42 : q ? 34 : 26);
 const wAt = (p: Plat, a: number) => p.R(a) - p.L(a);
 const cover = (e: Env, p: Plat, a: number) => e.covers.find(c => c.p === p && a > c.a0 + 1 && a < c.a1 - 1);
+/** Round clock: rim one unit in radius and .16 deep, and the live dial of the station screens cut to a disc. */
+const ringOf = (n: number, z: number[], uv: boolean): Tmpl => { const t: Tmpl = { p: [], n: [], uv: [], c: [], i: [] }, U = LU.clock; if (uv) { t.p.push(0, 0, 0); t.n.push(0, 0, 1); t.uv.push((U[0] + U[2]) / 2, 1 - (U[1] + U[3]) / 2); t.c.push(1, 1, 1); } for (let i = 0; i <= n; i++) { const a = i / n * 6.2832, c = Math.cos(a), s = Math.sin(a), o = t.p.length / 3; for (const y of z) { t.p.push(c, s, y); t.n.push(uv ? 0 : c, uv ? 0 : s, uv ? 1 : 0); t.uv.push(U[0] + (U[2] - U[0]) * (.5 + c * .46), 1 - (U[1] + (U[3] - U[1]) * (.5 - s * .46))); t.c.push(1, 1, 1); } if (i) { if (uv) t.i.push(0, o - 1, o); else t.i.push(o - 2, o - 1, o + 1, o - 2, o + 1, o); } } return t; };
+const drumT = ringOf(28, [.08, -.08], false), dialT = ringOf(28, [0], true);
 const hang = (e: Env, d: number, a: number, y: number, top: number, w: number, lr = false) => { for (const s of [-1, 1]) e.b.rbox('paint', d + (lr ? 0 : s * w * .4), y, a + (lr ? s * w * .4 : 0), .04, Math.max(.05, top - y), .04, { col: C.dark }); };
 const shadow = (e: Env, d: number, y: number, a: number, w: number, l: number) => { if (e.q) e.b.panel('ao', d, y + .008, a, w, l, 'U', {}); };
 /** Tracks are numbered from the left in the reference direction, the same whichever way the train runs. */
@@ -58,7 +61,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
     for (let i = 0; i < n; i++) {
       // one item every nine metres or more: board or clock, way out, track number; names sit between them
       const a = cv.a0 + (L * (i + .5)) / n, k = Math.max(.72, Math.min(1, L / n / 32)), zb = Z(a - 11 * k), ze = Z(a - 1), zv = a + 9 * k;
-      if (fit(zb) && wAt(p, zb) > 2.6) { if (i % 2) { const m = md(zb); b.rbox('paint', m, y - .4, zb, .78, .8, .16, { col: C.dark }); b.both('led', m, y, zb, .7, .7, 'B', { uv: LU.clock, lit: 1 }, .18); hang(e, m, zb, y + .4, top, .5); } else { const m = md(zb), wd = Math.min(1.8, wAt(p, zb) - 1.2), Y = Math.min(y, top - .62); led(b, m, Y, zb, wd, p.main ? (p.island && (i >> 1) % 2 ? 1 : 0) : 1 + e.plats.filter(x => !x.main).indexOf(p) % 3); hang(e, m, zb, Y + wd * .28, top, wd); } }
+      if (fit(zb) && wAt(p, zb) > 2.6) { if (i % 2 && cv.round) { const m = md(zb); b.add('paint', drumT, m, y, zb, { sc: [.44, .44, 1], col: C.dark }); for (const s of [0, Math.PI]) b.add('led', dialT, m, y, zb + (s ? .085 : -.085), { ry: s, sc: [.4, .4, 1], col: [.8, .92, 1.15], lit: 1.9 }); hang(e, m, zb, y + .4, top, .3); } else if (i % 2) { const m = md(zb); b.rbox('paint', m, y - .4, zb, .78, .8, .16, { col: C.dark }); b.both('led', m, y, zb, .7, .7, 'B', { uv: LU.clock, lit: 1 }, .18); hang(e, m, zb, y + .4, top, .5); } else { const m = md(zb), wd = Math.min(1.8, wAt(p, zb) - 1.2), Y = Math.min(y, top - .62); led(b, m, Y, zb, wd, p.main ? (p.island && (i >> 1) % 2 ? 1 : 0) : 1 + e.plats.filter(x => !x.main).indexOf(p) % 3); hang(e, m, zb, Y + wd * .28, top, wd); } }
       if ((q || !i) && fit(ze) && wAt(p, ze) > 2.6) { const m = md(ze), w = Math.min(1.7, wAt(p, ze) - 1.4); signBox(b, m, y - .1, ze, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, ze, y + .1, top, w); }
       if (q && fit(zv)) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { if (wAt(p, zv) <= (j ? 5 : 2)) return; const d = s < 0 ? p.L(zv) + 1.1 : p.R(zv) - 1.1, z = Z(zv, d); signBox(b, d, y + .1, z, .56, .5, 'B', via(s, z), { back: via(s, z), lit: .8 }); hang(e, d, z, y + .35, top, .5); }); }
       if (q) { const m = md(a); b.add('paint', K.cctv, m, top, a + 13 * k, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 6 * k, { ry: i % 2 ? Math.PI : 0 }); }
