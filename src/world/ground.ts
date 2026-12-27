@@ -82,19 +82,19 @@ export function marks(c: number, h: number, f: number): { solid: number[]; dash:
 /** Nothing near: used for distant tiles, whose streets are in the land map itself. */
 export const noField = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 
-export const GROUND_HEAD = `uniform sampler2D uField,uNz;uniform highp sampler2DArray uLay,uLan;vec3 gNor;float gRough;
+export const GROUND_HEAD = `uniform float uPh;uniform sampler2D uField,uNz;uniform highp sampler2DArray uLay,uLan;vec3 gNor;float gRough;
 vec3 lay(vec2 p,float i){return texture(uLay,vec3(p,i)).rgb*2.55;}vec2 lan(vec2 p,float i){return texture(uLan,vec3(p,i)).rg*2.-1.;}`;
 // Every scale divides the tile evenly, so neighbouring tiles meet without a seam.
 export const GROUND_MAP = `{vec2 P=vG/512.;vec4 za=texture2D(uNz,P*7.),zb=texture2D(uNz,P*61.);float dist=length(vViewPosition),near=1.-smoothstep(45.,190.,dist);
-vec3 base=texture2D(map,vMapUv+((za.rg-.5)*3.2+(zb.rg-.5)*1.4)/512.).rgb;vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,pa=(F.b-.5)*8.+(zb.r-.5)*.7,cx=F.a*2.55*.5;
+vec3 base=texture2D(map,vMapUv+((za.rg-.5)*3.2+(zb.rg-.5)*1.4)*(1.-uPh*.86)/512.).rgb;vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,pa=(F.b-.5)*8.+(zb.r-.5)*.7,cx=F.a*2.55*.5;
 float ae=max(fwidth(e),.012),as=max(fwidth(sw),.02);
 float gr=smoothstep(-.065,-.005,base.g-base.r+(zb.b-.5)*.09+(za.b-.5)*.07);
 vec3 g1=mix(lay(P*256.,2.),lay(P.yx*109.,2.),smoothstep(.35,.65,za.r)),s1=mix(lay(P*203.,3.),lay(P.yx*83.,3.),smoothstep(.35,.65,zb.g));
-vec3 c=base*mix(s1*vec3(1.02,.99,.93),g1,gr)*(.72+.56*za.g)*(.84+.32*zb.r);vec2 nn=mix(lan(P*203.,3.),lan(P*256.,2.),gr);
-float ip=1.-smoothstep(-.12,.12,pa);c=mix(c,vec3(.43,.375,.285)*mix(vec3(1.),s1,.75)*(.85+.3*za.r),ip);
-float iw=1.-smoothstep(-as,as,sw);vec3 pv=lay(P*320.,1.);c=mix(c,vec3(.375,.352,.315)*pv*(.8+.4*zb.r)*(.9+.2*za.b),iw);nn=mix(nn,lan(P*320.,1.),iw);
-float kb=(1.-smoothstep(.15,.15+ae,e));c=mix(c,vec3(.47,.455,.43)*(.86+.28*zb.a),kb);nn*=1.-kb;
-float ir=1.-smoothstep(-ae,ae,e);vec3 as1=mix(lay(P*256.,0.),lay(P.yx*151.,0.),step(.5,za.b)*.5);
+vec3 c=base*mix(s1*vec3(1.02,.99,.93),g1,gr)*mix((.72+.56*za.g)*(.84+.32*zb.r),1.,uPh);if(uPh>.5){float pl=dot(c,vec3(.3,.59,.11));c=mix(c*vec3(1.75,1.5,1.2),c,smoothstep(.015,.11,pl));}vec2 nn=mix(lan(P*203.,3.),lan(P*256.,2.),gr);
+float draw=1.-uPh*smoothstep(150.,420.,dist),ip=(1.-smoothstep(-.12,.12,pa))*(1.-uPh);c=mix(c,vec3(.43,.375,.285)*mix(vec3(1.),s1,.75)*(.85+.3*za.r),ip);
+float iw=(1.-smoothstep(-as,as,sw))*draw;vec3 pv=lay(P*320.,1.);c=mix(c,vec3(.375,.352,.315)*pv*(.8+.4*zb.r)*(.9+.2*za.b),iw);nn=mix(nn,lan(P*320.,1.),iw);
+float kb=(1.-smoothstep(.15,.15+ae,e))*draw;c=mix(c,vec3(.47,.455,.43)*(.86+.28*zb.a),kb);nn*=1.-kb;
+float ir=(1.-smoothstep(-ae,ae,e))*draw;vec3 as1=mix(lay(P*256.,0.),lay(P.yx*151.,0.),step(.5,za.b)*.5);
 vec3 rd=vec3(.115,.113,.112)*as1*(.78+.44*za.r)*(1.-.13*smoothstep(.16,.0,abs(abs(cx-.42)-.16)))*(1.-.2*smoothstep(.52,.6,zb.b));
 rd=mix(rd,vec3(.27,.262,.25)*(.85+.3*zb.a),smoothstep(-.34-ae,-.34+ae,e)*.85);rd*=1.-.45*smoothstep(-.09,0.,e);
 c=mix(c,rd,ir);nn=mix(nn,lan(P*256.,0.)*.8,ir);c*=1.-.3*ir*0.;
