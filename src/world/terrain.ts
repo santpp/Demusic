@@ -1,6 +1,6 @@
 import { loadJson } from './load';
 import { Distance } from './distance';
-import { shot, type Shot } from './photomap';
+import { shot, square, type Shot } from './photomap';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quality } from '../types';
@@ -443,7 +443,7 @@ export class Terrain {
   private near: (tx: number, ty: number) => boolean = () => true; private packs = new Map<string, Promise<Record<string, TileJson>>>();
   private pack(x: number, y: number) {
     const k = `${x}_${y}`; let p = this.packs.get(k);
-    if (!p) { p = loadJson(`packs/${k}.json`); p.catch(() => this.packs.delete(k)); this.packs.set(k, p); if (this.packs.size > 24) this.packs.delete(this.packs.keys().next().value!); }
+    if (!p) { p = square<Record<string, TileJson>>(x, y); p.catch(() => this.packs.delete(k)); this.packs.set(k, p); if (this.packs.size > 24) this.packs.delete(this.packs.keys().next().value!); }
     return p;
   }
   private cur?: { k: string; t: Tile };

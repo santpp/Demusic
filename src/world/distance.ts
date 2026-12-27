@@ -2,9 +2,8 @@
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { bake, type Baked } from './distance.bake';
-import { loadJson } from './load';
 import { seenOf } from './photofile';
-import { bitmapTex, overview, sheet } from './photomap';
+import { bitmapTex, overview, sheet, square } from './photomap';
 
 const TS = 512, PK = 2048;
 type Got = { b: Baked | null; map: THREE.Texture | null } | undefined;
@@ -25,7 +24,7 @@ export class Distance {
     }; m.customProgramCacheKey = () => (photo ? 'far+' : 'far'); return m;
   }
   private get(x: number, y: number): Promise<{ b: Baked | null; map: THREE.Texture | null }> {
-    const path = `packs/${x}_${y}.json`, self = async () => { const [d, s] = await Promise.all([loadJson<never>(path), sheet(x, y)]), map = s ? await overview(s, this.size).catch(() => null) : null, b = await new Promise<Baked | null>(ok => { this.slow = { g: bake(x, y, d, this.trees, s && map ? seenOf(s) : undefined), ok }; }); return { b, map }; }; if (!this.worker) return self();
+    const path = `packs/${x}_${y}.json`, self = async () => { const [d, s] = await Promise.all([square<never>(x, y), sheet(x, y)]), map = s ? await overview(s, this.size).catch(() => null) : null, b = await new Promise<Baked | null>(ok => { this.slow = { g: bake(x, y, d, this.trees, s && map ? seenOf(s) : undefined), ok }; }); return { b, map }; }; if (!this.worker) return self();
     const id = ++this.id; return new Promise<Got>(ok => { this.wait.set(id, ok); this.worker!.postMessage({ id, x, y, url: new URL(`${import.meta.env.BASE_URL}data/${path}`, location.href).href, photo: new URL(`${import.meta.env.BASE_URL}data/orto/${x}_${y}.bin`, location.href).href, size: this.size, trees: this.trees }); }).then(b => b ?? self());
   }
   rebase(o: THREE.Vector3) { this.origin.copy(o); for (const s of this.sq.values()) this.at(s); }

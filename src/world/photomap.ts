@@ -1,6 +1,7 @@
 // The aerial photograph under the city: one file per 2 km square, with the ground of every tile, roof colours and the trees seen from above.
 import * as THREE from 'three';
-import { bytes, read, type Sheet } from './photofile';
+import { loadJson } from './load';
+import { bytes, packOf, read, type Sheet } from './photofile';
 export interface Shot { /** Ground, north up. */ map: THREE.Texture; /** Linear roof colour by building number; null where the photo had none. */ roof(i: number): THREE.Color | null; /** x, y, crown radius in metres. */ trees: Float32Array }
 const sheets = new Map<string, Promise<Sheet | null>>();
 /** A square's file; null where there is none, and the ground is painted from the map instead. */
@@ -9,6 +10,8 @@ export function sheet(x: number, y: number, keep = 14): Promise<Sheet | null> {
   const p = (async () => { for (let i = 0; ; i++) try { const r = await fetch(`${import.meta.env.BASE_URL}data/orto/${k}.bin`); if (r.status === 404) return null; if (!r.ok) throw new Error(k); return read(await r.arrayBuffer()); } catch { if (i === 2) { sheets.delete(k); return null; } await new Promise(f => setTimeout(f, 500 * 2 ** i)); } })();
   sheets.set(k, p); while (sheets.size > keep) sheets.delete(sheets.keys().next().value!); return p;
 }
+/** Map data of a square. */
+export async function square<T>(x: number, y: number): Promise<T> { const s = await sheet(x, y); return (s && await packOf<T>(s.buf)) ?? loadJson<T>(`packs/${x}_${y}.json`); }
 async function picture(s: Sheet, [a, n]: [number, number], N: number) {
   const bm = await createImageBitmap(new Blob([new Uint8Array(s.buf, s.at + a, n)], { type: 'image/webp' }), { imageOrientation: 'flipY', resizeWidth: N, resizeHeight: N, resizeQuality: 'medium' });
   return bitmapTex(bm);
