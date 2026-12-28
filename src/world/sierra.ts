@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { Cuelgamuros } from './cuelgamuros';
-import { HAZE, Monasterio } from './monasterio';
+import { HAZE } from './air';
+import { Monasterio } from './monasterio';
 
 const X0 = -68400, Y0 = -3000, STEP = 150, NW = 352, NY = 380; let NX = NW;
 /** Runs from the south-west corner, row by row: class in the top 3 bits (grass, forest, shrub, bare, crop, town), length - 1 in the rest. */

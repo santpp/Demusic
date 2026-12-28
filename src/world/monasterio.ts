@@ -1,5 +1,6 @@
 // The Monastery of San Lorenzo de El Escorial, on the footprint and orientation in Overture Maps (208 x 163 m, turned 12.15 degrees).
 // Heights: IGN 5 m terrain model for the ground; 95 m from church floor to the top of the dome's cross; 55 m corner towers.
+import { HAZE } from './air';
 import { fine } from './texq';
 import * as THREE from 'three';
 import type { Quality } from '../types';
@@ -36,7 +37,6 @@ const atlasTex = (q: Quality) => atlas ??= canvas(fine(1024, 512, 512), fine(204
 /** Fog that thins the way clear mountain air does: far slopes stay blue and visible instead of fading into the sky. */
 /** How far the ground at a point sinks below the level of the eye: the round Earth less ordinary refraction. Same rule in the mesh's shader, sierra.ts. */
 export const earthDrop = (p: THREE.Vector3, eye: THREE.Vector3) => ((p.x - eye.x) ** 2 + (p.z - eye.z) ** 2) / 1.47e7;
-export const HAZE = '#ifdef USE_FOG\nfloat hzF = 1.0 - exp( - max( 0., vFogDepth - fogNear ) / ( fogFar * 1.15 ) ); hzF = min( hzF, mix( 1., .7, smoothstep( 5000., 15000., fogFar ) ) ); /* on a clear day even the farthest range stays a blue outline */ gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( vec3( .74, .87, 1.0 ), vec3( 1. ), hzF * hzF * mix( 1., .5, smoothstep( 5000., 15000., fogFar ) ) ), hzF );\n#endif';
 /** Granite and slate; `glow` in each vertex is how much floodlight falls there. */
 export const nightLight = { value: 0 };
 export function stoneMaterial(q: Quality) {

@@ -1,6 +1,5 @@
 // Optional Metro 6000: the player's own converted copy of a train pack, read from data that is never committed.
 // The pack's modelled cab is the driver's view; its photographed desk gets live displays, lamps and touch areas on top.
-import { fine } from '../../world/texq';
 import * as THREE from 'three';
 import type { CabAction, CabState, CarModel, Quality, Side, TrainDef, TrainModel, TrainSystems } from '../../types';
 import { m3400 } from '../metro/m3400';
@@ -24,10 +23,10 @@ export async function loadM6000Pack(q: Quality): Promise<M6000Pack | null> {
   try {
     const r = await fetch(`${base}m6000.bin`); if (!r.ok) return null; const data = await r.arrayBuffer(), n = new DataView(data).getUint32(0, true); if (n > data.byteLength || n < 100) return null;
     const { cars } = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as { cars: CarJ[] }, [rgb, a] = await Promise.all([image(`${base}m6000-rgb.webp`), image(`${base}m6000-a.webp`)]);
-    // full size also on medium: the desk's labels are in this atlas
-    const k = fine(1, 1, .5), w = rgb.width * k, h = rgb.height * k, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
+    // always full size: the desk's labels are in this atlas
+    const k = 1, w = rgb.width * k, h = rgb.height * k, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(a, 0, 0, w, h); const m = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); g.drawImage(rgb, 0, 0, w, h); const o = g.getImageData(0, 0, w, h).data; for (let i = 3; i < o.length; i += 4) o[i] = m[i - 1]; rgb.close(); a.close(); c.width = c.height = 1;
-    const atlas = new THREE.DataTexture(new Uint8Array(o.buffer), w, h); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = q === 'high' ? 8 : 4; atlas.needsUpdate = true;
+    const atlas = new THREE.DataTexture(new Uint8Array(o.buffer), w, h); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = 8; atlas.needsUpdate = true;
     return { cars, data, at: 4 + n, atlas, users: 0, geo: new Map() };
   } catch { return null; }
 }

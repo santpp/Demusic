@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { loadJson } from './load';
-import { HAZE } from './monasterio';
+import { HAZE } from './air';
 import { coverAt, eastCover, sierraColor, sierraMaterial } from './sierra';
 
 const TS = 512, u16 = (s: string) => new Uint16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);

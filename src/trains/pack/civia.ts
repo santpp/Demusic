@@ -20,7 +20,7 @@ async function read(q: Quality): Promise<CiviaPack | null> {
     // colour and mask are stored apart: a canvas would lose the colour of see-through texels
     const k = fine(1, .5, .5), w = rgb.width * k, h = rgb.height * k, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(a, 0, 0, w, h); const m = g.getImageData(0, 0, w, h).data; g.drawImage(rgb, 0, 0, w, h); const o = g.getImageData(0, 0, w, h).data; for (let i = 3; i < o.length; i += 4) o[i] = m[i - 1]; rgb.close(); a.close(); c.width = c.height = 1;
-    const atlas = new THREE.DataTexture(new Uint8Array(o.buffer), w, h); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = q === 'high' ? 8 : 4; atlas.needsUpdate = true;
+    const atlas = new THREE.DataTexture(new Uint8Array(o.buffer), w, h); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = 8; atlas.needsUpdate = true;
     return { cars, data, at: 4 + n, atlas, users: 0, q, geo: new Map() };
   } catch { return null; }
 }
