@@ -49,3 +49,13 @@ The game looks for optional packs in `public/private/`, which git ignores. They 
 ## Textures
 
 `public/tex/` holds surface scans from Poly Haven, released under CC0.
+
+## Play on the phone, drawn by a computer
+
+The computer draws the game and sends it to the phone as 1080p video; the phone sends the touches back. Needs a computer with a graphics card, Chrome or Edge, Node 20 or later, and both on the same network (or the same VPN).
+
+1. `npm install && npm run build` (once, and after each change)
+2. `npm run play`: a window opens with an address and a code.
+3. Open that address on the phone, press **Play**, then press **Start sending** on the computer.
+
+Add `?stats` to the phone's address to see size, frames per second and delay. The code is new each time the program starts. The game itself is only served to the computer; the phone gets the video.

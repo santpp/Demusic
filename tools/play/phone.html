@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000000"><title>Cabina Madrid</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#v{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:fill;background:#000}#pad{position:fixed;inset:0;touch-action:none}
+#c{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;background:#0f1216;color:#f1f4f6;font:17px/1.45 system-ui,sans-serif}#c p{margin:0;max-width:440px}
+button{font:600 19px system-ui;color:#fff;background:#e2231a;border:0;border-radius:12px;padding:15px 34px}#n{position:fixed;left:50%;transform:translateX(-50%);bottom:4px;font:12px ui-monospace,monospace;color:#fff;background:#000a;padding:2px 8px;border-radius:6px;pointer-events:none}[hidden]{display:none!important}
+</style>
+<video id="v" playsinline autoplay disablepictureinpicture></video><div id="pad"></div><div id="n" hidden></div>
+<div id="c"><p id="m" role="status">Turn the phone sideways.</p><button id="go">Play</button></div>
+<script type="module">
+const $ = i => document.getElementById(i), code = location.pathname.slice(1) === 'phone' ? new URLSearchParams(location.search).get('c') ?? '' : location.pathname.slice(1), url = `/signal/phone?c=${code}`, v = $('v'), pad = $('pad'), stats = location.search.includes('stats');
+let pc = null, ch = null, line = null, early = [], on = false; const say = t => { $('m').textContent = t; $('c').hidden = !t; };
+const post = o => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) }), size = () => ({ w: Math.max(innerWidth, innerHeight), h: Math.min(innerWidth, innerHeight) }), tell = o => { if (ch?.readyState === 'open') ch.send(JSON.stringify(o)); };
+async function got(m) {
+  if (m.ask) return post({ hello: size() }); if (m.ready) return say('Press “Start sending” on the computer.'); if (m.gone) { say('The computer stopped sending.'); return; }
+  if (m.sdp) { pc?.close(); early = []; const p = pc = new RTCPeerConnection();
+    p.ontrack = e => { for (const k of ['jitterBufferTarget', 'playoutDelayHint']) try { e.receiver[k] = 0; } catch { /* not known here */ } v.srcObject = e.streams[0]; v.play().catch(() => {}); };
+    p.ondatachannel = e => { ch = e.channel; ch.onopen = () => tell(size()); ch.onmessage = x => { const o = JSON.parse(x.data); if ('v' in o) navigator.vibrate?.(o.v); else if (o.p) trip = performance.now() - o.p; }; };
+    p.onicecandidate = e => e.candidate && post({ ice: e.candidate }); p.onconnectionstatechange = () => { if (p !== pc) return; if (p.connectionState === 'connected') say(''); else if (p.connectionState === 'failed') { say('Connection lost. Trying again…'); void post({ hello: size() }); } };
+    await p.setRemoteDescription(m.sdp); await p.setLocalDescription(); await post({ sdp: p.localDescription }); }
+  else if (m.ice && pc) await pc.addIceCandidate(m.ice).catch(() => {});
+}
+$('go').onclick = async () => {
+  $('go').hidden = true; say('Connecting…'); on = true; try { await document.documentElement.requestFullscreen?.(); await screen.orientation.lock('landscape'); } catch { /* iPhone: add the page to the home screen for full screen */ } try { await navigator.wakeLock?.request('screen'); } catch { /* the video keeps the screen on */ }
+  v.muted = false; v.play().catch(() => {}); let turn = Promise.resolve(); line = new EventSource(url); line.onmessage = e => { const m = JSON.parse(e.data); turn = turn.then(() => got(m)).catch(x => say(String(x))); }; line.onerror = () => { if (line.readyState === 2) say('Wrong address. Check the code on the computer.'); };
+};
+let last = ''; addEventListener('resize', () => setTimeout(() => { const s = size(), k = `${s.w}x${s.h}`; if (on && k !== last && innerWidth > innerHeight) { last = k; tell(s); } }, 250));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && on) v.play().catch(() => {}); });
+
+// --- fingers, sent as shares of the picture; moves are gathered once per frame
+const ids = new Map(), moves = new Map(); let n = 0, wait = 0; const at = e => { const r = pad.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)]; }, flush = () => { wait = 0; if (moves.size) { tell({ t: [...moves.values()] }); moves.clear(); } };
+pad.addEventListener('pointerdown', e => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* lifted */ } const id = n = (n + 1) % 1000; ids.set(e.pointerId, id); flush(); tell({ t: [[0, id, ...at(e)]] }); });
+pad.addEventListener('pointermove', e => { const id = ids.get(e.pointerId); if (id === undefined) return; moves.set(id, [1, id, ...at(e)]); wait ||= requestAnimationFrame(flush); });
+for (const [t, k] of [['pointerup', 2], ['pointercancel', 3]]) pad.addEventListener(t, e => { const id = ids.get(e.pointerId); if (id === undefined) return; ids.delete(e.pointerId); flush(); tell({ t: [[k, id, ...at(e)]] }); });
+for (const t of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) pad.addEventListener(t, e => e.preventDefault(), { passive: false });
+
+let trip = 0; if (stats) { $('n').hidden = false; let f = 0; setInterval(async () => { tell({ p: performance.now() }); const r = [...(await pc?.getStats() ?? []).values?.() ?? []].find(x => x.type === 'inbound-rtp' && x.kind === 'video'); if (r) { $('n').textContent = `${r.frameWidth}x${r.frameHeight} ${(r.framesDecoded - f)} fps, network ${trip.toFixed(0)} ms, buffer ${(1000 * r.jitterBufferDelay / Math.max(1, r.jitterBufferEmittedCount)).toFixed(0)} ms`; f = r.framesDecoded; } }, 1000); }
+</script></html>

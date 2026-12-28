@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Cabina Madrid – play on the phone</title>
+<style>
+body{margin:0;background:#0f1216;color:#f1f4f6;font:17px/1.45 system-ui,sans-serif;overflow:hidden}
+#intro{max-width:720px;margin:9vh auto;padding:0 24px}h1{font-size:28px;margin:0 0 20px}ol{padding-left:22px}li{margin:14px 0}
+code{display:block;font:600 34px/1.3 ui-monospace,Consolas,monospace;margin:8px 0;word-break:break-all}code+code{font-size:18px;color:#a9b3bc}
+button{font:600 18px system-ui;color:#fff;background:#e2231a;border:0;border-radius:10px;padding:13px 24px;cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:2px}#msg{color:#ffbf47;min-height:26px}
+#box{position:fixed;left:0;top:0;overflow:hidden;isolation:isolate;transform-style:flat;background:#000}#box iframe{border:0;display:block;transform-origin:0 0}[hidden]{display:none!important}
+</style>
+<div id="intro"><h1>Play on your phone</h1><ol><li>Connect the phone to the same Wi-Fi as this computer.</li><li>Open this address on the phone:<div id="urls"></div></li><li>Press the button. The game starts here and the phone shows it.<br><br><button id="go">Start sending</button></li></ol><p id="msg" role="status"></p></div>
+<div id="box" hidden><iframe id="game" title="Cabina Madrid" allow="autoplay; fullscreen"></iframe></div>
+<script type="module">
+const $ = i => document.getElementById(i), say = t => { $('msg').textContent = t; }, box = $('box'), fr = $('game'), info = await (await fetch('/info')).json();
+$('urls').replaceChildren(...(info.urls.length ? info.urls : ['No network found']).map(u => Object.assign(document.createElement('code'), { textContent: u })));
+let size = { w: 844, h: 390 }, k = 1, stream = null, pc = null, ch = null, phone = false, line = null;
+const post = o => fetch('/signal/host', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) });
+/** The game is laid out at the phone's own size, so buttons are as large as they should be, and drawn at up to 1080 lines. */
+function fit() { const W = innerWidth, H = innerHeight; k = Math.min(W / size.w, H / size.h, 1920 / devicePixelRatio / size.w); fr.style.width = `${size.w}px`; fr.style.height = `${size.h}px`; fr.style.transform = `scale(${k})`; box.style.width = `${Math.floor(size.w * k)}px`; box.style.height = `${Math.floor(size.h * k)}px`; }
+addEventListener('resize', fit);
+
+// --- fingers: replayed in the game as if they had touched this screen
+const down = new Map();
+function touch([t, id, x, y]) {
+  const w = fr.contentWindow, d = fr.contentDocument; if (!w || !d?.body) return; const X = x * size.w, Y = y * size.h; let f = down.get(id);
+  const fire = (n, e, bubbles = true) => e.dispatchEvent(new w.PointerEvent(n, { bubbles, cancelable: true, composed: true, view: w, pointerId: 1000 + id, pointerType: 'touch', isPrimary: down.size < 2, clientX: X, clientY: Y, screenX: X, screenY: Y, button: n === 'pointermove' ? -1 : 0, buttons: n === 'pointerup' || n === 'pointercancel' ? 0 : 1, pressure: n === 'pointerup' ? 0 : .5, width: 24, height: 24 }));
+  if (t === 0) { const e = d.elementFromPoint(X, Y); if (!e) return; let s = e; while (s && s !== d.body) { const c = w.getComputedStyle(s); if ((/auto|scroll/.test(c.overflowY) && s.scrollHeight > s.clientHeight + 1) || (/auto|scroll/.test(c.overflowX) && s.scrollWidth > s.clientWidth + 1)) break; s = s.parentElement; } if (s === d.body) s = null; f = { e, s, x: X, y: Y, x0: X, y0: Y, far: false, vx: 0, vy: 0 }; down.set(id, f); fire('pointerdown', e); return; }
+  if (!f) return;
+  if (t === 1) { if (Math.hypot(X - f.x0, Y - f.y0) > 10) { if (!f.far && f.s) fire('pointercancel', f.e); f.far = true; } if (f.s && f.far) f.s.scrollBy(f.x - X, f.y - Y); else if (!f.s) fire('pointermove', f.e); f.x = X; f.y = Y; return; }
+  down.delete(id); if (f.s && f.far) return; fire(t === 2 ? 'pointerup' : 'pointercancel', f.e); if (t === 2 && !f.far && f.e.isConnected) { const b = f.e.closest('button,a,input,label,select,[role=button]') ?? f.e; b.focus?.({ preventScroll: true }); f.e.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, view: w, clientX: X, clientY: Y, detail: 1 })); }
+}
+const lift = () => { for (const id of [...down.keys()]) touch([3, id, 0, 0]); };
+fr.addEventListener('load', () => { const w = fr.contentWindow; if (!w || fr.contentDocument.URL === 'about:blank') return; w.Element.prototype.setPointerCapture = function () {}; try { Object.defineProperty(w.navigator, 'vibrate', { value: p => { if (ch?.readyState === 'open') ch.send(JSON.stringify({ v: p })); return true; } }); } catch { /* no vibration */ } });
+
+// --- picture and sound
+function stop() { lift(); pc?.close(); pc = ch = null; }
+async function call() {
+  stop(); if (!stream || !phone) return; const p = pc = new RTCPeerConnection(); ch = p.createDataChannel('touch');
+  ch.onmessage = e => { const m = JSON.parse(e.data); if (m.w) { size = { w: m.w, h: m.h }; fit(); } else if (m.t) for (const x of m.t) touch(x); else if (m.p) ch.send(JSON.stringify({ p: m.p })); }; ch.onclose = lift;
+  for (const t of stream.getTracks()) { const s = p.addTrack(t, stream); if (t.kind !== 'video') continue;
+    const c = RTCRtpSender.getCapabilities('video')?.codecs ?? [], h = c.filter(x => x.mimeType === 'video/H264'); if (h.length) p.getTransceivers().find(x => x.sender === s).setCodecPreferences([...h, ...c.filter(x => x.mimeType !== 'video/H264')]); // graphics cards encode and phones decode it in hardware
+    s.track.contentHint = 'motion'; }
+  p.onicecandidate = e => e.candidate && post({ ice: e.candidate }); p.onconnectionstatechange = () => { if (p === pc && p.connectionState === 'failed') void call(); };
+  await p.setLocalDescription(); await post({ sdp: p.localDescription });
+}
+let early = [];
+async function got(m) {
+  if (m.ready) { phone = true; say('Phone connected.'); await post({ ask: 1 }); return; } if (m.gone) { phone = false; stop(); say('The phone left.'); return; }
+  if (m.hello) { size = m.hello; fit(); early = []; await call(); }
+  else if (m.sdp && pc) { const p = pc; await p.setRemoteDescription(m.sdp); for (const c of early.splice(0)) await p.addIceCandidate(c).catch(() => {});
+    const s = p.getSenders().find(x => x.track?.kind === 'video'), q = s.getParameters(); q.degradationPreference = 'maintain-resolution'; for (const e of q.encodings) { e.maxBitrate = 28e6; e.maxFramerate = 60; e.priority = e.networkPriority = 'high'; } await s.setParameters(q).catch(() => {}); }
+  else if (m.ice && pc) { if (pc.remoteDescription) await pc.addIceCandidate(m.ice).catch(() => {}); else early.push(m.ice); }
+}
+line = new EventSource('/signal/host'); let turn = Promise.resolve(); line.onmessage = e => { const m = JSON.parse(e.data); turn = turn.then(() => got(m)).catch(x => { console.error(x); say(String(x)); }); };
+
+$('go').onclick = async () => {
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 }, cursor: 'never' }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include', surfaceSwitching: 'exclude' }); } catch (e) { console.error(String(e)); say('The browser needs permission to share this tab. Press the button again and choose “This tab”, with its sound.'); return; }
+  if (!localStorage.getItem('setup')) localStorage.setItem('setup', JSON.stringify({ quality: 'high', textures: 'high', res: '1080' }));
+  $('intro').hidden = true; box.hidden = false; fit(); fr.src = '/game/'; const v = stream.getVideoTracks()[0]; try { await v.cropTo(await CropTarget.fromElement(box)); } catch { document.documentElement.requestFullscreen?.().catch(() => {}); }
+  v.onended = () => location.reload(); await call();
+};
+</script></html>
