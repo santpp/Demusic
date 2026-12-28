@@ -103,6 +103,7 @@ export interface StationCtx {
   /** Lateral offsets of every track (incl. player's 0) at s, right positive. */
   tracksAt(s: number): number[];
   /** Ground height relative to rail top at (s, d). Not meaningful underground. */
+  /** Whether the line is in a tunnel there. */ tunnel?(s: number): boolean;
   groundAt(s: number, d: number): number;
   quality: Quality;
 }

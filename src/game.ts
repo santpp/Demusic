@@ -1,3 +1,4 @@
+import { Gi } from './world/gi';
 import { loadScreens } from './world/screens';
 import * as THREE from 'three';
 import { ATOCHA, Atocha, shade } from './world/atocha';
@@ -51,7 +52,7 @@ export class Game {
       const band = new Map<string, [number, number][]>(), B = Tile.BAND, seen = new Set<string>(); for (let i = 0; i < n; i += 2) { if (this.route.tunnel(i * this.route.length / (n - 1))) continue; const cx = Math.floor(this.route.X[i] / B), cy = Math.floor(-this.route.Z[i] / B); for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) { const X = cx + u, Y = cy + v, k = `${X},${Y}`; if (seen.has(k)) continue; seen.add(k); const T = `${X >> 4},${Y >> 4}`, l = band.get(T), c: [number, number] = [(X & 15) * B, (Y & 15) * B]; if (l) l.push(c); else band.set(T, [c]); } } Tile.band = (x, y) => band.get(`${x / 512},${y / 512}`) ?? [];
       Tile.clearFn = (x, z) => !grid.has(`${Math.round(x / 6)},${Math.round(z / 6)}`); const p = this.route.at(this.sim.s), f = this.route.frame(this.sim.s); this.rebase(p); { const r = this.route, H = r.stations.map(st => { const l = st.plats.length ? Math.max(...st.plats.map(q => q[1])) : st.s, a = st.plats.length ? Math.min(...st.plats.map(q => q[0])) : st.s, c = r.at((a + l) / 2); return [c.x, c.z, (l - a) / 2]; }); await this.terrain.span((x, z) => H.some(h => Math.hypot(h[0] - x, h[1] - z) < h[2])); } await this.terrain.update(p.x, p.z, f.t.x, f.t.z, true); }
     else this.rebase(this.route.at(this.sim.s));
-    progress(.7, 'Placing stations'); await tick(); this.rail = new Railway(this.route, this.terrain, this.quality, this.sim); this.rail.rebase(this.origin); this.rail.upload = t => this.renderer.initTexture(t); this.scene.add(this.rail.group); this.rail.update(this.sim.s, true);
+    progress(.7, 'Placing stations'); await tick(); this.rail = new Railway(this.route, this.terrain, this.quality, this.sim); if (this.quality !== 'low') this.gi = new Gi(this.quality === 'high' ? 64 : 40); this.rail.rebase(this.origin); this.rail.upload = t => this.renderer.initTexture(t); this.scene.add(this.rail.group); this.rail.update(this.sim.s, true);
     this.traffic = await Traffic.make(this.route, this.rail, this.quality, o.train, { double: !!o.double, weekend: !!o.weekend }); this.traffic.rebase(this.origin); this.scene.add(this.traffic.group);
     this.mirrors = Mirrors.make(this.model, o.train, this.quality);
     this.arc = new Arc(o.train); this.model.cars[this.arc.car].group.add(this.arc.group);
@@ -89,7 +90,7 @@ export class Game {
       this.motion.update(d, { s: sim.s, v: sim.v, accel: sim.accel, power: Math.abs(sim.effort), bend: (a.z * b.x - a.x * b.z) / 24 * -1, passing: (this.traffic?.passing ?? 0) > .25, metro: r.metro }); this.arc?.update(d, { v: sim.v, effort: sim.effort, contact: y.live, rain: this.sky.rain * (1 - this.under) }); if (this.terrain && !this.paused && feel.motion) this.terrain.mat.wind.value += dt * (1 + this.sky.rain);
       const n = Math.abs(sim.lever) < .5 ? 0 : Math.sign(sim.lever); if (n !== this.notch) { this.notch = n; if (!sim.auto && !this.paused) haptics.tick(n === 0 ? 22 : 10); }
     } this.press.update(dt, this.camera);
-    this.rail.tick(dt, { clock: this.clock, night: dark, open: Math.max(...sim.doors), s: sim.s }); this.view(dt); this.rain?.update(this.paused ? 0 : dt, this.camera.position, f.t.clone().multiplyScalar(this.cam === 2 ? 0 : sim.v * y.way), 1 - this.under);
+    this.rail.tick(dt, { clock: this.clock, night: dark, open: Math.max(...sim.doors), s: sim.s }); this.gi?.update(this.rail.lightAt(sim.s), () => this.sky.light(), dt); this.view(dt); this.rain?.update(this.paused ? 0 : dt, this.camera.position, f.t.clone().multiplyScalar(this.cam === 2 ? 0 : sim.v * y.way), 1 - this.under);
     for (const k of sim.asfa.sounds.splice(0)) this.audio?.asfa(k);
     if ((y.asfaAlert || y.vigilanceAlert) && this.t > this.alertAt) { this.alertAt = this.t + .4; this.audio?.alert(); haptics.alarm(); }
     const cr = 1 - Math.min(1, r.frame(sim.s).t.dot(r.frame(Math.min(r.length, sim.s + 40)).t)); this.audio?.systems(y, { emergency: sim.emergency, braking: sim.effort < -.05 || (sim.v < .05 && !(sim.effort > 0)), live: y.live, aspect: this.state(dark).aspect }); this.audio?.update(dt, { view: this.cam, dist: this.cam === 2 ? this.camera.position.distanceTo(f.p) : 6, bend: Math.min(250, 40 * sim.v * sim.v * cr * 2 / 40 * 10), v: sim.v, effort: sim.effort, accel: sim.accel, s: sim.s, tunnel: this.under, inside: this.cam === 0 || this.cam === 3, doorOpen: Math.max(...sim.doors), curve: Math.sqrt(cr) * 3, paused: this.paused, live: y.live, climate: y.climate, compressor: y.compressorRunning, rain: this.sky.rain * (1 - this.under) });
@@ -171,5 +172,6 @@ export class Game {
     if (this.terrain) { const H = this.terrain.mat.hall.value, o = this.origin; H.set(ATOCHA.x - o.x, ATOCHA.y - o.y, ATOCHA.z - o.z, this.aveOn ? 1 : 0); }
     this.ave?.update(this.paused ? 0 : dt, this.sim.time, this.origin, this.sky.night, this.under * shade(head.x, head.z), d);
   }
-  dispose() { this.mirrors?.dispose(); this.ave?.dispose(); this.aveOn = false; cancelAnimationFrame(this.raf); haptics.stop(); this.arc?.dispose(); removeEventListener('resize', this.resize); this.audio?.dispose(); this.rail?.dispose(); this.terrain?.dispose(); this.marks?.dispose(); this.model?.dispose(); this.traffic?.dispose(); this.sky?.dispose(); this.post?.dispose(); this.rain?.dispose(); this.renderer.dispose(); }
+  /** Light bounced around inside the stations; not on the lowest quality. */ gi?: Gi;
+  dispose() { this.gi?.dispose(); this.mirrors?.dispose(); this.ave?.dispose(); this.aveOn = false; cancelAnimationFrame(this.raf); haptics.stop(); this.arc?.dispose(); removeEventListener('resize', this.resize); this.audio?.dispose(); this.rail?.dispose(); this.terrain?.dispose(); this.marks?.dispose(); this.model?.dispose(); this.traffic?.dispose(); this.sky?.dispose(); this.post?.dispose(); this.rain?.dispose(); this.renderer.dispose(); }
 }

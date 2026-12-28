@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Light } from './gi.bake';
 // Sunlight that only grazes a wall fades out, or its own shadow would draw stripes on it.
 THREE.ShaderChunk.lights_physical_pars_fragment = THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL *= smoothstep( .01, .2, dotNL );');
 
@@ -23,10 +24,16 @@ export class Sky {
     const day = sm(el, -.08, .22), low = sm(el, -.12, .02) * (1 - sm(el, .08, .4)); this.night = 1 - sm(el, -.07, .07); const u = this.mat.uniforms;
     u.top.value.setRGB(lerp(.004, .09, day), lerp(.007, .24, day), lerp(.02, .62, day)); this.hz.setRGB(lerp(.02, .56, day) + low * .38, lerp(.024, .7, day) + low * .12, lerp(.04, .86, day) - low * .1); u.hor.value.copy(this.hz); u.glow.value.setRGB(1 * (low + day * .5), .5 * low + .45 * day, .2 * low + .32 * day); u.night.value = this.night; u.under.value = mouth;
     const w = this.rain; if (w) { const g = lerp(.02, .4, day); this.hz.lerp(new THREE.Color(g, g * 1.04, g * 1.1), w * .9); u.hor.value.copy(this.hz); u.top.value.lerp(new THREE.Color(g * .62, g * .67, g * .74), w * .93); u.glow.value.multiplyScalar(1 - w * .92); }
-    u.cover.value = w; const out = 1 - under; this.sun.color.setRGB(1, lerp(.55, .95, sm(el, 0, .35)), lerp(.25, .86, sm(el, 0, .4))); this.sun.intensity = (1 - w * .9) * 3.4 * sm(el, -.02, .16) * out; this.hemi.intensity = (lerp(.42, 1.05, day) * out + .22 * under); this.hemi.color.copy(this.hz).lerp(new THREE.Color(.97, .93, .87), .62).lerp(new THREE.Color(1, .82, .62), under); this.scene.environmentIntensity = lerp(.3, .6, day) * out + .09 * under;
+    u.cover.value = w; const out = 1 - under; this.outH = lerp(.42, 1.05, day); this.outE = lerp(.3, .6, day); this.outS = (1 - w * .9) * 3.4 * sm(el, -.02, .16); this.sun.color.setRGB(1, lerp(.55, .95, sm(el, 0, .35)), lerp(.25, .86, sm(el, 0, .4))); this.sun.intensity = (1 - w * .9) * 3.4 * sm(el, -.02, .16) * out; this.hemi.intensity = (lerp(.42, 1.05, day) * out + .22 * under); this.hemi.color.copy(this.hz).lerp(new THREE.Color(.97, .93, .87), .62).lerp(new THREE.Color(1, .82, .62), under); this.scene.environmentIntensity = lerp(.3, .6, day) * out + .09 * under;
     this.fog.color.copy(this.hz).multiplyScalar(out * .92); this.fog.near = lerp(lerp(260, 40, w), 30, under); this.fog.far = lerp(lerp(19000, 2600, w), 900, sm(under, .5, 1)); if (under < .5 && this.night > .5) this.fog.far = 7000;
     if (el > .02) this.sun.position.copy(this.dir); else this.sun.position.set(0, 1, 0); this.sun.visible = this.sun.intensity > .01;
     if (Math.abs(sec - this.envT) > 900) { this.envT = sec; const s = new THREE.Scene(), d = this.dome.clone(); const m = this.mat.clone(); m.uniforms.under.value = 0; m.vertexShader = 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'; d.material = m; d.scale.setScalar(50); const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, .27, .22).multiplyScalar(lerp(.05, 1, day)) })); g.rotation.x = -Math.PI / 2; g.position.y = -2; s.add(d, g); const tm = this.r.toneMapping; this.r.toneMapping = THREE.NoToneMapping; const e = this.pm.fromScene(s, .02, .1, 100); this.r.toneMapping = tm; this.env?.dispose(); this.env = e; this.scene.environment = e.texture; m.dispose(); g.geometry.dispose(); }
   }
+  /** What the open sky sends down, whether or not the train is in a tunnel: for the light worked out in the stations. */
+  light(): Light {
+    const u = this.mat.uniforms, h = this.outH, e = this.outE, c = this.hz, w = [.97, .93, .87], v = (x: THREE.Color, i: number) => (i ? i > 1 ? x.b : x.g : x.r), k = [0, 1, 2], sun = this.sun.color, tint = k.map(i => (v(c, i) * .38 + w[i] * .62) * h / Math.PI), T = u.top.value as THREE.Color, G = [.27, .21, .13], g = [.3, .27, .22];
+    return { top: k.map(i => tint[i] + v(T, i) * e), hor: k.map(i => tint[i] + v(c, i) * e), low: k.map(i => G[i] * (h + v(sun, i) * this.outS * Math.max(0, this.dir.y)) / Math.PI + g[i] * e * (1 - this.night)), sun: k.map(i => v(sun, i) * this.outS), dir: [this.dir.x, this.dir.y, this.dir.z], night: this.night };
+  }
+  private outH = 0; private outE = 0; private outS = 0;
   dispose() { this.env?.dispose(); this.pm.dispose(); this.mat.dispose(); this.dome.geometry.dispose(); void this.q; }
 }

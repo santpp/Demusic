@@ -99,7 +99,7 @@ export class Railway {
   private addStation(i: number) {
     const st = this.route.stations[i], o = this.route.at(st.s), base = this.route;
     if (st.name === 'Aravaca' && this.terrain && !this.ml2) { const t = this.terrain; this.ml2 = new Ml2(this.q, o.y - ML2_AT.rail, (x, z) => { const h = t.height(x, z); return h === null ? null : h; }); this.ml2.rebase(this.origin); this.group.add(this.ml2.group); }
-    const m = buildStation({ station: st, line: base.line, route: base.d.id as RouteId, index: i, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, rush: this.sim.rush, stop: this.sim.stops[i].stop, frame: s => base.frame(s, o), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } });
+    const m = buildStation({ station: st, line: base.line, route: base.d.id as RouteId, index: i, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, rush: this.sim.rush, stop: this.sim.stops[i].stop, frame: s => base.frame(s, o), tunnel: s => !!base.tunnel(Math.max(0, Math.min(base.length, s))), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } });
     m.group.position.subVectors(o, this.origin); this.group.add(m.group); m.group.traverse(x => { if (x instanceof THREE.Mesh) for (const k of Array.isArray(x.material) ? x.material : [x.material]) for (const n of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'] as const) { const t = (k as THREE.MeshStandardMaterial)[n]; if (t?.image) this.cold.add(t); } }); this.stations.set(i, { m, o, pave: this.plan(m) });
   }
   /** Pictures not yet on the graphics card; one goes over per frame, before the station comes into view. */
@@ -110,6 +110,8 @@ export class Railway {
     const P = m.group.userData.floors as [number, number][][] | undefined; if (!P?.length || !this.terrain) return; let w = 0; for (const p of P) for (const [x, z] of p) w = Math.max(w, Math.abs(x) * 2 + 4, Math.abs(z) * 2 + 4); const n = this.q === 'low' ? 512 : 1024, k = n / w, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.fillStyle = '#fff';
     for (const p of P) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * k + n / 2, z * k + n / 2) : g.moveTo(x * k + n / 2, z * k + n / 2))); g.fill(); } const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return { t, w };
   }
+  /** The station the train is in or about to reach, for its light. */
+  lightAt(s: number) { let g: THREE.Group | null = null, d = 600; for (const [i, x] of this.stations) { const z = Math.abs(this.route.stations[i].s - s - 150); if (z < d) { d = z; g = x.m.group; } } return g; }
   tick(dt: number, o: { clock: string; night: number; open: number; s: number }) {
     if (this.ml2) this.ml2.tick(this.sim.time, o.night, this.route.at(o.s));
     if (this.throat) { const a = this.chm(o.s); this.throat.tick(o.night, a === a ? a : null); } if (this.fan) { const p = this.route.at(o.s); this.fan.tick(p.x, p.z); }

@@ -77,15 +77,15 @@ function drawAds(g: Ctx) {
 }
 
 export interface Uniforms { uNight: { value: number }; uTime: { value: number } }
-const LIT_V = 'attribute float lit; varying float vLit;', LIT_F = 'varying float vLit; uniform float uNight;';
+const LIT_V = 'attribute float lit; varying float vLit; varying float vOwn;', LIT_F = 'varying float vLit; varying float vOwn; uniform float uNight;';
 /** Baked light: attribute lit > 0 glows at night, lit < 0 is an indoor surface lit all day and shielded from the sun. */
 export function bake<M extends THREE.Material>(m: M, u: Uniforms, extra?: (s: THREE.WebGLProgramParametersWithUniforms) => void, key = ''): M {
   m.onBeforeCompile = s => {
     s.uniforms.uNight = u.uNight; s.uniforms.uTime = u.uTime;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LIT_V}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=lit;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LIT_V}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=lit;vOwn=step(8.,abs(lit));vLit-=sign(vLit)*8.*vOwn;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIT_F}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*(vLit<0.?-vLit:vLit*uNight);')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(vLit<0.){reflectedLight.directDiffuse*=0.;reflectedLight.directSpecular*=.0;reflectedLight.indirectDiffuse*=.25;reflectedLight.indirectSpecular*=.45;}');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(vLit<0.){reflectedLight.directDiffuse*=0.;reflectedLight.directSpecular*=.0;reflectedLight.indirectDiffuse*=mix(.25,1.-vOwn*.75,giW);reflectedLight.indirectSpecular*=mix(.45,1.,giW);}\ntotalEmissiveRadiance=max(totalEmissiveRadiance-diffuseColor.rgb*(vLit<0.?-vLit:vLit*uNight)*giW*(vLit<0.?.75:1.)*(1.-vOwn),0.);');
     extra?.(s);
   };
   m.customProgramCacheKey = () => 'cerc-bake' + key; return m;

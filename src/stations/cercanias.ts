@@ -13,6 +13,7 @@ import { pioCut, pioRoute, pioVia } from '../world/paseorey';
 import { BESPOKE, overBuilding, roadBridge } from './cercanias/bespoke';
 import { Crowd } from './cercanias/people';
 import { Standing } from '../trains/standing';
+import { giSite } from './cercanias/gisite';
 
 /** Areas the station's own buildings occupy, [s0, s1, d0, d1] in route metres: keep generic scenery out of them. */
 export function cercaniasClear(name: string, route: string, s: number): [number, number, number, number][] {
@@ -79,6 +80,7 @@ export function buildCercaniasStation(c: StationCtx): StationModel {
   const roofed = ug && b.inside ? (a: number) => b.inside!(a, 2) : ug, crowd = new Crowd(sp, spots, u, r, q, roofed), folk = e.folk?.length ? new Crowd(sp, e.folk, u, r, Math.min(q, 1), roofed) : null; for (const w of [crowd, folk]) if (w) { group.add(...w.meshes, ...w.blobs); if (ug) w.meshes.forEach(m => (m.castShadow = false)); }
   if (!ug) group.userData.floors = e.floors.map(f => { const o = [0, 0, 0, 0, 0], P: [number, number][] = [], n = Math.max(1, Math.ceil((f.a1 - f.a0) / 2)); for (const [g, dir] of [[f.lo, 1], [f.hi, -1]] as const) for (let i = 0; i <= n; i++) { const a = dir > 0 ? f.a0 + (f.a1 - f.a0) * i / n : f.a1 - (f.a1 - f.a0) * i / n; sp.at(g(a), 0, a, o); P.push([o[0], o[2]]); } return P; });
   if (st.name === 'Príncipe Pío') group.userData.floors.push(pioCut(c.route));
+  group.userData.gi = giSite(e, sp, !['recoletos', 'nm'].includes(cfg.bespoke ?? ''));
   group.userData.clear = cercaniasClear(st.name, c.route, S); group.userData.stats = { tris: b.tris(), people: spots.length + (e.folk?.length ?? 0) };
   return {
     group, shell: e.shell ? [S + e.shell[0], S + e.shell[1]] : null,
