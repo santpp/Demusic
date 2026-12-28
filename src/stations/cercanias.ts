@@ -1,8 +1,9 @@
+import { fine } from '../world/texq';
 import { codeOf, platOf } from '../world/screens';
 import * as THREE from 'three';
 import type { PlatformRect, StationCtx, StationModel } from '../types';
 import { Builder, Space, rng } from './cercanias/geo';
-import { type Uniforms, bake, makeMaterials, setRes } from './cercanias/tex';
+import { type Uniforms, bake, lazily, makeMaterials, setRes } from './cercanias/tex';
 import { Board, signAtlas, U } from './cercanias/signs';
 import { cachedTracks, buildSlab, layout, type Plat } from './cercanias/platforms';
 import { Tf, cfgFor } from './cercanias/config';
@@ -43,48 +44,82 @@ function entrance(e: Env, a: [number, number], d: [number, number], h: number) {
   signBox(b, wall + f * .28, Math.min(h - .3, g + 3.5), m, w, w * .265, right ? 'R' : 'L', U.facade, { lit: .9 });
   const D = wall + f * 4.6, A = m + w / 2 + 2.2, y = e.ground(D, A); b.box('paint', D, y - .3, A, .5, .5, 1.3, { col: C.dark }); b.box('paint', D, y + .2, A, .3, 3.9, 1.06, { col: [.9, .032, .05], lit: .25 }); for (const s of ['L', 'R'] as const) b.panel('sign', D + (s === 'R' ? .156 : -.156), y + 3.5, A, .98, .98, s, { uv: U.mark, lit: 1 }), b.panel('sign', D + (s === 'R' ? .156 : -.156), y + 1.5, A, .84, 1.29, s, { uv: U.zone, lit: .8 });
 }
-export function buildCercaniasStation(c: StationCtx): StationModel {
-  const q = c.quality === 'high' ? 2 : c.quality === 'medium' ? 1 : 0, st = c.station, cfg = cfgFor(st.name), tf = new Tf(st.name, c.route), S = st.s, r = rng(st.name.length * 977 + c.index * 31), h = cfg.h ?? .68; setRes(q > 1 ? 2 : 1);
+/** A station, built in small steps so that the picture never waits for it. */
+export function* stationSteps(c: StationCtx): Generator<void, StationModel> {
+  const q = c.quality === 'high' ? 2 : c.quality === 'medium' ? 1 : 0, st = c.station, cfg = cfgFor(st.name), tf = new Tf(st.name, c.route), S = st.s, r = rng(st.name.length * 977 + c.index * 31), h = cfg.h ?? .68; setRes(fine(2, 1, 1));
+  yield;
   const sp = new Space(c), b = new Builder(sp, q), tr = cachedTracks(c), ug = !!cfg.bespoke && ['atocha', 'recoletos', 'nm', 'asamblea', 'piramides'].includes(cfg.bespoke);
+  yield;
   const rects = st.plats.map(p => [p[0] - S, p[1] - S, p[2], p[3]] as PlatformRect), add = (a: [number, number], d: [number, number]) => { const m = (d[0] + d[1]) / 2; if (Math.abs(m) < 64 && !rects.some(p => Math.min(p[1], a[1]) - Math.max(p[0], a[0]) > 20 && m > p[2] - 1.2 && m < p[3] + 1.2)) rects.push([a[0], a[1], d[0], d[1]]); };
+  yield;
   for (const x of cfg.extra ?? []) add(tf.ra([x[0], x[1]]), tf.rd([x[2], x[3]]));
+  yield;
   if (cfg.infer) { const T = tr(0), [lo, hi] = tf.rd(cfg.infer), m = st.plats[0]; for (let i = 0; i + 1 < T.length; i++) { const g = T[i + 1] - T[i]; if (g > 9 && g < 17 && T[i] > lo - 1 && T[i + 1] < hi + 1) add([m[0] - S, m[1] - S], [T[i] + 1.65, T[i + 1] - 1.65]); } }
+  yield;
   const plats = layout(rects, tr, h, a => sp.bend(a)), e: Env = { b, c, cfg, tf, plats, tr, q, r, ug, ground: (d, a) => { const g = c.groundAt(S + a, d); return Number.isFinite(g) ? Math.max(-7, g) : -.9; }, yard: [], covers: [], clear: [], solid: [], floors: [], shell: null, via: Number(platOf(codeOf(c.route, c.index), c.line.replace('-', ''), codeOf(c.route, c.index + 1))) || 0, benches: [], wall: [] };
+  yield;
   b.indoor = ug; const near = (d: number, a: number, tol = 2.6): Plat | undefined => { let best: Plat | undefined, bd = tol; for (const p of plats) { if (a < p.a0 - 2 || a > p.a1 + 2) continue; const x = Math.max(p.L(a) - d, d - p.R(a), 0); if (x < bd) { bd = x; best = p; } } return best; };
   // structure first, so that its lamps light everything built later
-  if (!ug) b.ambient = .16; if (cfg.bespoke) BESPOKE[cfg.bespoke](e); if (!ug) b.ambient = .16;
+  yield;
+  if (!ug) b.ambient = .16; if (cfg.bespoke) { const g = BESPOKE[cfg.bespoke](e); if (g) yield* g; } if (!ug) b.ambient = .16;
+  yield;
   for (const x of cfg.canopies ?? []) { const [a0, a1] = tf.ra(x.a), p = near(tf.d(x.d), (a0 + a1) / 2); if (!p) continue; const s = CANOPY[x.s], up = (v: [number, number, number][]) => v.map(k => [k[0], k[1] + (x.lift ?? 0), k[2] + (x.lift ?? 0)] as [number, number, number]), z = x.lift ? { ...s, prof: up(s.prof), side: s.side && up(s.side) } : s; canopy(b, p, a0, a1, z, q); const lo = Math.min(...(p.island || !z.side ? z.prof : z.side).map(k => k[2])); e.covers.push({ p, a0: Math.max(a0, p.a0 + 1), a1: Math.min(a1, p.a1 - 1), y: lo + h - .68 }); }
+  yield;
   for (const x of cfg.over ?? []) { overBuilding(e, x); b.ambient = .16; }
+  yield;
   setFine(b, true);
+  yield;
   for (const x of cfg.bldgs ?? []) { // straight buildings, turned to the track beside them; those on a platform have their floor level with it
     const a = tf.ra(x.a), d = tf.rd(x.d), m = (a[0] + a[1]) / 2, right = d[0] + d[1] > 0, side = right ? d[0] : d[1], on = plats.filter(p => Math.min(p.a1, a[1]) - Math.max(p.a0, a[0]) > 4 && Math.min(Math.abs(p.L(m) - side), Math.abs(p.R(m) - side)) < 5);
     sp.rigid(m, () => { building(b, { ...x, a, d, ...(on.length ? { y0: h, h: x.h + .3 } : {}) }); if (on.length) plinth(e, a, d, h, right ? 1 : -1); if (x.sign) entrance(e, a, d, x.h); });
     e.solid.push({ a0: a[0], a1: a[1], d0: d[0], d1: d[1], at: m }); if (x.sign) for (const p of on) e.wall.push({ p, a: m, w: 6.4 });
   }
+  yield;
   for (const x of cfg.road ?? []) roadBridge(e, tf.a(x.a), x.w);
+  yield;
   for (const x of cfg.bridge ?? []) {
     const a = tf.a(x.a), T = tr(a), L = plats.filter(p => a > p.a0 + 4 && a < p.a1 - 4 && p.w > 2).map(p => { const f = p.f, inn = p.island || p.w > 3.7; return { p, h: p.h, d: p.island ? p.mid(a) : inn ? p.line(a) + f * .62 : p.line(a) - f * 1.6 }; }); if (!L.length) continue;
     const away = (a > 0 ? 1 : -1) as 1 | -1, k = footbridge(b, a, L, tf.rd(x.ext), x.style, x.col, T, x.lifts, x.out ? away : undefined); for (const l of L) l.p.busy.push({ a0: k.a0, a1: k.a1, d0: l.d - 1.1, d1: l.d + 1.1 });
   }
+  yield;
   for (const x of cfg.sub ?? []) for (const p of plats) { const len = 5.2, a = tf.a(x.a); if (p.w < 3.6 || a - len / 2 < p.a0 + 2 || a + len / 2 > p.a1 - 2 || Math.abs(p.mid(a)) > 30) continue; const w = 1.7, dir = (x.dir * tf.s) as 1 | -1, d = p.island ? p.mid(a) : p.f < 0 ? Math.min(p.R(a) - .3 - w / 2, p.L(a) + 6) : Math.max(p.L(a) + .3 + w / 2, p.R(a) - 6), H = { a0: a - len / 2, a1: a + len / 2, d0: d - w / 2, d1: d + w / 2 }; if (p.busy.some(o => o.a1 > H.a0 - .2 && o.a0 < H.a1 + .2 && o.d1 > H.d0 && o.d0 < H.d1)) { const s = 3.4; H.a0 += s; H.a1 += s; } p.holes.push(H); subway(b, p, d, H.a0, H.a1, dir, w, !e.covers.some(v => v.p === p && a > v.a0 && a < v.a1), cfg.accent); }
+  yield;
   for (const x of cfg.shelters ?? []) { const p = near(tf.d(x.d), tf.a(x.a)); if (p) shelter(b, p, tf.a(x.a), 4.2, cfg.accent); }
+  yield;
   if (st.name.startsWith('Alcalá') && tf.s < 0) b.add('paint', K.buffer, 0, 0, 56, {});
+  yield;
   for (const p of plats) lampPosts(e, p);
+  yield;
   if (!ug) for (const p of plats) e.floors.push({ a0: p.a0 + .1, a1: p.a1 - .1, lo: a => p.L(a) + (p.snapL ? .3 : -.05), hi: a => p.R(a) - (p.snapR ? .3 : -.05) });
-  for (const p of plats) buildSlab(b, p, { ramp: !ug, pave: ug ? 'gran' : 'pave', tint: cfg.pave ?? [.755, .72, .655] }, e.ground);
-  plats.forEach((p, i) => furnish(e, p, i)); const spots = [...crowdSpots(e), ...seated(e, q > 1 ? 11 : q ? 7 : 3), ...arrivals(e, Math.round((q > 1 ? 26 : q ? 16 : 7) * (.3 + (c.rush ?? .6))))];
-  const u: Uniforms = { uNight: { value: 0 }, uTime: { value: 0 } }, atlas = signAtlas(c, cfg.lines, q > 1 ? 2 : q ? 1 : .5), own = [...tr(0)].sort((x, y) => x - y), board = new Board(c, q > 1 ? 1.5 : 1, String(e.num ? pioVia(-tf.s * tf.d(0)) : viaNo(own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0), own, tf.s, e.via))), mats = makeMaterials(u, atlas, board.tex, q > 1), gapTex = b.parts.has('gap') ? gapTexture() : null, gapMat = gapTex && bake(new THREE.MeshStandardMaterial({ map: gapTex, vertexColors: true, roughness: .5 }), u), group = new THREE.Group(); group.name = st.name;
+  yield;
+  for (const p of plats) { buildSlab(b, p, { ramp: !ug, pave: ug ? 'gran' : 'pave', tint: cfg.pave ?? [.755, .72, .655] }, e.ground); yield; }
+  yield;
+  for (let i = 0; i < plats.length; i++) { furnish(e, plats[i], i); yield; }
+  const spots = [...crowdSpots(e), ...seated(e, q > 1 ? 11 : q ? 7 : 3), ...arrivals(e, Math.round((q > 1 ? 26 : q ? 16 : 7) * (.3 + (c.rush ?? .6))))];
+  yield;
+  const u: Uniforms = { uNight: { value: 0 }, uTime: { value: 0 } }, atlas = lazily(() => signAtlas(c, cfg.lines, 2)), own = [...tr(0)].sort((x, y) => x - y), board = new Board(c, 1.5, String(e.num ? pioVia(-tf.s * tf.d(0)) : viaNo(own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0), own, tf.s, e.via))), mats = lazily(() => makeMaterials(u, atlas, board.tex, q > 1)), gapTex = b.parts.has('gap') ? gapTexture() : null, gapMat = gapTex && bake(new THREE.MeshStandardMaterial({ map: gapTex, vertexColors: true, roughness: .5 }), u), group = new THREE.Group(); group.name = st.name;
+  yield;
   if (st.name === 'Méndez Álvaro') { const L = cfg.lines.map(l => l.replace('-', '')); board['all'] = board['all'].filter(d => L.includes(d.line)); board['last'] = ''; } // the C-5 stops at its own platforms below
-  const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap', 'vfl', 'vsg']); const own2 = e.own?.(u) ?? {}; for (const m of b.meshes(k => (k === 'gap' ? gapMat : own2[k] ?? mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
+  yield;
+  const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap', 'vfl', 'vsg']); yield; const own2 = lazily(() => e.own?.(u)) ?? {}; yield; for (const m of yield* b.meshes(k => (k === 'gap' ? gapMat : own2[k] ?? mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
+  yield;
   const yard = e.yard.length ? new Standing(e.yard, sp, c.quality, u.uNight) : null; if (yard) group.add(yard.group);
+  yield;
   const roofed = ug && b.inside ? (a: number) => b.inside!(a, 2) : ug, crowd = new Crowd(sp, spots, u, r, q, roofed), folk = e.folk?.length ? new Crowd(sp, e.folk, u, r, Math.min(q, 1), roofed) : null; for (const w of [crowd, folk]) if (w) { group.add(...w.meshes, ...w.blobs); if (ug) w.meshes.forEach(m => (m.castShadow = false)); }
+  yield;
   if (!ug) group.userData.floors = e.floors.map(f => { const o = [0, 0, 0, 0, 0], P: [number, number][] = [], n = Math.max(1, Math.ceil((f.a1 - f.a0) / 2)); for (const [g, dir] of [[f.lo, 1], [f.hi, -1]] as const) for (let i = 0; i <= n; i++) { const a = dir > 0 ? f.a0 + (f.a1 - f.a0) * i / n : f.a1 - (f.a1 - f.a0) * i / n; sp.at(g(a), 0, a, o); P.push([o[0], o[2]]); } return P; });
+  yield;
   if (st.name === 'Príncipe Pío') group.userData.floors.push(pioCut(c.route));
+  yield;
   group.userData.gi = giSite(e, sp, !['recoletos', 'nm'].includes(cfg.bespoke ?? ''));
+  yield;
   group.userData.clear = cercaniasClear(st.name, c.route, S); group.userData.stats = { tris: b.tris(), people: spots.length + (e.folk?.length ?? 0) };
+  yield;
   return {
     group, shell: e.shell ? [S + e.shell[0], S + e.shell[1]] : null,
-    update(dt, o) { u.uTime.value = (u.uTime.value + dt) % 3600; u.uNight.value = o.night; yard?.update(); board.set(o.clock, o.eta); const away = Math.abs(o.trainS - S) > 260, doors = o.doors?.map(s => s - S) ?? []; crowd.update(dt, o.open, away, r, doors); folk?.update(dt, o.open, away, r, []); },
+    update(dt, o) { u.uTime.value = (u.uTime.value + dt) % 3600; u.uNight.value = o.night; yard?.update(); const away = Math.abs(o.trainS - S) > 260; if (Math.abs(o.trainS - S) < 800) board.set(o.clock, o.eta); const doors = o.doors?.map(s => s - S) ?? []; crowd.update(dt, o.open, away, r, doors); folk?.update(dt, o.open, away, r, []); },
     dispose() { yard?.dispose(); for (const m of group.children) (m as THREE.Mesh).geometry?.dispose(); crowd.dispose(); folk?.dispose(); mats.dispose(); atlas.dispose(); board.tex.dispose(); gapTex?.dispose(); gapMat?.dispose(); for (const m of Object.values(own2)) m.dispose(); group.clear(); },
   };
 }
+
+export function buildCercaniasStation(c: StationCtx): StationModel { const g = stationSteps(c); let s = g.next(); while (!s.done) s = g.next(); return s.value; }

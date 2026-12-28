@@ -42,6 +42,7 @@ export class Post {
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   /** The world's origin moved by `d`: keep the memory of the last picture in step. */
   shift(d: THREE.Vector3) { const T = new THREE.Matrix4().makeTranslation(d.x, d.y, d.z); this.vp.multiply(T); this.carWas.premultiply(T.makeTranslation(-d.x, -d.y, -d.z)); }
+  get target() { return this.main; }
   /** Forget the last picture, after a jump. */
   cut() { this.fresh = true; }
   /** `car`: the leading car and the length of the train behind it. */

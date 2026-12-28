@@ -46,26 +46,40 @@ const atlas = (clear: boolean) => () => canvasTex(2048, 1024, g => {
 /** Ticket gate in brushed steel with its raised reader and glass leaf. */
 const gateT = merge([{ t: bevT(.26, .8, 1.7, .03), c: STEEL }, { t: bevT(.27, .24, .62, .06), y: .8, z: -.5, c: rgb(0xa3a9ac) }, { t: bevT(.2, .02, .3, .005), y: 1.035, z: -.56, c: DARK }, { t: bevT(.262, .03, .8, .004), y: .5, z: .1, c: DARK }, { t: bevT(.262, .03, .5, .004), y: .16, z: -.4, c: DARK }, { t: bevT(.08, .08, .012, .02), y: .72, z: -.855, c: RED }, { t: bevT(.25, .09, .9, .03), y: .8, z: .38, c: rgb(0xc3c8ca) }]), drumT = latheT([[0, .001], [.17, 0], [.17, .4], [0, .401]], 18), binT = latheT([[.19, 0], [.2, .03], [.2, .86], [.17, .9], [.1, .9], [.1, .7], [0, .7]], 18), globeT = latheT([[0, 0], [.13, .03], [.2, .14], [.18, .28], [.1, .36], [.13, .4], [.13, .5], [0, .5]], 16);
 
-export function recoletos(e: Env) {
+export function* recoletos(e: Env): Generator<void, void> {
   const { b, q, tf } = e, w = west(e), s = tf.s, low = q < 1; b.ambient = .16; e.shell = tf.ra([-END, END]);
+  yield;
   e.own = u => { const M = (map: THREE.Texture, roughness: number, metalness = 0, o: THREE.MeshStandardMaterialParameters = {}) => bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness, metalness, ...o }), u); return { rvt: M(lining(), .7, .1), rdu: M(spiral(), .32, .5), rbr: M(bricks(), .6), gran: M(planks(), .42), edge: M(nosing(), .6), rms: M(atlas(false)(), .35), rmt: M(atlas(true)(), .5, 0, { transparent: true, alphaTest: .3, side: THREE.DoubleSide }) }; };
+  yield;
   const uv = ([a, c, d, f]: R4): R4 => [a + .0015, c + .003, d - .0015, f - .003];
+  yield;
   const Q = (m: string, [A, B, D, E]: P3[], n: P3, o: Opt) => { const u = [B[0] - A[0], B[1] - A[1], A[2] - B[2]], v = [E[0] - A[0], E[1] - A[1], A[2] - E[2]], N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], z = o.uv; if (N[0] * n[0] + N[1] * n[1] - N[2] * n[2] >= 0) w.quad(m, A, B, D, E, o); else w.quad(m, B, A, E, D, z ? { ...o, uv: [z[2], z[1], z[0], z[3]] } : o); };
   // platforms reach the walls on both sides
+  yield;
   for (const p of e.plats) { const right = p.mid(0) > tf.d(MID) ? 1 : -1, x = right > 0 ? Math.max(tf.d(WL), tf.d(WR)) : Math.min(tf.d(WL), tf.d(WR)); if (right > 0) p.R = () => x; else p.L = () => x; p.mid = a => (p.L(a) + p.R(a)) / 2; p.line = () => x - right * .5; p.w = p.R(0) - p.L(0); }
+  yield;
   const sides = [[WR, 1, 1.65, 0], [WL, -1, -6.1, -4.45]] as [number, number, number, number][];
   // ---- light: tubes on a tray above both edges, a glow under the vault
+  yield;
   for (const [, o, ed] of sides) { const d = ed + o * .9, [x, z] = tf.ra([-END + 8, END - 8]); lightLine(b, () => tf.d(d), 4.3, x, z, .13, 2, [1.45, .22]); w.span('paint', [d - .1, d + .1], [4.32, 4.42], [-END + 8, END - 8], DARK); b.addLamp({ d: tf.d(ed + o * 3.6), y: 3.6, a0: x, a1: z, i: 1 }); if (q) for (let a = -END + 9; a < END - 8; a += q > 1 ? 3.34 : 6.68) w.box('paint', d, 4.42, a, .035, vy(d) - 4.4, .035, DARK); }
+  yield;
   { const [x, z] = tf.ra([-END, END]); b.addLamp({ d: tf.d(MID), y: 6, a0: x, a1: z, i: .55 }); }
   // ---- vault, with its black slots, crown gaps and baffles
+  yield;
   { const [a0, a1] = tf.ra([-END, END]), [l, r] = tf.rd([WL, WR]), N = low ? 10 : 24; hall(b, { a0, a1, wl: () => l, wr: () => r, bands: [{ y0: -.5, y1: P0, m: 'conc', col: C.grey }], ceil: Array.from({ length: N + 1 }, (_, i) => { const t = (1 - Math.cos(Math.PI * i / N)) / 2; return [t, vy(WL + 2 * HW * t)] as [number, number]; }), ceilMat: 'rvt', ceilCol: rgb(0x6c6d69), ceilVs: .21, smooth: true, portal: [true, true], portalCol: rgb(0x55575a), tracks: e.tr }); }
+  yield;
   const strip = (a0: number, a1: number, h: number, col: RGB, n: number, dy = .03, x0 = -h) => { for (let i = 0; i < n; i++) { const u = MID + x0 + (h - x0) * i / n, v = MID + x0 + (h - x0) * (i + 1) / n; Q('paint', [[u, vy(u) - dy, a0], [v, vy(v) - dy, a0], [v, vy(v) - dy, a1], [u, vy(u) - dy, a1]], [0, -1, 0], { col }); } };
+  yield;
   for (let a = -END + 2; a < END - 8; a += 12) { strip(a, a + 5.6, 3.1, BLACK, low ? 3 : 6); for (const x of [-3.12, 3.12]) w.box('paint', MID + x, vy(MID + x) - .12, a + 2.8, .1, .14, 5.7, GREY); if (Math.abs(a + 8 - GAL) > 4) for (const z of [5.9, 8.3, 10.7]) { strip(a + z, a + z + .2, 5.4, BLACK, low ? 4 : 12); if (q) for (const n of [-1, 1]) for (let i = 0; i < 9; i++) { const u = MID + n * 5.4 * i / 9, v = MID + n * 5.4 * (i + 1) / 9; if (q > 1) w.beam('paint', [u, vy(u) - .06, a + z - .06], [v, vy(v) - .06, a + z - .06], .1, .07, GREY); } } }
+  yield;
   for (let a = -END + 2.4, k = 0; a < END - 2; a += q > 1 ? 1.5 : q ? 3 : 6, k++) for (const n of [-1, 1]) { if (Math.abs(a - GAL) < 2.8) continue; const u = MID + n * 3.7, v = MID + n * 5.9, y0 = vy(u) - .5, y1 = vy(v) - .35; w.beam('paint', [u, y0, a], [v, y1, a], .82, .07, rgb(0x686a69)); Q('paint', [[u, vy(u) - .02, a + .45], [v, vy(v) - .02, a + .45], [v, vy(v) - .02, a + .68], [u, vy(u) - .02, a + .68]], [0, -1, 0], { col: BLACK }); if (q > 1) for (const [x, y] of [[u + n * .3, y0], [v - n * .3, y1]]) w.box('paint', x, y - 1.1 * (k % 3 ? 0 : 1), a, .025, vy(x) - y + 1.1 * (k % 3 ? 0 : 1), .025, DARK); }
   // dark metal sheets low on both sides and the round ducts in front of them
+  yield;
   for (const [d, o] of sides) { const n = low ? 3 : 6; w.sw('slat', () => { const P: Prof = Array.from({ length: n + 1 }, (_, i) => { const x = d - o * (.02 + 2.3 * (i / n) ** 1.6); return [x, vy(x) - .05]; }); return o > 0 ? P : P.reverse(); }, -END, END, { col: rgb(0x707376), vs: .5, smooth: true }); const D = d - o * 2.15, Y = 5.02, K = low ? 8 : 18; w.sw('rdu', () => Array.from({ length: K + 1 }, (_, i) => { const t = Math.PI * (1 - 2 * i / K); return [D + Math.cos(t) * .62, Y + Math.sin(t) * .62, i / K * 3]; }), -END, END, { col: rgb(0xb9bcbd), smooth: true, vs: 4 }); if (q) for (let a = -END + 6; a < END; a += 12) { w.box('paint', D, Y + .6, a, .03, vy(D) - Y - .55, .03, DARK); w.sw('paint', () => Array.from({ length: K + 1 }, (_, i) => { const t = Math.PI * (1 - 2 * i / K); return [D + Math.cos(t) * .64, Y + Math.sin(t) * .64]; }), a - .05, a + .05, { col: DARK }); } }
   // ---- walls: steel skirting, white panels, red band; portals with stairs up to the hall
+  yield;
   const T = [...e.tr(0)].sort((x, y) => x - y);
+  yield;
   for (const [d, o, ed, t0] of sides) { const f = o > 0 ? 'N' : 'S', cut = [-END, ...PORT.flatMap(p => [p - PW - .55, p + PW + .55]), END], p = e.plats.find(p => Math.abs(p.mid(0) - tf.d((d + ed) / 2)) < 2)!, band = (m: string, a0: number, a1: number, y0: number, y1: number, col: RGB, x = d, vs = .42) => w.sw(m, () => { const n = Math.max(1, Math.round((y1 - y0) / 1.1)), P: Prof = Array.from({ length: n + 1 }, (_, i) => [x, y0 + (y1 - y0) * i / n]); return o > 0 ? P : P.reverse(); }, a0, a1, { col, vs, wall: true });
     const k = T.findIndex(x => Math.abs(x - tf.d(t0)) < .7), via = Math.min(2, viaNo(Math.max(0, k), T, s, e.via)), line = d - o * .42;
     for (let i = 0; i < cut.length; i += 2) { const [a0, a1] = [cut[i], cut[i + 1]]; band('paint', a0, a1, .95, 2.76, WHITE); if (q) for (let a = a0 + 1.2; a < a1 - .3; a += 1.2) w.box('paint', d - o * .002, .95, a, .008, 1.81, .012, rgb(0xb9bab7)); band('paint', a0, a1, P0, .95, GREY); band('paint', a0, a1, 2.76, SPR + .02, RED, d - o * .05); Q('paint', [[d, 2.76, a0], [d - o * .05, 2.76, a0], [d - o * .05, 2.76, a1], [d, 2.76, a1]], [0, -1, 0], { col: RED });
@@ -86,9 +100,12 @@ export function recoletos(e: Env) {
     { const x = ed + o * 2.75; w.sw('paint', () => [[x - .2, P0 + .006], [x + .2, P0 + .006]], -101.5, 101.5, { col: SLOT }); if (q > 1) for (const g of [-.13, -.04, .05, .14]) w.sw('paint', () => [[x + g - .012, P0 + .009], [x + g + .012, P0 + .009]], -101.5, 101.5, { col: rgb(0x8a8c8d), step: 20 }); }
     const mid = (ed + d) / 2; w.span('paint', [mid - .04, mid + .04], [4.2, 4.28], [-100, 100], DARK); for (let a = -96; a < 100; a += low ? 16 : 8) w.box('paint', (mid + d - o * .25) / 2, 4.2, a, Math.abs(d - mid) - .2, .07, .07, DARK); e.covers.push({ p, a0: p.a0 + .5, a1: p.a1 - .5, y: 4.24 }); }
   // ---- ballast swept grey between sleepers, darker gravel between the tracks
+  yield;
   for (const t of [0, -4.45]) trackBed(e, w, t, -END, END, rgb(0x8b857b), null, true); w.sw('conc', () => [[-3.2, -.24], [-3.2, -.09], [-1.25, -.09], [-1.25, -.24]], -END, END, { col: rgb(0x6d6963), vs: 1.4 });
   // ---- glazed gallery across the tracks
+  yield;
   { const [a0, a1] = [GAL - 1.8, GAL + 1.8], Y = 5.85, x0 = MID - 7, x1 = MID + 7; w.span('paint', [x0, x1], [Y, Y + .3], [a0, a1], rgb(0xa9abab)); for (const [z, n] of [[a0, -1], [a1, 1]]) { for (let i = 0; i < 14; i++) { const u = x0 + i, v = u + 1, core = i > 1 && i < 12, A: P3[] = [[u, Y + .3, z], [v, Y + .3, z], [v, Math.max(Y + .3, vy(v) - .04), z], [u, Math.max(Y + .3, vy(u) - .04), z]]; Q(core ? 'glass' : 'panel', A, [0, 0, n], core ? { col: rgb(0xbfcdd0) } : { col: rgb(0x9fa2a3), uv: [0, 0, .42, .4] }); if (core) w.box('paint', u, Y + .3, z, .06, Math.max(.1, vy(u) - Y - .35), .08, WHITE); } w.box('paint', MID, 7.2, z, 10, .06, .08, WHITE); w.span('paint', [x0, x1], [Y - .02, Y + .32], [z - .06, z + .06], rgb(0xd9dad8)); w.face('rms', n < 0 ? 'W' : 'E', MID, Y + .95, z + n * .1, .95, .95 * 1024 * .28 / (2048 * .14), { uv: uv(RND), lit: .9 }); } const [x, z] = tf.ra([a0, a1]); b.addLamp({ d: tf.d(MID), y: 7.6, a0: x, a1: z, i: 1.6 }); if (q) for (const [d, z] of [[MID - 3, .6], [MID + 1, -.5], [MID + 3.4, .3]]) w.folk(d, Y + .3, GAL + z, d > MID ? 1.5 : -1.5); }
+  yield;
   if (low) return; upstairs(e, w, uv, Q);
 }
 /** Ticket hall and the pavilion on the Paseo above it. */

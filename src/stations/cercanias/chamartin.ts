@@ -77,20 +77,30 @@ function vault(e: Env, A: [number, number], D: [number, number], y: number, top:
 /** White cladding with punched triangles, as on the high-speed hall. */
 function punched(e: Env, face: 'F' | 'B' | 'L' | 'R', at: number, u0: number, u1: number, y0: number, y1: number) { const { b, r } = e, st = .75; for (let u = u0; u < u1; u += st) for (let y = y0; y < y1; y += st) { if (r() < .28) continue; const k = .16 + r() * .1, i = r() < .5 ? 1 : -1, s = face === 'F' || face === 'L' ? -1 : 1, P = (x: number, Y: number): P3 => (face === 'F' || face === 'B' ? [u + s * x, y + Y, at] : [at, y + Y, u + s * x]), A = P(-k, -k * i), B = P(k, -k * i), D = P(0, k * i), [a, c] = i > 0 ? [A, B] : [B, A]; b.quad('paint', a, c, D, D, { col: rgb(0x3a3f42) }); } }
 
-export function chamartin(e: Env) {
+export function* chamartin(e: Env): Generator<void, void> {
   const { b, tf, q } = e, s = tf.s, dir = s > 0 ? 'F' : 'B', cx = (a: [number, number], d: [number, number]) => ({ a: tf.ra(a), d: tf.rd(d) }), main = e.plats.filter(p => p.w > 4); b.ambient = .2;
   // red concrete paving instead of tiles
+  yield;
   const sw = b.sweep.bind(b); b.sweep = (m, p, a0, a1, o) => sw(m === 'pave' ? 'conc' : m, p, a0, a1, o);
   // concourse over the tracks: dark soffit on columns, open at the north end
+  yield;
   const w0 = tf.rd([-100, 123.5]), yS = 6.15, [h0, h1] = tf.ra([-331, -208.4]), in0 = b.inside; b.inside = (a, y) => (a > h0 && a < h1 && y < yS + .02) || !!in0?.(a, y); for (const p of main) { const x0 = Math.max(h0, p.a0), x1 = Math.min(h1, p.a1); if (x1 - x0 > 3) { for (const t of p.w > 7 ? [.27, .73] : [.5]) lightLine(b, a => p.L(a) + p.w * t, 5.25, x0, x1, .2, 2.2, [2.4, 1.6]); e.covers.push({ p, a0: x0, a1: x1, y: 5.3 }); } }
+  yield;
   hall(b, { a0: h0, a1: h1, wl: () => w0[0], wr: () => w0[1], tracks: e.tr, bands: [{ y0: -.5, y1: yS, m: 'conc', col: rgb(0xb1ada4) }], ceil: [[0, yS], [1, yS]], ceilMat: 'conc', ceilCol: rgb(0x8f8d88), portal: [false, false] /* goes on as the covered throat */ }); e.shell = s > 0 ? [h0, h1 + 1] : [h0 - 1, h1];
+  yield;
   e.floors.push({ a0: h0, a1: h1, lo: () => w0[0], hi: () => w0[1] });
+  yield;
   const slabs: S[] = [];
+  yield;
   for (const p of main) { slabs.push({ p, a0: p.a0, a1: p.a1, h: p.h, L: a => p.L(Math.max(p.a0, Math.min(p.a1, a))), R: a => p.R(Math.max(p.a0, Math.min(p.a1, a))) }); if (Math.abs(p.mid(0)) < 90) p.openL = p.openR = false; }
   // --- high-speed side: slab track and platforms that the line data does not carry
+  yield;
   const T = e.tr(0), near = (d: number) => T.some(t => Math.abs(t - d) < 1.6);
+  yield;
   { const [d0, d1] = tf.rd([13.8, 119]), [a0, a1] = tf.ra([-331, 335]); b.sweep('conc', [[d0, -.42], [(d0 + d1) / 2, -.42], [d1, -.42]], a0, a1, { col: rgb(0x9b968c), step: 10 }); e.floors.push({ a0, a1, lo: () => d0, hi: () => d1 }); }
+  yield;
   for (let i = 13; i < 25; i++) { const d = tf.d(VIA[i]); if (near(d)) continue; const [a0, a1] = tf.ra([-331, 335]); b.sweep('conc', [[d - 1.3, -.42], [d - 1.3, -.2], [d + 1.3, -.2], [d + 1.3, -.42]], a0, a1, { col: rgb(0xb5b1a7), step: 10 }); for (const g of [-.75, .75]) { b.sweep('metal', [[d + g - .036, -.2], [d + g - .036, 0], [d + g + .036, 0], [d + g + .036, -.2]], a0, a1, { col: rgb(0x9b8f86), step: 10 }); } }
+  yield;
   for (const [x0, x1, y0, y1, c1, fr] of HS) {
     const [d0, d1] = tf.rd([x0, x1]), [a0, a1] = tf.ra([y0, Math.min(335, y1)]), m = (d0 + d1) / 2, p = main.find(z => Math.abs(z.mid(0) - m) < 3) ?? null, S0: S = p ? slabs.find(z => z.p === p)! : { p: null, a0, a1, h: .76, L: () => d0, R: () => d1 }; if (Math.abs(m) > 128) continue;
     if (!p) { const h = .76, k = rgb(0x9f6259); b.sweep('conc', [[d0 + 1.5, h], [m, h], [d1 - 1.5, h]], a0, a1, { col: k, step: 10 }); for (const g of [-1, 1]) { const D = g < 0 ? d0 : d1, Q: Prof = [[D, h, 0], [D - g * 1.5, h, 1]]; b.sweep('edge', g < 0 ? Q : Q.reverse(), a0, a1, { step: 10, vs: .42 }); const F: Prof = [[D, -.45], [D, h]]; b.sweep('conc', g < 0 ? F : F.reverse(), a0, a1, { col: CONC, wall: true, step: 10 }); } b.quad('conc', [d0, -.45, a0], [d1, -.45, a0], [d1, h, a0], [d0, h, a0], { col: CONC }); b.quad('conc', [d1, -.45, a1], [d0, -.45, a1], [d0, h, a1], [d1, h, a1], { col: CONC }); }
@@ -98,32 +108,47 @@ export function chamartin(e: Env) {
     const [q0, q1] = tf.ra([end + 1, Math.min(c1, 335)]); canopy(e, S0, Math.max(q0, S0.a0 + .3), Math.min(q1, S0.a1 - .3), false, Math.abs(m) > 34); if (S0.p) e.covers.push({ p: S0.p, a0: q0, a1: Math.min(q1, S0.p.a1), y: S0.h + 4.05 });
   }
   // --- commuter and regional platforms, tracks 1 to 13
+  yield;
   for (const S1 of slabs) {
     const p = S1.p!, ref = s * p.mid(0) + (tf.d(0) * -s); if (ref > 14) continue; setFine(b, Math.abs(p.mid(Math.max(p.a0, Math.min(p.a1, 0)))) < 21); const far = Math.abs(p.mid(0)) > 34, fr = ref < -48 ? -222.6 : ref > 0 ? -218.2 : -208.2, f = tf.a(fr), nth = ref < -56 ? 117 : 123.6, cut: [number, number, boolean][] = [[fr + 19, -62, false], [-62, -14, true], [-14, nth, false]];
     for (const [x, y, w] of cut) { const [a0, a1] = tf.ra([x, y]), l = Math.max(a0, p.a0 + .3), r = Math.min(a1, p.a1 - .3); if (r - l < 6) continue; canopy(e, S1, l, r, w, far); e.covers.push({ p, a0: l, a1: r, y: p.h + 4.05 }); }
     // stairs and escalator from the footbridge, under a short white roof; lift against the building
     const a = f + s * 12.4, d = p.mid(a); if (a < p.a0 + 1 || a > p.a1 - 1) continue; const wide = p.w > 7, x = wide ? 1.05 : .78; rampRoof(e, S1, f, s, 18, 10.4, Math.min(3.7, p.w / 2 - .3)); stairs(b, d - x, a, -s as 1 | -1, p.h, 7.05, wide ? 1.7 : 1.3, { glass: true, col: rgb(0xb4b0a8) }); escalator(e, d + x, a, -s, p.h, 7.05, 11.2, 1.25); p.busy.push({ a0: Math.min(f, a) - 1.4, a1: Math.max(f, a) + 1.4, d0: d - 2.1, d1: d + 2.1 }); const l = f - s * 4.6; if (l > p.a0 + 2 && l < p.a1 - 2) { lift(b, p.mid(l), l, p.h, yS, s > 0 ? 'F' : 'B', C.steel, 1.9, 2.1); p.busy.push({ a0: l - 1.5, a1: l + 1.5, d0: p.mid(l) - 1.2, d1: p.mid(l) + 1.2 }); }
   }
+  yield;
   setFine(b, q > 1);
+  yield;
   for (let z = -324; z < -212; z += 12) { const a = tf.a(z); for (const p of main) if (a > p.a0 + .5 && a < p.a1 - .5) { const d = p.mid(a); if (p.busy.some(o => a > o.a0 - .5 && a < o.a1 + .5 && d + .5 > o.d0 && d - .5 < o.d1)) continue; b.rbox('conc', d, p.h, a, .7, yS - p.h, .9, { col: CONC, r: .03 }); p.busy.push({ a0: a - .6, a1: a + .6, d0: d - .45, d1: d + .45 }); } if (q) b.box('conc', (w0[0] + w0[1]) / 2, yS - .5, a, w0[1] - w0[0], .5, .8, { col: rgb(0x9f9c94), us: .25 }); }
   // --- the building above: glazed front with a white fascia, in the steps of the real outline
+  yield;
   const deck = (a: [number, number], d: [number, number], y0: number, y1: number, col: RGB, m = 'paint') => { const A = tf.ra(a), D = tf.rd(d); b.box(m, (D[0] + D[1]) / 2, y0, (A[0] + A[1]) / 2, D[1] - D[0], y1 - y0, A[1] - A[0], { col, us: m === 'conc' ? .25 : 0 }); };
+  yield;
   const front = (a: number, d: [number, number], y1: number, over: number) => { // curtain wall on a slab edge, leaning mullions, projecting white roof edge
     const [x0, x1] = tf.rd(d), z = tf.a(a), W = x1 - x0, m = (x0 + x1) / 2; b.panel('room', m, (7.1 + y1) / 2, z, W, y1 - 7.1, dir, { col: [.5, .78, .5], uv: [x0 + 400, y1 - 7.05, x1 + 400, .05] }); b.panel('glass', m, (7.1 + y1) / 2, z + s * .1, W, y1 - 7.1, dir, { col: rgb(0x7fb0ae) });
     for (let x = x0; x <= x1 + .01; x += q < 1 ? 6 : 1.75) b.box('paint', Math.min(x1 - .05, x + .05), 7.05, z + s * .12, .07, y1 - 7.05, .16, { col: C.steel }); for (const y of [7.05, 8.15, y1 - 1.5]) b.box('paint', m, y, z + s * .12, W, .07, .12, { col: C.steel }); b.box('paint', m, yS + .03, z + s * .2, W + .4, .92, .5, { col: rgb(0xdcdedc) }); b.box('paint', m, y1, z + s * over / 2, W + .6, 1.25, over + .4, { col: WHITE }); };
+  yield;
   front(-208.4, [-46.3, 4.2], 11.6, 1.6); front(-218.2, [4.2, 24.2], 11.6, 1.6); front(-227.7, [24.2, 88], 11.8, 2.2); front(-222.8, [-100, -46.3], 11.6, 1.2);
+  yield;
   for (const [a, d] of [[[-227, -209], [-46.3, 4.2]], [[-227, -218.8], [4.2, 24.2]], [[-275, -223.4], [-100, -46.3]], [[-275, -227], [-46.3, 88]]] as [[number, number], [number, number]][]) { deck(a, d, 11.6, 12.7, rgb(0xb9bab6), 'conc'); } deck([-331, -275], [-100, 60], yS, 7.2, rgb(0xb4aea4), 'conc');
+  yield;
   for (const [d, x] of [[-46.3, [-223, -208.6]], [4.2, [-218.4, -208.6]], [24.2, [-228, -218.4]]] as [number, [number, number]][]) { const A = tf.ra(x), D = tf.d(d); b.box('paint', D, yS, (A[0] + A[1]) / 2, .3, 6.5, A[1] - A[0], { col: rgb(0xdfe2e1) }); }
   // brick parapet and vaults of 1975 behind
+  yield;
   for (const d of [[-93.3, -80.3], [-78.6, -65.5], [-47, -34.4], [-31.4, -11.6], [-7.6, 4.1], [7.5, 19.5], [23.3, 35.3], [38.1, 50.4], [76.3, 84.3]] as [number, number][]) vault(e, [-272.5, -231.4], d, 12.6, 12.6 + Math.min(8.6, (d[1] - d[0]) * .52)); vault(e, [-331, -231.5], [-62.2, -49.5], 12.6, 19.2);
+  yield;
   building(b, { ...cx([-331, -275], [-100, -62]), y0: 7.1, h: 12.4, floors: 1, wall: 'brick', tint: [1, .9, .82], win: 'band', trim: CONC, roof: 'flat' }); building(b, { ...cx([-333, -276], [24, 57]), y0: 7.1, h: 13.6, floors: 1, wall: 'brick', tint: [1, .9, .82], win: 'band', trim: CONC, roof: 'flat' });
   // everything from here is 100 m or more from the player's platforms: medium detail is enough
+  yield;
   const far = b as { q: number }; far.q = Math.min(q, 1);
   // hotel tower: brick bands and window strips, red crown
+  yield;
   building(b, { ...cx([-331, -271.5], [-126.7, -105.9]), y0: 0, h: 47, floors: 14, wall: 'brick', tint: [1, .86, .76], win: 'band', trim: rgb(0xb98a72), roof: 'flat' }); building(b, { ...cx([-318, -306], [-128, -104.6]), y0: 0, h: 54, wall: 'brick', tint: [.95, .8, .7], win: 'none', trim: RED, roof: 'flat' }); vault(e, [-303, -273], [-121, -109], 47.4, 52.4);
+  yield;
   building(b, { ...cx([-271, -129.5], [-114.5, -100.4]), h: 13.5, floors: 4, wall: 'brick', tint: [1, .88, .78], win: 'band', trim: CONC, roof: 'flat' }); building(b, { ...cx([-129, -64], [-128.6, -100.2]), h: 5.4, wall: 'brick', tint: [1, .88, .78], win: 'band', trim: CONC, roof: 'flat' });
+  yield;
   far.q = q;
   // --- white high-speed hall over tracks 22 to 25, on broad concrete piers, its end leaning out
+  yield;
   { const D = tf.rd([87.9, 123]), A = tf.ra([-275, -190]), zf = tf.a(-190), lean = s * 2.4, y0 = yS, y1 = 15.2, x0 = D[0], x1 = D[1], out: 'L' | 'R' = s > 0 ? 'R' : 'L', X = s > 0 ? x1 : x0, zb = tf.a(-275), P = (d: number, y: number): P3 => [d, y, zf + lean * (y - y0) / (y1 - y0)];
     const fq = (m: string, a: P3, c: P3, u: P3, v: P3, o: { col: RGB; uv?: [number, number, number, number] }) => (s > 0 ? b.quad(m, c, a, v, u, o) : b.quad(m, a, c, u, v, o)); fq('paint', P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), { col: WHITE });
     const G = (d: number, y: number): P3 => { const p = P(d, y); return [p[0], p[1], p[2] + s * .06]; }; fq('glass', G(x0 + 1.5, 7.2), G(x1 - 9, 7.2), G(x1 - 9, 12.2), G(x0 + 1.5, 12.2), { col: rgb(0x7fb0ae) }); fq('win', G(x0 + 1.5, 7.2), G(x1 - 9, 7.2), G(x1 - 9, 12.2), G(x0 + 1.5, 12.2), { col: rgb(0x3f5f62) }); if (q) for (let d = x0 + 1.5; d < x1 - 8.9; d += 2.1) b.beam('paint', G(d, 7.2), G(d, 12.2), .08, .1, { col: C.steel });
@@ -131,13 +156,19 @@ export function chamartin(e: Env) {
     const z = tf.ra([-273, -238]); b.panel('room', X + s * .05, 9.4, (z[0] + z[1]) / 2, z[1] - z[0], 4, out, { col: [.5, .7, .5], uv: [0, 4.2, z[1] - z[0], .2] }); if (q) { punched(e, out, X + s * .06, z[0], z[1], 12.4, 14.2); const w = tf.ra([-228, -203]); punched(e, out, X + s * .06, w[0], w[1], 7.4, 9); punched(e, out, X + s * .06, w[0] + 2, w[1], 12, 13.6); punched(e, dir, zf + s * 3, x1 - 7.5, x1 - 2, 13, 14.4); }
     for (let i = 0; i < 6; i++) { const a = A[0] + 6 + (A[1] - A[0] - 12) * i / 5; for (const d of [x1 - .9, x0 + .1]) b.rbox('conc', d, -.5, a, 1.5, y0 + .5, 2, { col: CONC, r: .04 }); } }
   // --- neighbours on the west side, seen across the tracks
+  yield;
   far.q = Math.min(q, 1);
+  yield;
   building(b, { ...cx([16.5, 62.4], [-120.4, -99.4]), h: 9, floors: 3, wall: 'brick', tint: [1, .84, .74], win: 'band', trim: rgb(0xc9b6a4), roof: 'flat' }); building(b, { ...cx([65.1, 133.8], [-122, -101]), h: 3.4, wall: 'brick', tint: [1, .84, .74], win: 'none', roof: 'vault', rise: 3.2, roofCol: rgb(0x7e3a34) }); building(b, { ...cx([166.3, 224.9], [-113.5, -88]), h: 10.5, floors: 3, wall: 'brick', tint: [.92, .74, .64], win: 'band', trim: rgb(0xb08a76), roof: 'flat' }); building(b, { ...cx([-99, -64], [114.3, 122]), h: 4.6, wall: 'panel', tint: WHITE, win: 'band', trim: C.steel, roof: 'flat' }); building(b, { ...cx([91, 121], [117.4, 129.6]), h: 6.8, floors: 2, wall: 'plaster', tint: rgb(0xe8e2d6), win: 'grid', trim: rgb(0xd0c7b7), roof: 'flat' });
+  yield;
   far.q = q;
   // station name on the front, readable from the platforms
+  yield;
   signBox(b, tf.d(-21), 12.25, tf.a(-208.4) + s * 2.1, 15, 1.0, dir, U.facade, { lit: 1 });
   // trains standing on tracks the player never uses or meets: Cercanías on 2, 5 and 6, high speed from 15 on
+  yield;
   for (const [v, k, z] of [[5, 'civia', 70], [2, 's446', 40], [18, 's102', 60], [15, 'avant', 30], [22, 's102', -10], [20, 'ouigo', 20], [25, 'avlo', -30], [3, 'civia', 0]] as [number, StandKind, number][]) { const d = tf.d(VIA[v - 1]); if (Math.abs(d) < 12) continue; e.yard.push({ kind: k, d, a: tf.a(z), dir: s }); e.solid.push({ a0: tf.a(z) - 60, a1: tf.a(z) + 60, d0: d - 1.5, d1: d + 1.5 }); }
   // real track numbers: 1 to 25 from west to east
+  yield;
   const own = VIA.map(d => tf.d(d)), T1 = e.tr(0), me = [...T1].sort((x, y) => x - y), i0 = me.reduce((m, t, i) => (Math.abs(t) < Math.abs(me[m]) ? i : m), 0), real = own.reduce((m, t, i) => (Math.abs(t) < Math.abs(own[m]) ? i : m), 0) + 1, have = s > 0 ? i0 + 1 : me.length - i0; for (let i = have; i < real; i++) T1.push(-s * (300 + i)); e.tr = () => own;
 }

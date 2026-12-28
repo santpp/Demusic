@@ -79,24 +79,36 @@ const shaft = latheT([[1, 0], [1, 1]], 32), ribs = latheT([[1.02, 0], ...Array.f
 /** Bench: grey frame, red back and arms. */
 const bench = merge([{ t: bevT(1.8, .05, .46, .02), y: .43, c: rgb(0x70757a) }, { t: bevT(1.8, .42, .04, .02), y: .52, z: .24, rx: .14, c: rgb(0x7d8287) }, ...[-.93, .93].flatMap(x => [{ t: bevT(.06, .72, .5, .02), x, c: RED }]), ...[-.32, .32].map(x => ({ t: bevT(.04, .16, .4, .01), x, y: .48, c: rgb(0x55595c) }))]);
 const HALL: [number, number] = [-60, 114], STEP = 12, C0 = -58, TOP = 12.9, SOF = 11, DROP = 10.1, MZ = 6.35, FL = 6.85, ROWS = [-44.4, -30.7, -16.4, -1.9];
-export function atochaCercanias(e: Env) {
+export function* atochaCercanias(e: Env): Generator<void, void> {
   const { b, tf, q } = e, eight = eighth(e), s = tf.s, Z = tf.a, X = tf.d, [a0, a1] = tf.ra(HALL), [w0, w1] = tf.rd([-60.2, 16.2]), L = w1 - w0, wm = (w0 + w1) / 2, hour = ((e.c.due?.(e.c.index) ?? 43200) / 3600) % 24, day = Math.min(1, Math.max(0, (hour - 6.6) / 1.2)) * Math.min(1, Math.max(0, (20.9 - hour) / 1.2)); // daylight in the roof lights when the train calls
+  yield;
   e.via = s > 0 ? 2 : 3; // numbers run from 1 on the street side to 10 beside the high-speed hall
+  yield;
   const P = e.plats.filter(p => p.a1 - p.a0 > 60 && p.w > 4), mids = [5.3, -9.25, -23.4, -37.7, -51.4], find = (d: number) => P.find(p => Math.abs(p.mid(Z(0)) - X(d)) < 4), five = mids.map(find), F: 'F' | 'B' = s > 0 ? 'F' : 'B', N: 'F' | 'B' = s > 0 ? 'B' : 'F'; void F; void N;
+  yield;
   const [o0, o1] = tf.ra(HALL); // the open stretch south of the hall is lit by the sun
+  yield;
   b.indoor = false; b.inside = a => a > o0 - .01 && a < o1 + .01; b.ambient = .13; for (const d of ROWS) b.addLamp({ d: X(d), y: TOP - .6, a0, a1, i: .5 + 2.6 * day }); for (const d of [15, -59]) b.addLamp({ d: X(d), y: 10.4, a0, a1, i: .3 + 1.2 * day }); for (const p of P) b.addLamp({ d: p.mid(0), y: 4.9, a0: Math.max(p.a0, o0), a1: Math.min(p.a1, o1), i: 1.5 });
+  yield;
   e.shell = tf.ra([-141, HALL[1]]); hall(b, { a0, a1, wl: () => w0, wr: () => w1, tracks: e.tr, bands: [{ y0: 11.4, y1: TOP, m: 'conc', col: BROWN }, { y0: 9.5, y1: 11.4, m: 'paint', col: [.93, .97, 1], lit: .05 + 1.1 * day }, { y0: -.5, y1: 9.5, m: 'conc', col: BROWN, vs: .25 }], ceil: [[0, TOP], [1, TOP]], ceilMat: 'conc', ceilCol: CONC, ceilVs: .25, portal: s > 0 ? [false, true] : [true, false], portalMat: 'conc', portalCol: BROWN });
+  yield;
   const five0 = five[2]?.mid ?? (() => X(-23.4)), sup = (a: number) => [X(-60.2), five0(a), X(16.2)].sort((x, y) => x - y), box = b.box.bind(b);
+  yield;
   const girders: number[] = []; for (let r = C0; r < HALL[1]; r += STEP) girders.push(r);
+  yield;
   for (const r of girders) { // girders, straight-haunched at the supports, on one giant column and two wall piers
     const a = Z(r), T = sup(a), w = .5; for (let k = 0; k < 2; k++) { const x0 = T[k], x1 = T[k + 1], hx = 8, pts: [number, number][] = [[x0, DROP], [x0 + 1.2, DROP], [x0 + hx, SOF], [(x0 + x1) / 2, SOF], [x1 - hx, SOF], [x1 - 1.2, DROP], [x1, DROP]]; for (let i = 0; i + 1 < pts.length; i++) { const [x, y] = pts[i], [v, u] = pts[i + 1], uv: UV = [x * .125, 0, v * .125, .3]; b.quad('conc', [x, y, a - w], [v, u, a - w], [v, TOP, a - w], [x, TOP, a - w], { col: CONC, uv }); b.quad('conc', [v, u, a + w], [x, y, a + w], [x, TOP, a + w], [v, TOP, a + w], { col: CONC, uv }); b.quad('conc', [x, y, a + w], [v, u, a + w], [v, u, a - w], [x, y, a - w], { col: BROWN, uv }); } }
     for (const [d, f] of [[w0, 1], [w1, -1]]) box('conc', d + f * .3, -.5, a, .6, DROP + .5, 1.1, { col: BROWN, us: .25 });
     const p = five[2]; if (p) { const on = a > p.a0 + 1 && a < p.a1 - 1, y = on ? p.h : -.5, d = T[1], col = rgb(0x86877b); b.add('conc', shaft, d, y, a, { sc: [.8, DROP - y, .8], col }); b.add('conc', ribs, d, y, a, { sc: [.8, 1, .8], col: rgb(0x70726a) }); p.busy.push({ a0: a - 1.1, a1: a + 1.1, d0: d - .95, d1: d + .95 }); }
   }
+  yield;
   const tube = (A: P3, B: P3, w = .055) => b.beam('paint', A, B, w, w, { col: rgb(0x74797a) });
+  yield;
   const truss = (zc: number) => { const x0 = w0 + 4.6, x1 = w1 - 4.6, n = q ? 58 : 28, dk = rgb(0x4d5356); for (const y of [7.1, 7.72]) b.beam('paint', [x0, y, zc], [x1, y, zc], .08, .08, { col: dk }); for (let k = 0; k < n; k++) b.beam('paint', [x0 + (x1 - x0) * k / n, k % 2 ? 7.72 : 7.1, zc], [x0 + (x1 - x0) * (k + 1) / n, k % 2 ? 7.1 : 7.72, zc], .045, .045, { col: dk });
     for (const d of e.tr(zc)) if (d > w0 + 2 && d < w1 - 2) { const f = d > five0(zc) ? 1 : -1; b.pipe('paint', [[d + f * 1.25, 7.1, zc], [d + f * 1.25, 6.35, zc], [d + f * 1.05, 6.12, zc], [d + f * .2, 6.05, zc]], .035, { col: dk }); b.pipe('paint', [[d + f * 1.05, 6.12, zc], [d + f * .75, 5.55, zc], [d, 5.36, zc]], .02, { col: dk }); box('paint', d + f * .55, 6.03, zc, .22, .1, .1, { col: rgb(0x6d3a2a) }); } };
+  yield;
   for (const r of [-74, -98, -122]) { truss(Z(r)); for (const d of [w0 + 4.6, w1 - 4.6]) for (const o of [-.15, .15]) box('paint', d + o, -.6, Z(r), .08, 9, .2, { col: rgb(0x6a7073) }); }
+  yield;
   for (let i = 0; i < girders.length; i++) { // between girders: ribs along the hall, roof lights, and the steel pyramids that carry the overhead line
     const g0 = i ? girders[i] + .5 : girders[0] + .5, g1 = i + 1 < girders.length ? girders[i + 1] - .5 : HALL[1], c = (g0 + g1) / 2, [z0, z1] = tf.ra([g0, g1]), zc = Z(c), lit = g1 - g0 > 9; if (g1 - g0 < 2) continue;
     const row = ROWS.map(d => X(d)); for (let d = w0 + 2.1; d < w1 - 1; d += 2.9) { const sky = lit && row.some(x => Math.abs(x - d) < 1.6); for (const [u, v] of sky ? [[z0, zc - 2.7], [zc + 2.7, z1]] : [[z0, z1]]) box('conc', d, TOP - .95, (u + v) / 2, .36, .95, v - u, { col: CONC, us: .25, skip: 'fbu' }); }
@@ -108,19 +120,26 @@ export function atochaCercanias(e: Env) {
     if (c < 76 && Math.abs(c + 28) >= 4) truss(zc);
   }
   // tracks set in a concrete slab, with drain slots between the rails
+  yield;
   for (const t0 of e.tr(Z(20))) { if (t0 < w0 || t0 > w1) continue; let last = t0; const at = (a: number) => e.tr(a).reduce((m, x) => (Math.abs(x - last) < Math.abs(m - last) ? x : m), 1e9), path = new Map<number, [number, number, number]>(); for (let r = a0; r <= a1 + .1; r += .5) { const c = at(r), T = e.tr(r), l = Math.max(...T.filter(x => x < c - 1), -1e9), g = Math.min(...T.filter(x => x > c + 1), 1e9); last = c; path.set(Math.round(r * 2), [c, Math.max(c - 1.72, (c + l) / 2, w0), Math.min(c + 1.72, (c + g) / 2, w1)]); } const get = (a: number) => path.get(Math.round(Math.max(a0, Math.min(a1, a)) * 2))!;
     b.sweep('conc', a => { const [c, l, r] = get(a), G = .87, k = .09; return [[r, -.05], [c + G + k, -.05], [c + G + k, -.12], [c + G - k, -.12], [c + G - k, -.05], [c + .3, -.06], [c - .3, -.06], [c - G + k, -.05], [c - G + k, -.12], [c - G - k, -.12], [c - G - k, -.05], [l, -.05]].map(([d, y], i): [number, number, undefined, number] => [d, y, undefined, i > 1 && i < 4 || i > 7 && i < 10 ? .4 : 1]).reverse(); }, a0, a1, { col: rgb(0x6d6a64) });
     if (q) for (let a = a0 + 3; a < a1; a += 13) { const [c] = get(a); b.panel('paint', c, -.045, a, .2, 2.6, 'U', { col: rgb(0x2a2a28) }); b.panel('paint', c + .55, -.042, a + 2.2, .3, .42, 'U', { col: rgb(0x2b2b29) }); } }
   // galleries along both walls, the concourse over the north end and the walkway across the south
+  yield;
   const slab = (r0: number, r1: number, d0: number, d1: number) => { const [u, v] = tf.ra([r0, r1]), [l, r] = tf.rd([d0, d1]), n = Math.max(1, Math.round((r - l) / 3)), row = (y: number, up: boolean) => () => Array.from({ length: n + 1 }, (_, i): [number, number] => [up ? l + (r - l) * i / n : r - (r - l) * i / n, y]); b.sweep('conc', row(MZ, false), u, v, { col: BROWN }); b.sweep('atf', row(FL, true), u, v, { col: rgb(0x7b7a76), vs: .4 }); };
+  yield;
   const kerb = (A: [number, number], B: [number, number]) => { // edge beam, posts, handrail and pierced panels between two reference points [ahead, right]
     const p: P3 = [X(A[1]), FL, Z(A[0])], r: P3 = [X(B[1]), FL, Z(B[0])], len = Math.hypot(r[0] - p[0], r[2] - p[2]), n = Math.max(1, Math.round(len / 2.1)), k = (t: number, y: number): P3 => [p[0] + (r[0] - p[0]) * t, FL + y, p[2] + (r[2] - p[2]) * t], lon = Math.abs(r[2] - p[2]) > Math.abs(r[0] - p[0]), near = Math.min(Math.abs(p[0]), Math.abs(r[0])) < 40;
     b.beam('conc', k(0, -.22), k(1, -.22), .34, .66, { col: rgb(0x8f8a80) }); b.pipe('metal', [k(0, 1.08), k(1, 1.08)], .06, { col: rgb(0xc6cacc), seg: near ? 12 : 6 });
     for (let i = 0; i <= n; i++) { const o = k(i / n, 0); box('paint', o[0], FL + .1, o[2], .09, .96, .09, { col: POST }); if (i === n) break; const g = .13 / (len / n), a = k((i + g) / n, 0), c = k((i + 1 - g) / n, 0); b.quad('atb', [a[0], FL + .2, a[2]], [c[0], FL + .2, c[2]], [c[0], FL + .98, c[2]], [a[0], FL + .98, a[2]], { col: GREY, uv: ART.rail }); } void lon;
   };
+  yield;
   const NE = 79, SW: [number, number] = [-31, -25], E0 = 11.9, W0 = -55.9, dy = FL - .68, run = dy * 1.75;
+  yield;
   slab(NE, HALL[1], -60.2, 16.2); slab(SW[0], SW[1], -60.2, 16.2); slab(SW[1], NE, E0, 16.2); slab(SW[1], NE, -60.2, W0);
+  yield;
   kerb([SW[1], E0], [NE, E0]); kerb([SW[1], W0], [NE, W0]); const gapN: [number, number][] = [], gapS: [number, number][] = [], gapT: [number, number][] = [];
+  yield;
   five.forEach((p, i) => {
     if (!p) return; const mid = i === 2, W = 1.12, off = mid ? 1.5 : W / 2 + .02;
     for (const [head, u] of [[NE, 1], [SW[1], -1]] as const) { // pairs of escalators in red cladding: from the concourse towards the south, from the walkway towards the north
@@ -142,20 +161,28 @@ export function atochaCercanias(e: Env) {
     for (const r of [38, 14, -48]) { const a = Z(r + 3), d = p.mid(a); if (a < p.a0 + 3 || a > p.a1 - 3 || p.busy.some(o => o.a1 > a - 1.2 && o.a0 < a + 1.2 && o.a1 - o.a0 < 30)) continue; for (const o of [-.95, .95]) b.rbox('paint', d, p.h, a + o, .08, 2.45, .08, { col: RED }); for (const D of ['L', 'R'] as const) b.panel('ats', d + (D === 'R' ? .05 : -.05), p.h + 1.55, a, 1.82, 1.6, D, { uv: ART.frame, lit: .7 }); p.busy.push({ a0: a - 1.1, a1: a + 1.1, d0: d - .15, d1: d + .15 }); }
   });
   // balustrades across the hall, open at the escalators and stairs
+  yield;
   const across = (r: number, g: [number, number][]) => { const G = g.map(([m, w]): [number, number] => [tf.d(0) * 0 + m - w, m + w]).sort((x, y) => x[0] - y[0]), ref = (d: number) => s * d - s * X(0), ends = [X(r === SW[0] ? -60.2 : W0), X(r === SW[0] ? 16.2 : E0)].sort((x, y) => x - y); let c = ends[0]; for (const [x, y] of [...G, [ends[1], ends[1]] as [number, number]]) { if (x - c > .3) kerb([r, ref(c)], [r, ref(x)]); c = Math.max(c, y); } }; across(NE, gapN); across(SW[1], gapS); across(SW[0], gapT);
+  yield;
   gates(b, wm, FL, Z(101), 12, C.steel); for (const d of [-40, -8]) { signBox(b, X(d), FL + 3.2, Z(97), 2.6, .59, 'B', U.exit, { back: U.exit, lit: 1 }); for (const x of [-.9, .9]) box('paint', X(d) + x, FL + 3.5, Z(97), .04, 11 - FL - 3.5, .04, { col: C.dark }); }
   // departures lists over the edge of the concourse, plates with the next train on the platforms
+  yield;
   for (const d of [-30.5, -2]) { const x = X(d), z = Z(81.5), y = FL + 2.9; b.rbox('paint', x, y - .76, z, 1.84, 1.52, .14, { col: C.dark }); b.both('atv', x, y, z, 1.72, 1.43, 'B', { uv: LIST, lit: 1.2 }, .16); for (const o of [-.6, .6]) box('paint', x + o, y + .7, z, .04, SOF + 1 - y, .04, { col: C.dark }); }
+  yield;
   for (const p of P) for (const cv of e.covers.filter(c => c.p === p && c.y < MZ)) for (let i = 0, len = cv.a1 - cv.a0, n = Math.max(1, Math.round(len / (q < 1 ? 45 : Math.abs(p.mid(0)) > 24 ? 60 : 32))); i < n; i++) {
     // half-way between the signs that every platform gets
     const at = cv.a0 + len * (i + .5) / n - 6 * Math.max(.72, Math.min(1, len / n / 32)), v = (d: number) => { const T = e.tr(at), k = T.reduce((m, t, j) => (Math.abs(t - d) < Math.abs(T[m] - d) ? j : m), 0); return s > 0 ? T.length - k : k + 1; }; if (at < p.a0 + 3 || at > p.a1 - 3 || p.w < 5.4) continue;
     for (const o of [-1, 1]) { const ed = o < 0 ? p.L(at) : p.R(at), d = ed - o * 1.75, uv = plateUV(Math.min(10, v(ed))); b.rbox('paint', d, 3.32, at, 1.72, .72, .14, { col: C.dark }); b.both('atv', d, 3.68, at, 1.64, .64, 'B', { uv, lit: 1.2 }, .16); box('paint', (d + p.mid(at)) / 2, 4.22, at, Math.abs(d - p.mid(at)) + .2, .07, .07, { col: POST }); box('paint', d, 4, at, .06, .25, .06, { col: POST }); } box('paint', p.mid(at), 4.2, at, .07, .78, .07, { col: POST });
   }
   // the south front, and the open cutting between its retaining walls
+  yield;
   box('conc', wm, SOF - .1, Z(HALL[0]) - s * .3, L + 1, 3.4, .7, { col: CONC, us: .25 }); { const [u, v] = tf.ra([-131, HALL[0]]); b.sweep('conc', [[w0, -.5], [w1, -.5]], u, v, { col: rgb(0x6f6a60), step: 20 }); for (const [d, f, y] of [[w0, 1, 7.2], [w1, -1, 6.2]] as const) { b.sweep('conc', () => (f > 0 ? [[d, y], [d, -.6]] : [[d, -.6], [d, y]]) as [number, number][], u, v, { col: rgb(0xa59d8f), wall: true }); box('conc', d - f * .15, y, (u + v) / 2, .7, .3, v - u, { col: rgb(0xb5ada0), us: .25 }); for (let a = u + 3; a < v; a += 6) box('conc', d + f * .2, -.5, a, .4, y + .5, .8, { col: rgb(0x9a9285), us: .25 }); } }
+  yield;
   { const [z0, z1] = tf.ra([-168, HALL[0]]), [y0, y1] = tf.ra([HALL[1], 136]); lay(e, eight, z0, z1); lay(e, eight, y0, y1); const [r0, r1] = tf.ra(HALL); for (const o of [-1, 1]) b.sweep('metal', a => { const d = eight(a) + o * .87; return [[d + .036, -.16], [d + .036, 0], [d - .036, 0], [d - .036, -.16]]; }, r0, r1, { col: rgb(0x8a817a) }); }
+  yield;
   if (q) for (const [v, k, r] of [[1, 's446', 22], [4, 's446', 112], [9, 'civia', 10], [6, 'civia', -30]] as const) { const T = [...e.tr(Z(20))].sort((x, y) => (y - x) * s), d = T[v - 1]; if (d !== undefined && Math.abs(d) > 5) e.yard.push({ kind: k, d, a: Z(r), dir: s }); }
   // side walls under the galleries: cable trays on brackets, lamps, conduits, framed posters and the station name, with the bare concrete between them
+  yield;
   for (const [d, f] of [[w0, 1], [w1, -1]] as const) for (const [r0, r1, roof] of [[-128, -60, false], [-60, 113, true]] as const) {
     const [u, v] = tf.ra([r0, r1]), D = f > 0 ? 'R' : 'L', x = d + f * .04, dk = rgb(0x4a5055), zinc = rgb(0x8d9396), H = r0 < -60 ? 4.6 : 5.2;
     for (const [y, w] of [[H, .34], [H - .42, .24]] as const) { b.sweep('paint', () => (f > 0 ? [[x, y + .1], [x, y], [x + w, y], [x + w, y + .1]] : [[x - w, y + .1], [x - w, y], [x, y], [x, y + .1]]) as [number, number][], u, v, { col: zinc }); if (q) for (const [o, c] of [[.08, 0x1f2326], [.16, 0x2b2f33], [.23, 0x7a2a22]] as const) if (o < w) b.tube('paint', () => x + f * o, y + .05, u, v, .035, { col: rgb(c), seg: 6 }); }
@@ -164,6 +191,7 @@ export function atochaCercanias(e: Env) {
     for (let r = r0 + 9, i = 0; r < r1 - 6; r += 12, i++) { const a = Z(r); if (i % 3 === 1) { signBox(b, x + f * .05, 2.75, a, 4.1, .6, D, U.name, { lit: roof ? .8 : .3 }); continue; } if (!roof && i % 2) continue; b.rbox('paint', x + f * .05, 1.72, a, .1, 1.72, 2.72, { col: dk }); b.panel('ads', x + f * .11, 2.58, a, 2.56, 1.56, D, { uv: ad(i * 3 + (f > 0 ? 1 : 0)), lit: roof ? .75 : .1 }); }
   }
   // people: walking and leaning on the railings of the galleries and the walkway, crossing the concourse, and waiting on the platforms
+  yield;
   if (q) { const g = rng(77), out: Spot[] = e.folk = [], lit = (d: number, y: number, a: number) => Math.max(.3, Math.min(1.1, b.light(d, y + 1.2, a, 0, 1) * .85)), k = q > 1 ? 1 : .6, on = (a: number) => a > o0 && a < o1;
     const go = (r0: number, d0: number, r1: number, d1: number) => { const d = X(d0), a = Z(r0); out.push({ d, y: FL, a, ry: 0, lit: lit((d + X(d1)) / 2, FL, (a + Z(r1)) / 2), walk: { d: X(d1), a: Z(r1) } }); }, lean = (r: number, d: number, to: [number, number]) => { const x = X(d), a = Z(r), dd = X(d + to[1]) - x, da = Z(r + to[0]) - a; out.push({ d: x, y: FL, a, ry: Math.atan2(-dd, da), lit: lit(x, FL, a) }); };
     for (let i = 0; i < 13 * k; i++) { const E = i % 3 < 2, m = E ? 12.6 : -56.6, w = E ? 2.9 : -2.9, d = m + w * g(); go(-24 + g() * 30, d, 40 + g() * 38, d + (g() - .5) * .4); } for (let i = 0; i < 9 * k; i++) { const r = SW[0] + .8 + g() * 4.4; go(r, -58 + g() * 26, r, -14 + g() * 28); }
@@ -171,6 +199,8 @@ export function atochaCercanias(e: Env) {
     for (const [i, p] of P.entries()) for (let n = 0, t = 0; n < [15, 19, 13, 11, 8][five.indexOf(p)] * k && t < 200; t++) { void i; const a = Z(-54 + g() * 148 - (g() < .15 ? 55 : 0)), d = p.L(a) + 1.5 + g() * (p.R(a) - p.L(a) - 3); if (a < p.a0 + 2 || a > p.a1 - 2 || p.busy.concat(p.holes).some(o => a > o.a0 - .5 && a < o.a1 + .5 && d > o.d0 - .5 && d < o.d1 + .5) || out.some(o => o.y < 2 && Math.hypot(o.d - d, o.a - a) < .7)) continue; const side = d > p.mid(a) ? 1 : -1; out.push({ d, y: p.h, a, ry: g() < .6 ? -side * Math.PI / 2 + (g() - .5) : g() * 6.28, lit: on(a) ? lit(d, p.h, a) : .25 }); n++; if (g() < .45) { const D = d + (g() - .5) * .3, A = a + .75; if (A < p.a1 - 2 && !p.busy.concat(p.holes).some(o => A > o.a0 - .5 && A < o.a1 + .5 && D > o.d0 - .5 && D < o.d1 + .5)) { out.push({ d: D, y: p.h, a: A, ry: Math.PI + (g() - .5) * .8, lit: on(A) ? lit(D, p.h, A) : .25 }); n++; } } }
   }
   // the station's own benches in place of the common ones
+  yield;
   const add = b.add.bind(b); b.add = (m, t, d, y, a, o) => add(m, t === K.bench || t === K.benchLow ? bench : t, d, y, a, o);
+  yield;
   e.own = u => { const o = [0, 0, 0, 0, 0], w = [0, 0, 0, 0, 0]; b.sp.at(0, 0, Z(30), o); b.sp.at(0, 0, Z(-30), w); const south = new THREE.Vector3(w[0] - o[0], 0, w[2] - o[2]).normalize(), mk = (t: THREE.Texture, o: THREE.MeshStandardMaterialParameters, wet = false) => { const m = bake(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, ...o }), u, wet ? sheen(south, day) : undefined, wet ? 'atsheen' : ''); m.addEventListener('dispose', () => t.dispose()); return m; }; return { atv: mk(screens(e), { roughness: .35 }), ats: mk(art(), { roughness: .4, alphaTest: .5 }), atb: mk(art(), { roughness: .5, metalness: .2, side: THREE.DoubleSide, alphaTest: .32 }), gran: mk(terracotta(), { roughness: .2 }, true), edge: mk(edging(), { roughness: .55 }, true), atf: mk(floorTex(), { roughness: .5 }) }; };
 }

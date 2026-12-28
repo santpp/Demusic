@@ -1,3 +1,4 @@
+import { fine } from './texq';
 import { loadJson } from './load';
 import { Distance } from './distance';
 import { shot, square, type Shot } from './photomap';
@@ -92,7 +93,7 @@ export class Tile {
   /** Do one step of building the tile; true once it is complete. */
   step() { return !!this.work.next().done; }
   private *make(g: THREE.BufferGeometry, m: TerrainMaterials, q: Quality): Generator<void, void> {
-    const { d, lite } = this; yield; const tex = this.photo?.map ?? this.paint(d, lite ? 256 : q === 'high' ? 1024 : 512); yield; const field = m.fancy && !lite ? yield* streetField(d.r, TS, q === 'high' ? 1024 : 512, (c, i) => { const [h, p, v] = way(d, i); return c === 8 ? [-1, h + v] : c < 9 ? [h + p, h + p + v] : c === 9 ? [h, h + .3] : [0, h]; }) : null, mat = m.ground(tex, field, !!this.photo), mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; this.group.add(mesh); this.own.push(g, tex, mat); if (field) { this.own.push(field); this.field = field; } this.floor = mat; if (field) { yield; this.lines(d, m); }
+    const { d, lite } = this; yield; const tex = this.photo?.map ?? this.paint(d, lite ? 256 : fine(1024, 512, 512)); yield; const field = m.fancy && !lite ? yield* streetField(d.r, TS, q === 'high' ? 1024 : 512, (c, i) => { const [h, p, v] = way(d, i); return c === 8 ? [-1, h + v] : c < 9 ? [h + p, h + p + v] : c === 9 ? [h, h + .3] : [0, h]; }) : null, mat = m.ground(tex, field, !!this.photo), mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; this.group.add(mesh); this.own.push(g, tex, mat); if (field) { this.own.push(field); this.field = field; } this.floor = mat; if (field) { yield; this.lines(d, m); }
     yield; yield* this.buildings(d, m); yield; if (this.tx === 12 && this.ty === -13) for (const { m: x, g } of valleShops(this.tx * TS, this.ty * TS, (x, y) => this.local(x, y) - 600, lite, (x, y) => this.flat(x, y))) { this.group.add(x); this.own.push(g); } for (const { m: x, g } of valleBlocks(this.tx * TS, this.ty * TS, d.b, (x, y) => this.local(x, y) - 600, lite)) { this.group.add(x); this.own.push(g); } if (d.g) m.brands.build(d.g.filter(g => !isValleSign(this.tx * TS + g[0] / 10, this.ty * TS + g[1] / 10, g[4])).map(g => (g[5] === 2 || this.onWall(g) ? g : this.rehang(g))).filter(g => g !== null), (x, y) => this.local(x, y) - 600, m.city.plain, m.city.front, (g, k) => { const x = new THREE.Mesh(g, k); x.castShadow = k === m.city.plain && !lite; x.receiveShadow = true; this.group.add(x); this.own.push(g); }); yield; yield* this.trees(d, m, q); if (!lite) { yield; if (q !== 'low') yield* this.meadow(d, m, q); this.boulders(d, m, q); this.lamps(d, m); this.pools(); yield* this.street(d, m, q); }
   }
   /** Height at tile-local east/north. */
@@ -342,7 +343,7 @@ export class TerrainMaterials {
   /** Centre of Atocha's covered hall and 1 when near: ground inside it is not drawn. */ hall = { value: new THREE.Vector4(0, 0, 0, 0) };
   cuts = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1e6, 0, 1e6, 0)) }; cutDir = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) };
   constructor(q: Quality) {
-    this.granite = new THREE.MeshStandardMaterial({ map: rockTex(q === 'high' ? 512 : 256), roughness: 1 }); this.city = new CityKit(q); this.init(q); this.walls = this.fancy ? [this.facade(q)] : [0, 1, 2, 3].map(k => { const t = facadeTex(k); return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, metalnessMap: t.orm, metalness: 1, emissiveMap: t.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 1 }); });
+    this.granite = new THREE.MeshStandardMaterial({ map: rockTex(fine(512, 256, 256)), roughness: 1 }); this.city = new CityKit(q); this.init(q); this.walls = this.fancy ? [this.facade(q)] : [0, 1, 2, 3].map(k => { const t = facadeTex(k); return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughnessMap: t.orm, metalnessMap: t.orm, metalness: 1, emissiveMap: t.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 1 }); });
     const hi = q === 'high', msaa = q !== 'low';
     this.leaf = [false, true].map(p => new THREE.MeshStandardMaterial({ map: foliageTex(p, hi ? 1024 : 512), vertexColors: true, roughness: .8, alphaTest: .42, alphaToCoverage: msaa, side: THREE.DoubleSide }));
     { const b = barkTex(hi ? 512 : 256); this.bark = new THREE.MeshStandardMaterial({ map: b, normalMap: normalFrom(b, 2.4), roughness: 1 }); } this.grass = new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 1, alphaTest: .35, alphaToCoverage: msaa, side: THREE.DoubleSide });
@@ -378,7 +379,7 @@ export class TerrainMaterials {
   private dusk = { value: 0 };
   /** One material for every wall and roof: repeating surface, windows by bay with depth and things hanging inside, dirt, and lit rooms at night. */
   private facade(q: Quality) {
-    const { col: sur, nor: sun, size } = surfaceTex(q === 'high' ? 512 : 256), [bay, ban] = bayTex(q === 'high' ? 512 : 256), W = 32, H = 3 + STYLE.length, T = new Float32Array(W * H * 4); BAYS.forEach(([x, y, w, h, d, k], i) => { T.set([x / 3, y / 3, w / 3, h / 3], i * 4); T.set([d / 3, k, 0, 0], (W + i) * 4); }); STYLE.forEach(([sf, pat], i) => { T[(W * 2 + i) * 4] = sf; T[(W * 2 + i) * 4 + 1] = 1 / size[sf]; pat.forEach((v, j) => { T[(W * (3 + i) + j) * 4] = v; }); }); const tab = new THREE.DataTexture(T, W, H, THREE.RGBAFormat, THREE.FloatType); tab.needsUpdate = true;
+    const { col: sur, nor: sun, size } = surfaceTex(fine(512, 256, 256)), [bay, ban] = bayTex(fine(512, 256, 256)), W = 32, H = 3 + STYLE.length, T = new Float32Array(W * H * 4); BAYS.forEach(([x, y, w, h, d, k], i) => { T.set([x / 3, y / 3, w / 3, h / 3], i * 4); T.set([d / 3, k, 0, 0], (W + i) * 4); }); STYLE.forEach(([sf, pat], i) => { T[(W * 2 + i) * 4] = sf; T[(W * 2 + i) * 4 + 1] = 1 / size[sf]; pat.forEach((v, j) => { T[(W * (3 + i) + j) * 4] = v; }); }); const tab = new THREE.DataTexture(T, W, H, THREE.RGBAFormat, THREE.FloatType); tab.needsUpdate = true;
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); m.customProgramCacheKey = () => 'facade';
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uTab: { value: tab }, uSur: { value: sur }, uSun: { value: sun }, uBay: { value: bay }, uBan: { value: ban }, uNz: { value: this.fancy!.noise }, uDusk: this.dusk });
@@ -388,7 +389,7 @@ export class TerrainMaterials {
   }
   /** Layered ground; not used at low quality. */
   static fancy = false; fancy: { lay: THREE.Texture[]; noise: THREE.Texture; none: THREE.Texture } | null = null; readonly paint = paintMat();
-  init(q: Quality) { TerrainMaterials.fancy = q !== 'low'; if (q !== 'low') this.fancy = { lay: layers(q === 'high' ? 1024 : 512), noise: noiseTex(), none: noField() }; }
+  init(q: Quality) { TerrainMaterials.fancy = q !== 'low'; if (q !== 'low') this.fancy = { lay: layers(fine(1024, 512, 512)), noise: noiseTex(), none: noField() }; }
   ground(map: THREE.Texture, field: THREE.Texture | null = null, photo = false) {
     const F = this.fancy, m = new THREE.MeshStandardMaterial({ map, roughness: 1, color: photo ? 0xcec8ba : 0xb8b4aa });
     m.onBeforeCompile = s => {
@@ -404,7 +405,7 @@ export class TerrainMaterials {
 export class Terrain {
   readonly group = new THREE.Group(); readonly mat: TerrainMaterials; private tiles = new Map<string, Tile | null>(); private avail = new Set<string>(); private ready: { k: string; tx: number; ty: number; d: TileJson; lite: boolean; p: Shot | null }[] = []; private swap = '';
   /** Aerial photo for a tile in the size its form needs. */
-  private shot(tx: number, ty: number, lite: boolean) { return shot(tx, ty, this.q === 'high' ? (lite ? 512 : 1024) : lite ? 256 : 512); }
+  private shot(tx: number, ty: number, lite: boolean) { return shot(tx, ty, lite ? fine(512, 256, 256) : fine(1024, 512, 512)); }
   far!: THREE.Mesh; private skyline!: THREE.Mesh; private origin = new THREE.Vector3(); private gen = 0;
   constructor(private q: Quality, readonly w: WorldJson, hills: SierraParts = []) {
     this.mat = new TerrainMaterials(q); this.streets = new Streets(this.mat.city, q, ROADW, (x, z, h) => this.bridges?.level(x, z, .5, h) ?? bridgeLevel(x, z) ?? this.height(x, z));

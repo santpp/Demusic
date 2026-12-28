@@ -1,5 +1,6 @@
 // Optional detailed S-102 for the high-speed traffic: the player's own converted copy of a train pack, read from data that is never committed.
 // Without that data ave.ts draws a built-in body.
+import { fine } from '../../world/texq';
 import * as THREE from 'three';
 import type { Quality } from '../../types';
 
@@ -14,7 +15,7 @@ export async function loadS102Pack(q: Quality): Promise<S102Pack | null> {
     const r = await fetch(`${base}s102.bin`); if (!r.ok) return null; const data = await r.arrayBuffer(); const n = new DataView(data).getUint32(0, true); if (n > data.byteLength || n < 100) return null;
     const { cars } = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as { cars: CarJ[] }, [rgb, a] = await Promise.all([image(`${base}s102-rgb.webp`), image(`${base}s102-a.webp`)]);
     // colour and mask are stored apart: a canvas would lose the colour of see-through texels
-    const k = q === 'high' ? 1 : .5, w = rgb.width * k, h = rgb.height * k, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
+    const k = fine(1, .5, .5), w = rgb.width * k, h = rgb.height * k, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(a, 0, 0, w, h); const m = g.getImageData(0, 0, w, h).data; g.drawImage(rgb, 0, 0, w, h); const o = g.getImageData(0, 0, w, h).data; for (let i = 3; i < o.length; i += 4) o[i] = m[i - 1]; rgb.close(); a.close(); c.width = c.height = 1;
     const atlas = new THREE.DataTexture(new Uint8Array(o.buffer), w, h); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = q === 'high' ? 8 : 4; atlas.needsUpdate = true;
     return { cars, data, at: 4 + n, atlas, q };

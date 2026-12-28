@@ -1,3 +1,4 @@
+import { fine } from '../../world/texq';
 import * as THREE from 'three';
 import type { CarModel, Quality, TrainDef, TrainModel } from '../../types';
 import { Build, E, Paint, Prof, cercanias, lin, makeUniforms, renfeLogo, st, text, tint, type Hole, type Style } from './kit';
@@ -122,10 +123,10 @@ export const s446: TrainDef = {
   id: 's446', name: 'Renfe serie 446',
   perf: { massKg: 166000, powerW: 2400000, maxSpeedKmh: 100, accel: 1.0, serviceBrake: 1.0, emergencyBrake: 1.2, jerk: .8 },
   build(q: Quality): TrainModel {
-    const u = makeUniforms(), SC = q === 'high' ? 1 : .5, paint = new Paint(2048 * SC, 1024 * SC), at = new Atlas(paint, SC), hi = q !== 'low'; let dr!: readonly [number, number, number, number];
+    const u = makeUniforms(), SC = 1, paint = new Paint(2048 * SC, 1024 * SC), at = new Atlas(paint, SC), hi = q !== 'low'; let dr!: readonly [number, number, number, number];
     const art = { renfe: at.add(640, 248, (g, w, h) => renfeLogo(g, w / 2 - 16, h / 2 - 4, 168, '#6c2a63')), c: at.add(256, 256, g => cercanias(g, 128, 128, 122)), num: at.add(512, 200, (g, w, h) => text(g, UNIT + 'M', w / 2, h / 2, 184, '#fff', { w: 700, max: 500 })), cw: at.add(128, 128, g => cercanias(g, 64, 64, 60, '#ffffff', '#d42a22')), tri: at.add(210, 390, (g, w, h) => { g.fillStyle = '#34383c'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(0, h); g.fill(); }), triR: at.add(210, 390, (g, w, h) => { g.fillStyle = '#34383c'; g.beginPath(); g.moveTo(w, 0); g.lineTo(0, 0); g.lineTo(w, h); g.fill(); }), uic: ['9-446-' + UNIT + '-1', '7-446-' + UNIT + '-3', '9-446-' + UNIT + '-9'].map(t => at.add(300, 40, (g, w, h) => text(g, t, w / 2, h / 2, 34, '#3d3f42', { w: 600 }))), pmr: at.add(110, 110, wheelchair), door: at.add(110, 110, doorSign) } as unknown as Art;
     dr = at.rect(720, 112); art.dest = paint.uv(...dr); const mr = at.rect(900, 120); art.map = paint.uv(...mr);
-    const np = new Paint(q === 'high' ? 2048 : 1024, q === 'high' ? 1024 : 512), mats = carMats(u, paint.tex, q, np.tex), cars: CarModel[] = []; paintNose(np);
+    const np = new Paint(fine(2048, 1024, 1024), fine(1024, 512, 512)), mats = carMats(u, paint.tex, q, np.tex), cars: CarModel[] = []; paintNose(np);
 
     const body = (b: CarBuf, z0: number, z1: number, li0: number, li1: number, doors: number[], cabEnd: boolean) => {
       const pt = sidePaint(cabEnd), wins: Win[] = [], e = [li0, ...doors.flatMap(d => [d - .65, d + .65]), li1];

@@ -53,7 +53,7 @@ export function buildCab(low: boolean): Cab {
     G.forEach((q, i) => { const X = 128 + i * 256, Y = 128; c.fillStyle = '#0a0b0c'; c.beginPath(); c.arc(X, Y, 126, 0, 7); c.fill(); c.fillStyle = '#f1f0e6'; c.beginPath(); c.arc(X, Y, 114, 0, 7); c.fill(); c.strokeStyle = c.fillStyle = '#111'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let k = 0; k <= 20; k++) { const a = Math.PI * (.75 + 1.5 * k / 20), R = k % 2 ? 98 : 90; c.lineWidth = k % 2 ? 2 : 4; c.beginPath(); c.moveTo(X + Math.cos(a) * 108, Y + Math.sin(a) * 108); c.lineTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); c.stroke(); if (k % 4 === 0) { c.font = 'bold 24px Arial'; c.fillText(String(Math.round(q.max * k / 20)), X + Math.cos(a) * 70, Y + Math.sin(a) * 70); } } c.font = '22px Arial'; c.fillText(q.n, X, Y + 78); });
     // printed labels
     c.fillStyle = '#e9edef'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; LABELS.forEach((t, i) => c.fillText(t, 128 + (i % 4) * 256, 292 + Math.floor(i / 4) * 64, 246));
-  }, { k: low ? 1 : 2, aniso: 16 }));
+  }, { k: 2, aniso: 16 }));
   const fm = keep(baked({ map: face, level: .75, real: .3, rough: .4, low })), fg = new Geo(), onP = (u: number, v: number, lift: number, fn: () => void, q = fg) => q.at(new THREE.Matrix4().makeRotationX(-(Math.PI / 2 - DESK.tilt)).setPosition(...onPanel(u, v, lift)), fn);
   const decal = (u: number, v: number, w: number, h: number, r: [number, number, number, number], lift = .003) => onP(u, v, lift, () => fg.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], [1, 1, 1], [r[0] / 1024, 1 - r[3] / 1024, r[2] / 1024, 1 - r[1] / 1024]));
   G.forEach((q, i) => decal(q.u, q.v, q.r * 2, q.r * 2, [i * 256 + 1, 1, i * 256 + 255, 255]));

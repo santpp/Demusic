@@ -1,5 +1,6 @@
 // The Monastery of San Lorenzo de El Escorial, on the footprint and orientation in Overture Maps (208 x 163 m, turned 12.15 degrees).
 // Heights: IGN 5 m terrain model for the ground; 95 m from church floor to the top of the dome's cross; 55 m corner towers.
+import { fine } from './texq';
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { canvas, rng } from './textures';
@@ -14,7 +15,7 @@ export const isMonasterio = (x: number, north: number) => { const [a, b] = local
 /* One texture, 14.4 m wide and 80 m high, in bands, so that a whole landmark is one draw call. */
 export const ATLAS = { w: 14.4, h: 80, face: 0, tower: 24, plain: 36, arc: 48, slate: 64, flat: 78.5 };
 let atlas: THREE.Texture | undefined;
-const atlasTex = (q: Quality) => atlas ??= canvas(q === 'high' ? 1024 : 512, q === 'high' ? 2048 : 1024, c => {
+const atlasTex = (q: Quality) => atlas ??= canvas(fine(1024, 512, 512), fine(2048, 1024, 1024), c => {
   const W = c.canvas.width, H = c.canvas.height, r = rng(1584), px = W / ATLAS.w, py = H / ATLAS.h, box = (x: number, y: number, w: number, h: number, s: string) => { c.fillStyle = s; c.fillRect(x * px, H - (y + h) * py, w * px, h * py); };
   box(0, 0, ATLAS.w, ATLAS.h, '#d9ccb2');
   for (let y = 0, j = 0; y < 64; y += .5, j++) for (let x = -(j % 2) * .6; x < ATLAS.w; x += 1.2) { const k = 205 + r() * 26, w = r() < .2 ? -12 : 0; box(x + .015, y + .015, 1.17, .47, `rgb(${k + 8 + w | 0},${k - 5 + w | 0},${k - 32 + w | 0})`); }

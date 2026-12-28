@@ -39,25 +39,37 @@ const atlas = () => canvasTex(2048, 1024, g => {
 }, { repeat: false, aniso: 16 });
 const binT = latheT([[.18, 0], [.19, .03], [.19, .82], [.16, .86], [.1, .86], [.1, .66], [0, .66]], 16), colT = latheT([[1, 0], [1, .25], [1, .5], [1, .75], [1, 1]], 32), palmT = (() => { const t = { p: [] as number[], n: [] as number[], uv: [] as number[], c: [] as number[], i: [] as number[] }, r = rng(3); for (let k = 0; k < 26; k++) { const a = k * 2.4, up = .2 + (k % 5) * .28 + r() * .1, L = 1.5 + r() * .5, x = Math.cos(a), z = Math.sin(a); const o = t.p.length / 3; for (let i = 0; i <= 5; i++) { const u = i / 5, R = L * u, y = up * 1.4 * u - 1.35 * u * u, W = .3 * Math.sin(Math.PI * (.12 + u * .86)); for (const s of [-1, 1]) { t.p.push(x * R - z * W * s, y - W * .35, z * R + x * W * s); t.n.push(0, 1, 0); t.uv.push(0, 0); t.c.push(1, 1, 1); } if (i < 5) { const q = o + i * 2; t.i.push(q, q + 1, q + 3, q, q + 3, q + 2, q, q + 3, q + 1, q, q + 2, q + 3); } } } return t; })();
 
-export function piramides(e: Env) {
+export function* piramides(e: Env): Generator<void, void> {
   const { b, q, tf } = e, w = west(e), s = tf.s, low = q < 1; b.ambient = .09; e.shell = tf.ra([-END, END]);
+  yield;
   e.own = u => { const M = (map: THREE.Texture, roughness: number, metalness = 0, o: THREE.MeshStandardMaterialParameters = {}) => bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness, metalness, ...o }), u); return { gran: M(floor(), .1, .08), edge: M(edge(), .22), pgr: M(granite(), .55), pms: M(atlas(), .4, 0, { alphaTest: .4 }) }; };
+  yield;
   const uv = ([a, c, d, f]: R4): R4 => [a + .0015, c + .003, d - .0015, f - .003];
+  yield;
   const Q = (m: string, [A, B, D, E]: P3[], n: P3, o: Opt) => { const u = [B[0] - A[0], B[1] - A[1], A[2] - B[2]], v = [E[0] - A[0], E[1] - A[1], A[2] - E[2]], N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], z = o.uv; if (N[0] * n[0] + N[1] * n[1] - N[2] * n[2] >= 0) w.quad(m, A, B, D, E, o); else w.quad(m, B, A, E, D, z ? { ...o, uv: [z[2], z[1], z[0], z[3]] } : o); };
+  yield;
   for (const p of e.plats) { const right = p.mid(0) > tf.d(MID) ? 1 : -1, x = right * (NEAR - MID) + tf.d(MID); if (right > 0) p.R = () => x; else p.L = () => x; p.mid = a => (p.L(a) + p.R(a)) / 2; p.line = () => x - right * .5; p.w = p.R(0) - p.L(0); }
+  yield;
   const T = [...e.tr(0)].sort((x, y) => x - y), sides = [1, -1].map(o => { const ed = MID + o * 3.4, t = MID + o * 1.75, wall = MID + o * HW, far = MID + o * (FAR - MID), p = e.plats.find(p => Math.abs(p.mid(0) - tf.d((ed + wall) / 2)) < 2)!, k = T.findIndex(x => Math.abs(x - tf.d(t)) < .8); return { o, ed, t, wall, far, p, f: o > 0 ? 'N' : 'S', via: Math.min(2, viaNo(Math.max(0, k), T, s, e.via)) }; }), across = (x: number, y: number): [number, number] => [Math.min(x, y), Math.max(x, y)];
   // ---- light: one line of tubes above each edge and little else
+  yield;
   const tube = (d: number, a0: number, a1: number) => { const [x, z] = tf.ra([a0, a1]); lightLine(b, () => tf.d(d), 3.92, x, z, .16, 2.1, [1.22, .13]); w.span('paint', [d - .11, d + .11], [3.94, 4.06], [a0, a1], DARK); if (q) for (let a = a0 + 2; a < a1; a += 4) w.box('paint', d, 4.06, a, .03, (a > A0 && a < A1 ? TOP : vy(d)) - 4.06, .03, DARK); };
+  yield;
   for (const x of sides) { tube(x.ed + x.o * .5, -END + 5, END - 5); const [u, v] = tf.ra([A0 + 2, A1 - 2]); b.addLamp({ d: tf.d(x.wall + x.o * 2), y: 3.4, a0: u, a1: v, i: .6 }); }
   // ---- narrow stretches: low vault, walls of upright dark panels
+  yield;
   const N = low ? 8 : 16; for (const r of [[-END, A0], [A1, END]] as [number, number][]) { const [a0, a1] = tf.ra(r), [l, g] = tf.rd([MID - HW, MID + HW]); hall(b, { a0, a1, wl: () => l, wr: () => g, bands: [{ y0: P0 + .22, y1: HV, m: 'paint', col: rgb(0x5f5f5f) }, { y0: -.5, y1: P0 + .22, m: 'conc', col: C.grey }], ceil: Array.from({ length: N + 1 }, (_, i) => { const t = (1 - Math.cos(Math.PI * i / N)) / 2; return [t, vy(MID + HW * (2 * t - 1))] as [number, number]; }), ceilMat: 'conc', ceilCol: rgb(0x4b4a49), ceilVs: .25, smooth: true, portal: [r[0] === -END === s > 0, r[1] === END === s > 0], portalCol: rgb(0x3c3c3d), tracks: e.tr });
     for (const x of sides) { for (let a = r[0] + .6; a < r[1]; a += low ? 2.4 : 1.2) w.box('paint', x.wall - x.o * .015, P0 + .22, a, .03, HV - P0 - .26, .035, rgb(0x15171a)); for (let a = r[0] + 7, k = 0; a < r[1] - 4; a += 9, k++) { if (k % 2) { w.box('paint', x.wall - x.o * .35, 2.3, a, .7, .62, .06, rgb(0xb5201f)); for (const [n, z] of [['W', -.04], ['E', .04]] as [string, number][]) w.face('pms', n, x.wall - x.o * .35, 2.61, a + z, .56, .36, { uv: uv(DIA(x.via)), lit: .5 }); } w.face('pms', x.f, x.wall - x.o * .03, 2.55, a + 3, 2.2, .264, { uv: uv(k % 2 ? OUTS : NAME) }); } } }
   // ---- hall with columns: black ceiling on beams, recessed tiled walls
+  yield;
   for (const x of sides) { const [v0, v1] = [x.wall, x.far], n = low ? 2 : 4; for (const [u, v] of [[A0, OUT[0] - 2.2], [OUT[0] + 2.2, OUT[1] - 2.2], [OUT[1] + 2.2, A1]]) w.sw('tile', () => { const P: Prof = Array.from({ length: n + 1 }, (_, i) => [v1, P0 + 3.1 * i / n]); return x.o > 0 ? P : P.reverse(); }, u, v, { col: BLUEG, vs: .8, wall: true }); w.sw('paint', () => { const P: Prof = [[v1, P0 + 3.1], [v1, 5], [v1, TOP]]; return x.o > 0 ? P : P.reverse(); }, A0, A1, { col: rgb(0x3f3d3c), wall: true });
     for (const [a, m] of [[A0, 'E'], [A1, 'W']] as [number, string][]) { const c = across(v0, v1); w.face('panel', m, (v0 + v1) / 2, (P0 + TOP) / 2, a, c[1] - c[0], TOP - P0, { col: rgb(0x6f747a), uv: [0, 0, 1.9, 2.3] }); }
     const V = 1 / 2.4, k = 3; for (let i = 0; i < k; i++) { const g0 = v0 + (v1 - v0) * i / k, g1 = v0 + (v1 - v0) * (i + 1) / k; w.sw('gran', () => { const P: Prof = [[g0, P0, (g0 - x.ed) * V], [g1, P0, (g1 - x.ed) * V]]; return x.o > 0 ? P : P.reverse(); }, A0, A1, { vs: V, col: PALE }); } }
+  yield;
   for (const a of [A0, A1]) for (let i = 0; i < N; i++) { const u = MID + HW * (2 * i / N - 1), v = MID + HW * (2 * (i + 1) / N - 1); Q('conc', [[u, vy(u), a], [v, vy(v), a], [v, TOP, a], [u, TOP, a]], [0, 0, a > 0 ? -1 : 1], { col: rgb(0x6b6a68), uv: [u * .25, -TOP * .25, v * .25, -vy(u) * .25] }); }
+  yield;
   { const [d0, d1] = across(sides[0].far, sides[1].far); for (let i = 0; i < 6; i++) { const u = d0 + (d1 - d0) * i / 6, v = d0 + (d1 - d0) * (i + 1) / 6; w.sw('conc', () => [[v, TOP, v * .25], [u, TOP, u * .25]], A0, A1, { col: SOOT, vs: .25 }); } for (let a = A0 + 4; a < A1; a += 8) w.span('conc', [d0, d1], [TOP - .42, TOP], [a - .22, a + .22], SOOT, { us: .25 }); for (let a = A0; a < A1; a += 46) w.face('conc', 'U', MID, -.49, a + 23, d1 - d0, 46, { col: rgb(0x4a4743), uv: [0, 0, 6, 12] }); }
+  yield;
   for (const x of sides) { const cd = x.wall + x.o * .42; for (let a = A0 + 6, k = 0; a < A1 - 3; a += 6.6, k++) { // columns: white above, grey below, a yellow ring between
       w.add('paint', colT, cd, P0 + .06, a, { sc: [.64, 1.02, .64], col: rgb(0xb9bab4) }); w.add('paint', colT, cd, P0 + 1.08, a, { sc: [.643, .09, .643], col: YEL }); w.add('paint', colT, cd, P0 + 1.17, a, { sc: [.64, TOP - P0 - 1.17, .64], col: WHITE }); w.add('paint', colT, cd, P0, a, { sc: [.66, .1, .66], col: DARK }); { const [y0, y1] = tf.rd([cd - .6, cd + .6]), z = tf.a(a); x.p.busy.push({ a0: z - .62, a1: z + .62, d0: y0, d1: y1 }); }
       if (k % 3 === 1) for (const n of [-1, 1]) w.face('pms', n > 0 ? 'E' : 'W', cd - x.o * .3, 3.5, a + n * .68, 1.2, 1.2, { uv: uv(DIA(x.via)), lit: .55 });
@@ -72,8 +84,11 @@ export function piramides(e: Env) {
     const m = (x.ed + x.wall) / 2; for (const z of [-53, 16, 50]) { const a = (z - tf.a(0)) * s, t = a > A0 && a < A1 ? TOP : vy(m); w.rbox('paint', m, 2.98, a, 2, .74, .22, DARK, .04); for (const [n, k] of [['W', -.115], ['E', .115]] as [string, number][]) w.face('pms', n, m, 3.35, a + k, 1.84, .63, { uv: uv(LED(x.via)), lit: 1.2 }); for (const n of [-.7, .7]) w.box('paint', m + n, 3.7, a, .04, t - 3.7, .04, DARK); }
     e.covers.push({ p: x.p, a0: x.p.a0 + 1, a1: x.p.a1 - 1, y: 4.1, round: true }); { const g = m + x.o * .1; w.span('paint', [g - .04, g + .04], [4.08, 4.16], [-END + 3, END - 3], DARK); }
     for (const a of [-46, 76]) { const [y0, y1] = tf.rd(across(x.wall - x.o * .7, x.wall)), c = tf.a(a); w.rbox('paint', x.wall - x.o * .4, P0, a, .7, 1.8, .95, rgb(0x34393e), .02); w.face('sign', x.f, x.wall - x.o * .76, P0 + .92, a, .9, 1.6, { uv: U.vend, lit: .9 }); x.p.busy.push({ a0: c - .6, a1: c + .6, d0: y0, d1: y1 }); } }
+  yield;
   for (const x of sides) { const [y0, y1] = tf.rd(across(x.wall - x.o * .6, x.wall + .02 * x.o)); x.p.busy.push({ a0: x.p.a0, a1: x.p.a1, d0: y0, d1: y1 }); for (const a of [-94, -80, -62, -53, -35, 71.5, 82, 95]) { const d = x.wall - x.o * .36; w.rbox('metal', d, P0 + .42, a, .44, .05, 2.4, STEEL, .02); w.rbox('metal', d + x.o * .22, P0 + .52, a, .05, .36, 2.4, STEEL, .02); for (const n of [-.85, .85]) { w.box('paint', d, P0, a + n, .4, .24, .44, rgb(0x6d7276)); w.box('paint', d, P0 + .24, a + n, .42, .18, .46, RED); } e.benches.push({ d: tf.d(d), a: tf.a(a), y: P0, ry: (x.o > 0 ? -1 : 1) * s * Math.PI / 2 }); } for (const a of [-57.5, -30, 1.5, 34, 80]) for (const n of [0, .5]) w.add('metal', binT, x.wall - x.o * .3, P0, a + n, { col: n ? rgb(0x9aa0a4) : STEEL }); }
+  yield;
   for (const t of [0, -3.5]) trackBed(e, w, t, -END, END, rgb(0x6e6a63), null, true);
+  yield;
   if (!low) street(e, w, uv);
 }
 /** Pavilion on the street, over the platforms. */

@@ -8,9 +8,12 @@ type Ctx = CanvasRenderingContext2D;
 const cache = new Map<string, THREE.CanvasTexture>(); let RES = 1, cur = 1;
 /** Texture resolution multiplier: 2 for high quality. */
 export const setRes = (k: number) => { RES = k; };
+let later = false;
+/** Pictures made inside `f` are painted when first needed, so that a station's many do not come at once. */
+export const lazily = <R,>(f: () => R): R => { const was = later; later = true; try { return f(); } finally { later = was; } };
 export function canvasTex(w: number, h: number, draw: (g: Ctx, w: number, h: number) => void, o: { srgb?: boolean; repeat?: boolean; aniso?: number; mips?: boolean } = {}) {
-  const c = document.createElement('canvas'); c.width = w * cur; c.height = h * cur; const g = c.getContext('2d')!; g.scale(cur, cur); draw(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 8;
+  const c = document.createElement('canvas'), k = cur, paint = () => { c.width = w * k; c.height = h * k; const g = c.getContext('2d')!, was = cur; cur = k; g.scale(k, k); draw(g, w, h); cur = was; }; if (!later) paint();
+  const t = new THREE.CanvasTexture(c); if (later) { let done = false; Object.defineProperty(t.source, 'data', { get: () => { if (!done) { done = true; paint(); } return c; }, set: () => { /* fixed */ } }); } t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 8;
   if (o.mips === false) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t;
 }
 const shared = (n: string, f: () => THREE.CanvasTexture) => { const k = n + RES; let t = cache.get(k); if (!t) { cur = RES; cache.set(k, (t = f())); cur = 1; } return t; };

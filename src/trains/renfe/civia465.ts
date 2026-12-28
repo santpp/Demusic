@@ -1,3 +1,4 @@
+import { fine } from '../../world/texq';
 import * as THREE from 'three';
 import type { CabState, CarModel, Quality, TrainDef, TrainModel } from '../../types';
 import { cab465 } from './cab465';
@@ -182,7 +183,7 @@ export const civia465: TrainDef = {
   id: 'civia465', name: 'Renfe Civia 465',
   perf: { massKg: 157000, powerW: 2200000, maxSpeedKmh: 120, accel: 1.0, serviceBrake: 1.05, emergencyBrake: 1.25, jerk: .9 },
   build(q: Quality): TrainModel {
-    const u = makeUniforms(), SC = q === 'high' ? 1 : .5, paint = new Paint(2048 * SC, 1024 * SC), at = new Atlas(paint, SC), np = new Paint(q === 'high' ? 2048 : 1024, q === 'high' ? 1024 : 512), hi = q !== 'low'; paintNose(np);
+    const u = makeUniforms(), SC = 1, paint = new Paint(2048 * SC, 1024 * SC), at = new Atlas(paint, SC), np = new Paint(fine(2048, 1024, 1024), fine(1024, 512, 512)), hi = q !== 'low'; paintNose(np);
     const art = {
       renfe: at.add(640, 248, (g, w, h) => renfeLogo(g, w / 2 - 16, h / 2 - 4, 168, '#6b2a66')), c: at.add(200, 200, g => cercanias(g, 100, 100, 95)), cw: at.add(200, 200, g => cercanias(g, 100, 100, 95, '#ffffff', cRED)), num: at.add(440, 136, (g, w, h) => { text(g, UNIT, w * .4, h / 2, 128, '#e8322a', { w: 700 }); text(g, 'M', w * .86, h / 2, 128, '#f2c230', { w: 700 }); }),
       pmr: at.add(160, 160, wheelchair), door: at.add(110, 110, doorSign), uic: ['9-465-', '7-465-', '6-465-', '7-465-', '9-465-'].map((t, i) => at.add(300, 40, (g, w, h) => text(g, `${t}${i === 4 ? '5' : i === 3 ? '6' : '0'}${UNIT.slice(1)}-${i + 1}`, w / 2, h / 2, 34, '#3d3f42', { w: 600 }))), em: at.white,

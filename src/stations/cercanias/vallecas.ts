@@ -86,24 +86,33 @@ const RING = (() => { // raised ring of the emblem, three quarters of a turn wit
   return { hi: make(48), lo: make(15) };
 })();
 
-export function vallecas(e: Env) {
+export function* vallecas(e: Env): Generator<void, void> {
   const { b, tf, q } = e, s = tf.s, h = .68, p = e.plats.find(x => x.island && Math.abs(x.mid(0) - tf.d(MID)) < 3); e.own = vallecasMats; if (!p) return; setFine(b, true); const F = q > 1;
   // the same calls in the reference frame: turning by half a turn keeps every face the right way round
+  yield;
   const T = (v: P3): P3 => [tf.d(v[0]), v[1], tf.a(v[2])], quad = (m: string, A: P3, B: P3, D: P3, E: P3, o: Opt = {}) => b.quad(m, T(A), T(B), T(D), T(E), o), beam = (m: string, A: P3, B: P3, w: number, k: number, col: RGB, lit?: number) => b.beam(m, T(A), T(B), w, k, { col, lit }), pipe = (P: P3[], r: number, col: RGB, m = 'paint') => b.pipe(m, P.map(T), r, { col });
+  yield;
   const box = (m: string, d: number, y: number, a: number, w: number, k: number, l: number, col: RGB, o: { lit?: number; us?: number; skip?: string } = {}) => b.box(m, tf.d(d), y, tf.a(a), w, k, l, { col, ...o }), rbox = (m: string, d: number, y: number, a: number, w: number, k: number, l: number, col: RGB, r?: number) => b.rbox(m, tf.d(d), y, tf.a(a), w, k, l, { col, r });
+  yield;
   const sw = (m: string, f: Prof | ((a: number) => Prof), a0: number, a1: number, o: Parameters<typeof b.sweep>[4] = {}) => { const g = typeof f === 'function' ? f : () => f, [x, y] = tf.ra([a0, a1]); b.sweep(m, a => { const P = g(s > 0 ? a + (0 - tf.a(0)) : tf.a(0) - a); return s > 0 ? P.map(v => [tf.d(v[0]), v[1], v[2], v[3]] as Prof[number]) : P.map(v => [tf.d(v[0]), v[1], v[2], v[3]] as Prof[number]).reverse(); }, x, y, o); };
+  yield;
   type Dr = 'N' | 'S' | 'W' | 'E'; const DIR: Record<Dr, 'L' | 'R' | 'F' | 'B'> = s > 0 ? { N: 'R', S: 'L', W: 'F', E: 'B' } : { N: 'L', S: 'R', W: 'B', E: 'F' }, face = (m: string, d: number, y: number, a: number, w: number, k: number, dir: Dr, o: Opt = {}) => b.panel(m, tf.d(d), y, tf.a(a), w, k, DIR[dir], o);
+  yield;
   const pa = (a: number) => tf.a(a), L = (a: number) => (s > 0 ? p.L(pa(a)) : tf.d(0) - p.R(pa(a))), R = (a: number) => (s > 0 ? p.R(pa(a)) : tf.d(0) - p.L(pa(a))), M = (a: number) => (L(a) + R(a)) / 2, [E0, E1] = s > 0 ? [tf.d(0) + 0, 0] : [0, 0]; void E0; void E1;
+  yield;
   const lamp = (d: number, y: number, a0: number, a1: number, i: number) => { const [x, z] = tf.ra([a0, a1]); b.addLamp({ d: tf.d(d), y, a0: x, a1: z, i }); }, busy = (a0: number, a1: number, d0: number, d1: number) => { const [x, z] = tf.ra([a0, a1]), [u, v] = tf.rd([d0, d1]); p.busy.push({ a0: x, a1: z, d0: u, d1: v }); }, gnd = (d: number, a: number) => e.ground(tf.d(d), tf.a(a));
+  yield;
   const P0 = -119, P1 = 119, CAN: [number, number][] = [[-79.4, 6], [64, 88]], roofed = (a: number) => CAN.some(c => a > c[0] && a < c[1]);
 
   // ---- platform surface: from each edge inwards, darker under the canopies
+  yield;
   { const W = 2.15, DK: RGB = [.6, .62, .63], cut = [P0 - .9, ...CAN.flat(), P1 + .9], u = (x: number) => x / 5.2, [lo, hi] = tf.ra([-119.9, 119.9]), c0 = (a: number) => Math.min(Math.max(a, s > 0 ? tf.ra([0, 0])[0] - 200 : -200), 200); void lo; void hi; void c0;
     const lim = tf.s > 0 ? [p.a0, p.a1] : [-p.a1 + tf.a(0), -p.a0 + tf.a(0)]; cut[0] = lim[0] + .02; cut[cut.length - 1] = lim[1] - .02;
     for (let i = 0; i + 1 < cut.length; i++) { const col: RGB = i % 2 ? DK : [1, 1, 1], y = h + .014, parts = cut[i] < ENC[1] && cut[i + 1] > ENC[1] ? [[cut[i], ENC[1]], [ENC[1], cut[i + 1]]] : [[cut[i], cut[i + 1]]]; for (const [x, z] of parts) { const inn = x >= ENC[0] - .1 && z <= ENC[1] + .1 ? W : 0;
       sw('vfl', a => [[L(a) + .0, y, 0], [L(a) + 1.2, y, u(1.2)], [M(a) - inn, y, u(M(a) - inn - L(a))]], x, z, { vs: 1 / 5.2, col }); sw('vfl', a => [[M(a) + inn, y, u(R(a) - M(a) - inn)], [R(a) - 1.2, y, u(1.2)], [R(a), y, 0]], x, z, { vs: 1 / 5.2, col }); } } }
 
   // ---- canopies: white columns in pairs, cross beams with knee braces, dark ribbed soffit, deep fascia
+  yield;
   for (const [a0, a1] of CAN) {
     const big = a0 < 0, yi = h + 3.16, yo = h + 3.38, D = (a: number, g: number, t: number) => { const x0 = M(a) + g * 2.05, x1 = (g > 0 ? R(a) - .42 : L(a) + .42); return x0 + (x1 - x0) * t; }, z0 = a0 + (big ? .4 : 0);
     for (const g of [-1, 1]) {
@@ -128,7 +137,9 @@ export function vallecas(e: Env) {
   }
 
   // ---- glazed stair hall in the middle of the platform
+  yield;
   const HOLES: [number, number, 1 | -1][] = [[-70.6, -59.6, -1], [-54.4, -43.4, 1]], DOORS: [number, number][] = [[-58.6, -55.4], [-39.6, -37.2]], hw = 1.98;
+  yield;
   { const [E0, E1] = ENC, top = h + 2.82, mid = h + 1.18, step = q < 1 ? 5.4 : 1.8;
     busy(E0 - 2.5, E1 + .2, M(-57) - 2.2, M(-57) + 2.2);
     for (const g of [-1, 1]) {
@@ -152,6 +163,7 @@ export function vallecas(e: Env) {
   }
 
   // ---- the red tower: three by seven panels a side with dark joints, grey plinth and the ring on three faces
+  yield;
   { const W = 2.7, H = 6.5, y0 = h + .42, a = TOWER, d = M(a), row = H / 7, cols = [0, .145, .855, 1]; busy(a - 1.9, a + 1.9, d - 1.9, d + 1.9);
     rbox('stone', d, h, a, W + .14, .43, W + .14, rgb(0x7d8588), .02); box('paint', d, y0, a, W - .06, H, W - .06, JOINT); rbox('paint', d, y0 + H - .01, a, W + .04, .07, W + .04, DEEP, .02); b.addLamp({ d: tf.d(d), y: h + 6, a0: pa(a), a1: pa(a), i: .5 });
     const put = (u0: number, u1: number, y: number, k: number, dir: Dr, i: number) => { const g = .018, w = (u1 - u0) * W - g * 2, m = ((u0 + u1) / 2 - .5) * W, t = .045, c = 1 - ((i * 7) % 5) * .018, col: RGB = [RED[0] * c, RED[1] * c, RED[2] * c], o = W / 2 - .03 + t / 2; if (dir === 'E' || dir === 'W') rbox('paint', d + m, y + g, a + (dir === 'W' ? o : -o), w, k - g * 2, t, col, .012); else rbox('paint', d + (dir === 'N' ? o : -o), y + g, a + m, t, k - g * 2, w, col, .012); };
@@ -160,18 +172,25 @@ export function vallecas(e: Env) {
     for (const [o, uv] of [[-1.14, V.downR], [1.14, V.downL]] as [number, UV][]) { const x = d - o; face('vsg', x, y0 + row * 3.42, a - W / 2 - .06, .36, .36, 'E', { uv, lit: .5 }); box('paint', x, y0 + row * 3.42 - .18, a - W / 2 - .035, .36, .36, .04, WHITE); } }
 
   // ---- a double-deck set waiting at the other face of the platform, away from the player's track and the one that oncoming trains use
+  yield;
   if (q) { const d = -13.45, a = -30, at = (v: P3): P3 => [v[0] + d, v[1], v[2] + a]; r450({ quad: (m, A, B, D, E, o) => quad(m, at(A), at(B), at(D), at(E), o.uv ? { ...o, uv: [o.uv[0], 1 - o.uv[3], o.uv[2], 1 - o.uv[1]] } : o), box: (x, y, z, w, k, l, col) => box('paint', d + x, y, a + z, w, k, l, col), pipe: (P, k, col) => pipe(P.map(at), k, col) }, F); }
 
   // ---- lamps with two white globes, posts with the name of the station, track signs
+  yield;
   const globe = latheT(Array.from({ length: F ? 13 : 7 }, (_, i): [number, number] => { const t = Math.PI * i / (F ? 12 : 6); return [Math.sin(t) * .2, .2 - Math.cos(t) * .2]; }), F ? 20 : 8), light = (a: number, sign?: number) => { const d = M(a), y = h + 3.95; busy(a - .3, a + .3, d - .3, d + .3); column(b, tf.d(d), h, pa(a), .055, 3.95, WHITE, 'paint', F ? 14 : 6); rbox('paint', d, h, a, .24, .03, .24, STEEL); pipe([[d - .34, y - .06, a], [d + .34, y - .06, a]], .03, WHITE); for (const g of [-1, 1]) { b.add('paint', globe, tf.d(d + g * .34), y - .02, pa(a), { col: rgb(0xf4f3ec), lit: 1.7 }); if (F) column(b, tf.d(d + g * .34), y - .08, pa(a), .08, .08, rgb(0x8c6f4a), 'paint', 12); } lamp(d, y, a, a, 2.4);
     if (sign && q) for (const g of [-1, 1]) { const x = d + g * .52, uv = V.via[g > 0 ? 0 : 1]; box('paint', x, h + 2.75, a, .9, .52, .05, rgb(0x2c5a66)); for (const k of ['E', 'W'] as Dr[]) face('vsg', x, h + 3.01, a + (k === 'E' ? -.03 : .03), .9, .5, k, { uv, lit: .8 }); } };
+  yield;
   for (let a = -113.4, i = 0; a < -90; a += 14.1, i++) light(a, +(i === 1)); for (let a = 14, i = 0; a < 116; a += q ? 12.5 : 25, i++) if (!roofed(a)) light(a, +(i % 4 === 1));
+  yield;
   const names = (a: number) => { const d = M(a); busy(a - 3.2, a + 3.2, d - .3, d + .3); for (const o of [-2.6, 0, 2.6]) { column(b, tf.d(d), h, pa(a + o), .085, 3.05, STEEL, 'metal', F ? 20 : 8); if (!q) continue; for (const y of [.02, .62, 1.9, 2.55]) column(b, tf.d(d), h + y, pa(a + o), y < .1 ? .16 : .092, y < .1 ? .05 : .2, C.black, 'paint', F ? 20 : 8); for (const g of [-1, 1]) face('paint', d + g * .089, h + 1.36, a + o, .05, 1.05, g > 0 ? 'N' : 'S', { col: rgb(0xe23b2e), lit: .2 }); }
     box('paint', d, h + 2.5, a, .07, .62, 5.4, WHITE); for (const g of ['N', 'S'] as Dr[]) face('vsg', d + (g === 'N' ? .042 : -.042), h + 2.81, a, 5.3, .58 * 1.05, g, { uv: V.name, lit: .8 }); };
+  yield;
   names(-91.5); names(-107); for (const a of [20.2, 45.2, 95.2]) names(a);
 
   // ---- viaduct: deck, side platforms with their railings, walls, and the curved front under each side
+  yield;
   const ends: [number, number] = [-128, -24.5]; for (const [a0, a1, k] of [[ends[0], -74, 1.2], [-74, -40, 7.2], [-40, ends[1], 1.2]]) box('conc', (N_EDGE + S_EDGE) / 2, -1.62, (a0 + a1) / 2, N_EDGE - S_EDGE - k, .66, a1 - a0, rgb(0x8f8271), { us: .25 });
+  yield;
   for (const g of [1, -1]) {
     const edge = g > 0 ? N_EDGE : S_EDGE, D = (o: number) => edge - g * o, TA: [number, number] = [-101, 112], face0 = g > 0 ? 3.75 + 1.68 : -17.6 - 1.68, OUT: Dr = g > 0 ? 'N' : 'S', IN: Dr = g > 0 ? 'S' : 'N', dirP = (P: Prof): Prof => (g > 0 ? P : [...P].reverse()), yT = .6;
     // side platform: worn top, stained panels towards the track
@@ -206,6 +225,8 @@ export function vallecas(e: Env) {
     { const d = D(-7), a = HALL + g * 8.6, y = gnd(d, a); box('paint', d, y - .3, a, .5, .5, 1.3, C.dark); box('paint', d, y + .2, a, .3, 4.1, 1.06, [.9, .032, .05], { lit: .25 }); for (const k of ['N', 'S'] as Dr[]) { face('sign', d + (k === 'N' ? .156 : -.156), y + 3.7, a, .98, .98, k, { uv: U.mark, lit: 1 }); face('sign', d + (k === 'N' ? .156 : -.156), y + 1.7, a, .84, 1.29, k, { uv: U.zone, lit: .8 }); } if (q) for (let X = -14; X <= 14; X += 2.8) { const D1 = D(-9.4), A = HALL + g * X, Y = gnd(D1, A); column(b, tf.d(D1), Y - .1, pa(A), .06, 1.05, C.dark, 'paint', F ? 12 : 6); } }
   }
   // abutments across the two streets, and the body of the hall between them
+  yield;
   for (const [a, k] of [[-92, 'W'], [-74, 'E'], [-40, 'W'], [-26, 'E']] as [number, Dr][]) { const m = (N_EDGE + S_EDGE) / 2, w = N_EDGE - S_EDGE - 1.2; face('conc', m, -3.5, a, w, 5, k, { col: rgb(0x9b9890), uv: [0, 0, w * .25, 1.25] }); }
+  yield;
   setFine(b, true);
 }

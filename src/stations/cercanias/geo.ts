@@ -31,6 +31,8 @@ export class Space {
   chord(a0: number, a1: number) { const k = this.sharp(a0, a1); return k > 1 / 700 ? 2 : k > 1 / 1600 ? 10 / 3 : 5; }
   /** Everything built inside f stands on straight axes, tangent to the track at a: buildings and bridges are not bent. */
   rigid(a: number, f: () => void) { const o = [0, 0, 0, 0, 0], p = [0, 0, 0, 0, 0]; this.lock = null; this.at(0, 0, a + 2, p); this.at(0, 0, a, o); this.lock = [...o, a, (p[1] - o[1]) / 2]; f(); this.lock = null; }
+  /** The same, in small steps. */
+  *rigidly(a: number, f: () => Generator<void, void>): Generator<void, void> { const o = [0, 0, 0, 0, 0], p = [0, 0, 0, 0, 0]; this.lock = null; this.at(0, 0, a + 2, p); this.at(0, 0, a, o); this.lock = [...o, a, (p[1] - o[1]) / 2]; yield* f(); this.lock = null; }
   /** Bent coordinates of a point given on the straight axes through a. */
   /** Origin of the straight axes in use, for stations that ask for exact places. */
   get origin() { return this.exact && this.lock ? this.lock[5] : undefined; }
@@ -153,7 +155,7 @@ export class Builder {
     this.panel(m, d + s[0] * g, y, a + s[1] * g, w, h, dir, o); this.panel(m, d - s[0] * g, y, a - s[1] * g, w, h, op, o);
   }
   tris() { let n = 0; for (const p of this.parts.values()) n += p.i.length / 3; return n; }
-  meshes(mat: (k: string) => THREE.Material | null, shadow: (k: string) => boolean): THREE.Mesh[] {
+  *meshes(mat: (k: string) => THREE.Material | null, shadow: (k: string) => boolean): Generator<void, THREE.Mesh[]> {
     const out: THREE.Mesh[] = [];
     for (const [k, p] of this.parts) {
       const m = mat(k); if (!m || !p.i.length) continue; const g = new THREE.BufferGeometry();
@@ -162,6 +164,7 @@ export class Builder {
       g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(p.c), 3, true)); g.setAttribute('lit', new THREE.BufferAttribute(new Float32Array(p.l), 1));
       g.setIndex(p.nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(p.i), 1) : new THREE.BufferAttribute(new Uint16Array(p.i), 1)); g.computeBoundingSphere();
       for (const x of p.i.length > 90000 ? slices(g, p.i, 60) : [g]) { const me = new THREE.Mesh(x, m); me.name = k; me.castShadow = shadow(k); me.receiveShadow = true; me.matrixAutoUpdate = false; out.push(me); }
+      yield;
     }
     return out;
   }

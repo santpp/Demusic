@@ -14,7 +14,7 @@ export const lampSty = (k: number, on: number): Style => st(on, .45, 0, k, 1);
 export class CabKit {
   o = new Build(); d = new Build(); gl = new Build(); atlas: Atlas; group = new THREE.Group(); screens: Screen[] = [];
   private needles: Needle[] = []; private grips: Grip[] = []; private gripMesh?: THREE.InstancedMesh; private movers: ((s: CabState, k: number) => void)[] = []; private mat?: THREE.MeshStandardMaterial; private inst?: THREE.InstancedMesh; private hitMat = new THREE.MeshBasicMaterial({ visible: false }); private frame = 0;
-  constructor(public u: Uni, public q: Quality) { const N = q === 'high' ? 2048 : 1024; this.atlas = new Atlas(new Paint(N, N), N / 1400); this.group.name = 'cab'; this.o.hdiv = q === 'high' ? 14 : 6; }
+  constructor(public u: Uni, public q: Quality) { const N = 2048; /* buttons and dials must be readable whatever the graphics */ this.atlas = new Atlas(new Paint(N, N), N / 1400); this.group.name = 'cab'; this.o.hdiv = q === 'high' ? 14 : 6; }
   /** Runs f with the origin on a tilted panel: x right, y up the slope, z towards the driver. */
   panel(x: number, y: number, z: number, tilt: number, yaw: number, f: (pose: THREE.Matrix4) => void) {
     const m = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeRotationX(-tilt)); this.o.with(m, () => this.d.with(m, () => this.gl.with(m, () => f(m))));

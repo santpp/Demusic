@@ -4,11 +4,13 @@ import { pixels } from './photo';
 import { rng } from './textures';
 
 /** Tileable gradient noise in 0..1, `f` cells across `n` pixels. */
-export function perlin(n: number, f: number, seed: number, oct = 1, fy = f) {
+export function perlin(n: number, f: number, seed: number, oct = 1, fy = f) { const g = perlinSteps(n, f, seed, oct, fy); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The same, a few rows at a time. */
+export function* perlinSteps(n: number, f: number, seed: number, oct = 1, fy = f): Generator<void, Float32Array> {
   const o = new Float32Array(n * n); let amp = 1, sum = 0;
   for (let k = 0; k < oct; k++, f *= 2, fy *= 2, amp *= .5) {
     const r = rng(seed + k * 101), gx = new Float32Array(f * fy), gy = new Float32Array(f * fy); for (let i = 0; i < f * fy; i++) { const a = r() * 6.2832; gx[i] = Math.cos(a); gy[i] = Math.sin(a); } sum += amp;
-    for (let y = 0; y < n; y++) { const v = y * fy / n, j = v | 0, b = v - j, sb = b * b * b * (b * (b * 6 - 15) + 10), j1 = (j + 1) % fy; for (let x = 0; x < n; x++) { const u = x * f / n, i = u | 0, a = u - i, sa = a * a * a * (a * (a * 6 - 15) + 10), i1 = (i + 1) % f, p = j * f + i, q = j * f + i1, s = j1 * f + i, t = j1 * f + i1, A = gx[p] * a + gy[p] * b, B = gx[q] * (a - 1) + gy[q] * b, C = gx[s] * a + gy[s] * (b - 1), D = gx[t] * (a - 1) + gy[t] * (b - 1), top = A + (B - A) * sa, bot = C + (D - C) * sa; o[y * n + x] += amp * (top + (bot - top) * sb); } }
+    for (let y = 0; y < n; y++) { if (y % 96 === 95) yield; const v = y * fy / n, j = v | 0, b = v - j, sb = b * b * b * (b * (b * 6 - 15) + 10), j1 = (j + 1) % fy; for (let x = 0; x < n; x++) { const u = x * f / n, i = u | 0, a = u - i, sa = a * a * a * (a * (a * 6 - 15) + 10), i1 = (i + 1) % f, p = j * f + i, q = j * f + i1, s = j1 * f + i, t = j1 * f + i1, A = gx[p] * a + gy[p] * b, B = gx[q] * (a - 1) + gy[q] * b, C = gx[s] * a + gy[s] * (b - 1), D = gx[t] * (a - 1) + gy[t] * (b - 1), top = A + (B - A) * sa, bot = C + (D - C) * sa; o[y * n + x] += amp * (top + (bot - top) * sb); } }
   }
   for (let i = 0; i < o.length; i++) o[i] = Math.min(1, Math.max(0, .5 + o[i] / sum * 1.05)); return o;
 }

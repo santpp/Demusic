@@ -35,26 +35,41 @@ const paint = (g: G2) => {
   for (const [x, a, b2, t] of [[1790, '#1d4f7a', '#e9c46a', 'TEATRO'], [1880, '#7a2f2a', '#f0e6cf', 'MUSEO'], [1970, '#2f5a46', '#e6ddc0', 'FIESTAS']] as const) { const q = g.createLinearGradient(0, 926, 0, 1022); q.addColorStop(0, a); q.addColorStop(1, b2); g.fillStyle = q; g.fillRect(x, 926, 74, 96); g.fillStyle = '#fff'; g.font = '700 16px Arial, sans-serif'; g.fillText(t, x + 37, 942, 68); }
 };
 
-export function escorial(e: Env) {
+export function* escorial(e: Env): Generator<void, void> {
   const { b, tf, q } = e, r = rng(97), w = nw(e, WORDS, paint), { F, G, block, front, sheet, cutq, edge, plat, box, rbox, span, beam, pipe, quad, rail, plant, car, folk, sign, face, busy, lamp, poly, add, pit } = w, P = .68, O = tf.a(0);
+  yield;
   const M = edge(4, 1), M0 = edge(4, -1), I0 = edge(-10, 1), I1 = edge(-10, -1), J0 = edge(-23.8, 1), FR = 13.3, BK = 22.7; // platform edges; front and back of the house
+  yield;
   const pl = { m: plat(4), i: plat(-10), j: plat(-23.8) };
+  yield;
   paving(e, 'tiles');
-  b.sp.rigid(O, () => {
+  yield;
+  yield* b.sp.rigidly(O, function* () {
     // ---- the house: two floors between long wings, granite corners and frames, arches below
     const Y2 = P + 8.1, Y1 = P + 4.65, frame = (f: Front, h: Hole, arch: boolean) => { const a = h.u - h.w / 2, z = h.u + h.w / 2, t = .22; for (const [p, s] of [[a - t, a], [z, z + t]]) f.box('stone', p, s, h.y0, h.y1 - (arch ? h.w / 2 : 0), -.02, .06, GRAN, { us: .5 }); if (!arch) { f.box('stone', a - t, z + t, h.y1, h.y1 + .26, -.02, .06, GRAN, { us: .5 }); return; }
       const y = h.y1 - h.w / 2, R = h.w / 2, n = F ? 12 : 7; for (let i = 0; i < n; i++) { const A = Math.PI * (1 - i / n), B = Math.PI * (1 - (i + 1) / n), at = (k: number, x: number): P3 => f.at(h.u + Math.cos(k) * x, y + Math.sin(k) * x, .06); quad('stone', at(A, R), at(B, R), at(B, R + t), at(A, R + t), { col: GRAN, uv: [0, 0, .2, .1] }); const c = (k: number, o: number): P3 => f.at(h.u + Math.cos(k) * R, y + Math.sin(k) * R, o); quad('paint', c(A, .06), c(A, -.2), c(B, -.2), c(B, .06), { col: GRAN }); const u = (k: number, Y: number) => f.at(h.u + Math.cos(k) * R, Y, .004); quad('plaster', u(A, y + Math.sin(A) * R), u(B, y + Math.sin(B) * R), u(B, h.y1 + .01), u(A, h.y1 + .01), { col: CREAM, uv: [0, 0, .06, .1] }); } };
+    yield;
     const skin = (f: Front, y1: number, H: Hole[], base = P + .75, arch = true) => { f.wall('plaster', -1.6, y1, CREAM, .33, H, { frame: rgb(0x4e5b58), sill: TRIM, dep: .24 }); let u = 0; for (const h of [...H.filter(x => x.k === 'door' && x.y0 < P + 1).sort((p, s) => p.u - s.u), { u: f.L, w: 0 }]) { f.box('stone', u, h.u - h.w / 2, -1.6, base, -.02, .07, GRAN, { us: .4, skip: 'f' }); u = h.u + h.w / 2; } for (const h of H) if (h.y0 < P + 4) frame(f, h, arch && h.k === 'door' && h.y1 > P + 2.8 && h.w < 1.95); };
+    yield;
     const doors = (us: number[], wd: number, y1: number): Hole[] => us.map((u, i) => ({ u, w: wd, y0: P + .03, y1, k: 'door', n: 2, lit: i % 2 ? 1 : 0 })), ups = (us: number[]): Hole[] => us.map((u, i) => ({ u, w: 1.15, y0: P + 5.45, y1: P + 7.15, k: 'win', n: 2, bl: i % 2 ? .45 : 0 }));
+    yield;
     const X = block([FR, 10.7], [FR, -9.9], BK - FR, Y2, { k: 'hip', rise: 1.9, over: .1, col: TILE, trim: TRIM }), L = X.S.L, five = [2.2, 6.25, 10.3, 14.35, 18.4]; skin(X.S, Y2, [...doors(five, 1.6, P + 3.4), ...ups(five)]); skin(X.N, Y2, [...doors(five, 1.6, P + 3.4), ...ups(five)]);
+    yield;
     for (const f of [X.E, X.W]) f.wall('plaster', Y1 - .1, Y2, CREAM, .33, ups([3, 6.4]), { frame: rgb(0x4e5b58), sill: TRIM });
+    yield;
     for (const f of [X.S, X.N, X.E, X.W]) { f.band(Y2 - .42, .16, .1, TRIM); f.band(Y2 - .14, .16, .24, TRIM); f.box('paint', -.1, f.L + .1, Y2, Y2 + .5, -.25, .02, CREAM); f.band(Y2 + .48, .1, .08, TRIM); if (f === X.S || f === X.N) f.band(P + 4.55, .2, .1, TRIM); for (const u of [0, f.L]) f.quoin(u, f === X.S || f === X.N ? P + .8 : Y1 + .5, Y2 - .44, GRAN); }
+    yield;
     for (const [a, z, us, d0] of [[18.2, 10.7, [2, 5.4], .15], [-9.9, -18.1, [2.4, 6], .15]] as [number, number, number[], number][]) { const Z = block([FR + d0, a], [FR + d0, z], BK - FR - 2 * d0, Y1, { k: 'flat', cap: .5, trim: CREAM }); for (const f of [Z.S, Z.N]) { skin(f, Y1, doors(f === Z.S ? us : us.map(u => f.L - u), 1.95, P + 3.1)); f.band(Y1 - .18, .2, .2, TRIM); f.band(Y1 + .46, .1, .1, TRIM); } const out = a > 0 ? Z.W : Z.E, end = a > 0 ? Z.E : Z.W; void out; end.wall('plaster', -1.6, Y1, CREAM, .33, [{ u: end.L / 2, w: 1.1, y0: P + 1.1, y1: P + 2.9, n: 2 }], { frame: rgb(0x4e5b58), sill: TRIM }); end.box('stone', 0, end.L, -1.6, P + .75, -.02, .07, GRAN, { us: .4, skip: 'f' }); end.band(Y1 - .18, .2, .2, TRIM); for (const f of [Z.S, Z.N, end]) for (const u of f === end ? [0, f.L] : [f === Z.S === a > 0 ? 0 : f.L]) f.quoin(u, P + .8, Y1 - .2, GRAN); }
+    yield;
     { const A = tf.ra([-18.2, 18.3]), D = tf.rd([FR - .1, BK + .1]); e.solid.push({ a0: A[0], a1: A[1], d0: D[0], d1: D[1], at: O }); } for (const u of [4, 16.5]) { const p = X.S.at(u, 0, -4.6); box('brick', p[0], Y2 + .6, p[2], .7, 2.2, 1, [1, .85, .75], { us: .5 }); rbox('paint', p[0], Y2 + 2.8, p[2], .86, .12, 1.16, TRIM, .02); }
+    yield;
     if (q) for (const u of five.slice(1, 4)) { const f = X.N; f.box('stone', u - .85, u + .85, P + 5.3, P + 5.42, 0, .55, GRAN, { us: .4 }); for (let i = 0; i <= 8; i++) f.box('paint', u - .8 + i * .2 - .01, u - .8 + i * .2 + .01, P + 5.42, P + 6.35, .5, .52, IRON); f.box('paint', u - .82, u + .82, P + 6.33, P + 6.37, .48, .54, IRON); }
+    yield;
     { const f = X.N; f.sign(U.facade, L / 2, P + 3.75, 2.6, .69, .13, .95, 'sign'); f.box('paint', L / 2 - 1.4, L / 2 + 1.4, P + 3.7, P + 4.5, .02, .12, WHITE, { r: .02 }); [12.3, 16.4].forEach((u, i) => f.sign(area(1790 + i * 90, 926, 74, 96), u, P + 1.05, 1.05, 1.36, .05, .5)); }
     // ---- iron canopies: riveted lattice, fluted columns with brackets, corrugated roof
+    yield;
     const lat = (A: P3, B: P3, h: number, n: number) => { beam('paint', A, B, .1, .09, IRON); beam('paint', [A[0], A[1] - h, A[2]], [B[0], B[1] - h, B[2]], .1, .09, IRON); const at = (t: number, y: number): P3 => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - y, A[2] + (B[2] - A[2]) * t]; if (!q) return; for (let i = 0; i < n; i++) { beam('paint', at(i / n, 0), at((i + 1) / n, h), .03, .05, IRON); if (F && h > .4) beam('paint', at(i / n, h), at((i + 1) / n, 0), .03, .05, IRON); } };
+    yield;
     const iron = (a0: number, a1: number, prof: [number, number][], cols: number[], pitch: number, p: typeof pl.m) => { // prof: height of the roof over d
       const Yd = (d: number) => { for (let i = 0; i + 1 < prof.length; i++) if (d <= prof[i + 1][0]) { const [x, y] = prof[i], [X2, Y3] = prof[i + 1]; return y + (Y3 - y) * (d - x) / (X2 - x); } return prof[prof.length - 1][1]; }, n = Math.round((a1 - a0 - 2.4) / pitch), lo = prof[0][0], hi = prof[prof.length - 1][0];
       for (let i = 0; i + 1 < prof.length; i++) { const [x, y] = prof[i], [X2, Y3] = prof[i + 1], W = Math.hypot(X2 - x, Y3 - y); quad('corr', [x, y + .1, a0], [X2, Y3 + .1, a0], [X2, Y3 + .1, a1], [x, y + .1, a1], { col: rgb(0x55585a), uv: [0, 0, W, a1 - a0].map((v, k) => k % 2 ? v * .9 : v) as [number, number, number, number] }); quad('corr', [X2, Y3 + .04, a0], [x, y + .04, a0], [x, y + .04, a1], [X2, Y3 + .04, a1], { col: SOFF, uv: [0, 0, W, (a1 - a0) * .9] }); if (F) for (let k = 1; k < 4; k++) beam('paint', [x + (X2 - x) * k / 4, y + (Y3 - y) * k / 4 - .02, a0], [x + (X2 - x) * k / 4, y + (Y3 - y) * k / 4 - .02, a1], .06, .1, IRON); }
@@ -62,33 +77,49 @@ export function escorial(e: Env) {
       for (const d of cols) lat([d, Yd(d) - .22, a0 + .2], [d, Yd(d) - .22, a1 - .2], .5, Math.round((a1 - a0) / .8));
       for (let i = 0; i <= n; i++) { const a = a0 + 1.2 + (a1 - a0 - 2.4) * i / n; for (let k = 0; k + 1 < prof.length; k++) lat([prof[k][0], prof[k][1] - .06, a], [prof[k + 1][0], prof[k + 1][1] - .06, a], .34, Math.max(2, Math.round((prof[k + 1][0] - prof[k][0]) / .9))); for (const d of cols) { const y = Yd(d) - .7; add('paint', rodT, d, P, a, { sc: [.085, y - P, .085], col: IRON }); add('paint', rodT, d, P, a, { sc: [.15, .5, .15], col: IRON }); add('paint', rodT, d, y - .35, a, { sc: [.14, .1, .14], col: IRON }); if (q) for (const s of [-1, 1]) pipe([[d, y - .75, a], [d, y - .3, a + s * .25], [d, y, a + s * .85]], .035, IRON, 6); busy(d, a - .3, a + .3, d - .3, d + .3); } }
       const L2 = (lo + hi) / 2, A = tf.ra([a0, a1]); b.addLamp({ d: tf.d(L2), y: Yd(L2) - .3, a0: A[0], a1: A[1], i: 1.1 }); for (let a = a0 + 3; a < a1 - 1; a += F ? 6 : 12) { const d = L2 + .5; rbox('paint', d, Yd(d) - .5, a, .19, .06, 1.56, GALV, .012); box('paint', d, Yd(d) - .54, a, .14, .05, 1.5, [1, 1, .95], { lit: 2.4 }); if (q) for (const s of [-.6, .6]) box('paint', d, Yd(d) - .45, a + s, .02, .45, .02, IRON); } e.covers.push({ p, a0: A[0] + .5, a1: A[1] - .5, y: Math.min(...prof.map(x => x[1])) - .75, round: true }); };
+    yield;
     const cm = Math.max(M0(0) + 2.6, 4); iron(-20.5, 31, [[M0(0) + .35, P + 3.85], [cm + .2, P + 4.1], [Math.min(FR - 1.2, 9.4), P + 4.55]], [cm], 6.4, pl.m); { const m = (I0(0) + I1(0)) / 2, k = Math.abs(I0(0) - I1(0)) / 2; iron(-18, 24, [[m - k - .35, P + 4.75], [m, P + 4.15], [m + k + .35, P + 4.75]], [m], 6.6, pl.i); }
     // signs on both: the red name with the way out beside it, facing the tracks
+    yield;
     for (const [d, y, a, s] of [[M0(0) + 1.3, P + 3.02, -3, 'N'], [M0(0) + 1.3, P + 3.02, 20, 'N'], [I0(0) - 1.2, P + 3.05, -9, 'S'], [I0(0) - 1.2, P + 3.05, 12, 'S'], [I1(0) + 1.2, P + 3.05, 3, 'N']] as [number, number, number, 'S' | 'N'][]) { const n = s === 'S' ? .045 : -.045, m = s === 'S' ? 1 : -1; box('paint', d, y - .21, a, .08, .42, 4.3, DARK); face('wsg', s, d + n, y, a - m * 1.05, 2.1, .394, { uv: word(4), lit: .8 }); face('sign', s, d + n, y, a + m * 1.4, 1.75, .396, { uv: U.exit, lit: .8 }); for (const z of [-2, 2]) box('paint', d, y + .2, a + z, .04, 1.2, .04, IRON); }
     // ---- pergola and the stair to the passage under the tracks, on both first platforms
+    yield;
     const perg = (a0: number, a1: number, d0: number, d1: number, y: number) => { const n = Math.round((a1 - a0) / 3.6), B = rgb(0x5a3b2e); for (const d of [d0, d1]) beam('paint', [d, y, a0], [d, y, a1], .12, .22, IRON); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; beam('paint', [d0 - .3, y + .02, a], [d1 + .3, y + .02, a], .14, .2, B); for (const d of [d0 + .1, d1 - .1]) { box('paint', d, P, a, .17, y - P, .17, IRON); busy(d, a - .2, a + .2, d - .2, d + .2); } if (i < n) for (let k = 0; k < 3; k++) { const A = a + (a1 - a0) / n * (k + .06) / 3, Z = a + (a1 - a0) / n * (k + .94) / 3; quad('paint', [d0 - .25, y + .16, A], [d1 + .25, y + .16, A], [d1 + .25, y + .16, Z], [d0 - .25, y + .16, Z], { col: k % 2 ? B : rgb(0xc9ccb4) }); quad('paint', [d1 + .25, y + .13, A], [d0 - .25, y + .13, A], [d0 - .25, y + .13, Z], [d1 + .25, y + .13, Z], { col: k % 2 ? [B[0] * .7, B[1] * .7, B[2] * .7] : rgb(0xdfe3cc), lit: k % 2 ? 0 : .22 }); } } };
+    yield;
     const well = (d: number, a0: number, a1: number, p: typeof pl.m) => { const A = tf.ra([a0, a1]), D = tf.rd([d - .95, d + .95]); p.holes.push({ a0: A[0], a1: A[1], d0: D[0], d1: D[1] }); stairs(b, tf.d(d), tf.a(a0 + .15), tf.s as 1 | -1, P - 3, P, 1.8, { col: rgb(0xc6c2b8) }); for (const s of [-1, 1]) { const x = d + s * .97; if (s > 0) quad('panel', [x, P - 3.2, a1], [x, P - 3.2, a0], [x, P, a0], [x, P, a1], { col: WHITE, uv: [0, 0, 3, 1] }); else quad('panel', [x, P - 3.2, a0], [x, P - 3.2, a1], [x, P, a1], [x, P, a0], { col: WHITE, uv: [0, 0, 3, 1] }); rail([[x, P, a0], [x, P, a1]], 1, F ? [.15, .55, 1] : [.5, 1], 1.3, IRON, .022); } rail([[d - .97, P, a0], [d + .97, P, a0]], 1, [.55, 1], 1, IRON, .022); quad('paint', [d - .95, P - 3.05, a0], [d + .95, P - 3.05, a0], [d + .95, P - .9, a0], [d - .95, P - .9, a0], { col: rgb(0x1a1c1d) }); box('panel', d, P - .95, a0 + .12, 1.9, .95, .1, WHITE); };
+    yield;
     { const m = (I0(-34) + I1(-34)) / 2; well(m, -41, -33.6, pl.i); perg(-43, -20.4, m - 1.75, m + 1.75, P + 3.05); sign(['E', m, P + 2.55, -32.2, 1.7, .32], [1025 / 2048, 1 / 1024, 1535 / 2048, 95 / 1024], .8, DARK, .08); }
     // map case, danger plates on the platform walls, screens
+    yield;
     { const m = (I0(-24) + I1(-24)) / 2; for (const s of [-.75, .75]) box('paint', m + .9, P, -24 + s, .07, 2.2, .07, IRON); box('paint', m + .9, P + .85, -24, .06, 1.25, 1.5, GREY); for (const s of ['S', 'N'] as const) face('sign', s, m + .9 + (s === 'S' ? .036 : -.036), P + 1.48, -24, 1.42, 1.18, { uv: U.zone, lit: .6 }); }
+    yield;
     for (const a of [-60, -9, 38, 78]) for (const [E, s] of [[I0, 'S'], [M0, 'N']] as const) face('wsg', s, E(a) + (s === 'S' ? .03 : -.03), P - .42, a, .62, .24, { uv: area(1676, 856, 180, 66), lit: .4 });
     // ---- platform one in front of the house and beyond: paving, railing towards the street, white store
+    yield;
     sheet('wsl', -36, 52, a => M(a) - .2, a => (a > -18.3 && a < 18.4 ? FR + .05 : a < -18 ? 7.6 : 13.4), () => P - .012, PAVE, .8); { const Z = block([7.6, -32.6], [7.6, -41.9], 14, 4.3, { k: 'flat', cap: .3, trim: WHITE }); for (const f of [Z.S, Z.E, Z.N, Z.W]) f.wall('plaster', -1.6, 4.3, WHITE, .33, f === Z.S ? [{ u: 2.4, w: 1.6, y0: P + .02, y1: P + 2.2, k: 'door', n: 2, col: RED }, { u: 6.6, w: 1.4, y0: P + 1.2, y1: P + 2.2, n: 2 }] : f === Z.E || f === Z.W ? [4, 9.5].map(u => ({ u, w: 1.3, y0: P + 1.3, y1: P + 2.4, n: 2 }) as Hole) : [], { frame: GREY, sill: TRIM }); }
+    yield;
     if (q) { const y = P; rail([[13.3, y, 18.6], [13.3, y, 26.8]], 1.05, F ? [.12, .6, 1.05] : [.5, 1.05], .9, GREY); rail([[M(-20) + .1, y, -20.4], [M(-31) + .1, y, -32]], 1.05, [.5, 1.05], 1.5, GREY); for (const a of [-14, -6, 2, 10]) w.bench(FR - 1, P, a, Math.PI / 2 * -1, 'bench'); }
     // ---- the annex: orange render, tiled gable, tall chimney, arched windows
+    yield;
     { const X2 = block([13.4, 50.6], [13.4, 27.1], 9.8, 6.7, { k: 'gable', rise: 2.5, over: .45, col: TILE, wall: ['plaster', ORANGE, .33], trim: rgb(0xb8683e) }); for (const f of [X2.S, X2.N, X2.E, X2.W]) { const n = Math.round(f.L / 3.3), H: Hole[] = []; for (let i = 0; i < n; i++) { const u = f.L * (i + .5) / n; H.push(i % 3 === 1 && f.L > 12 ? { u, w: 1.3, y0: P + .02, y1: P + 2.5, k: 'door', n: 2 } : { u, w: 1.05, y0: P + .9, y1: P + 2.45, n: 2 }); H.push({ u, w: 1, y0: P + 3.7, y1: P + 5.2, n: 2, bl: i % 3 ? 0 : .5 }); } f.wall('plaster', -1.6, 6.7, ORANGE, .33, H, { frame: rgb(0x3c4a48), sill: TRIM }); for (const h of H) f.box('brick', h.u - h.w / 2 - .15, h.u + h.w / 2 + .15, h.y1, h.y1 + .22, -.02, .06, [1, .82, .72], { us: .5 }); f.band(P + 3, .16, .08, rgb(0xb8683e)); f.box('stone', 0, f.L, -1.6, P + .02, -.02, .06, GRAN, { us: .4 }); }
       box('brick', 21.4, 6.4, 28.6, .9, 4, 1.1, [1, .82, .72], { us: .5 }); rbox('paint', 21.4, 10.4, 28.6, 1.1, .16, 1.3, rgb(0xb8683e), .02); const A = tf.ra([27, 50.7]), D = tf.rd([13.3, 23.3]); e.solid.push({ a0: A[0], a1: A[1], d0: D[0], d1: D[1], at: O }); if (q) for (const a of [24, 33, 42]) box('corr', 12.8, P + 2.75, a, 1.5, .06, 3, rgb(0x8d5a3a), { us: 1 }); }
     // ---- lamp posts of our own along the open ends
+    yield;
     for (const [E, s, a0, a1] of [[M, -1, -104, 108], [I0, 0, -200, 108], [J0, 0, -210, 86]] as const) for (let a = a0; a < a1; a += q ? 24 : 40) { const mid = s ? E(a) - .7 : E === I0 ? (I0(a) + I1(a)) / 2 : E(a) - 2.4; if (E === M && a > -46 && a < 54 || E === I0 && a > -46 && a < 28) continue; lamp(mid, P, a, 5.2, s ? [-Math.PI / 2] : [-Math.PI / 2, Math.PI / 2], GREY); const A = tf.a(a); b.addLamp({ d: tf.d(mid), y: 5.6, a0: A, a1: A, i: 3 }); }
     // name boards on the open platforms
+    yield;
     for (const [E, s, as] of [[M, 'N', [-84, -58, 70, 98]], [I0, 'S', [-170, -110, -70, 60, 96]], [J0, 'S', [-160, -90, -20, 50]]] as [typeof M, 'S' | 'N', number[]][]) for (const a of as) { const d = s === 'N' ? E(a) - .35 : E(a) - 2.2; for (const z of [-1.1, 1.1]) box('paint', d, P, a + z, .07, 2.2, .07, GREY); box('paint', d, P + 1.68, a, .06, .5, 3, RED); for (const t of ['S', 'N'] as const) face('sign', t, d + (t === 'S' ? .036 : -.036), P + 1.93, a, 2.6, .4875, { uv: word(4), lit: .7 }); }
     // ---- the heritage train beside the island: ALSA 2148 and green coaches
+    yield;
     heritage();
     // ---- the square
+    yield;
     square();
     // ---- terraces and old houses behind the yard
+    yield;
     terraces();
 
+    yield;
     function heritage() {
       const D = -14.1, W = 1.46; // the middle of its track; half width
       const T = (a: number) => { const x = tr0(a); return x ?? D; }, bend = (a: number) => T(a);
@@ -110,8 +141,10 @@ export function escorial(e: Env) {
       e.yard.push({ kind: 'civia', d: tf.d(-19.5), a: tf.a(-92), dir: tf.s });
     }
     /** Track beside the first island on its far side. */
+    yield;
     function tr0(a: number): number | null { const [x, z] = b.sp.unbend(tf.d(-14.1), tf.a(a), O), t = e.tr(z).reduce((m, v) => (Math.abs(v - x) < Math.abs(m - x) ? v : m), 1e9); if (Math.abs(t - x) > 1.6) return null; return -14.1 + tf.s * (t - x); }
 
+    yield;
     function square() {
       const ease = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); }, base = Math.min(P - .16, G(44, 0)), y = (d: number, a: number) => { const g = G(d, a), t = ease((d - BK) / 9) * 1, near = Math.min(P - .16, Math.max(g, P - .5)); return near + (g - near) * t + .02; }; void base;
       const E0 = (a: number) => (a > -18.2 && a < 18.3 ? BK - .05 : a > 26.9 ? 23.1 : a > 18 ? 13.4 : 21.7), cy = 44.4, ca = -2, R = 13.6; sheet('wsl', -34, 50, E0, () => 30, y, REDPAVE, .8, 2.5, 2.5); sheet('wtar', -34, 50, () => 30, () => 62, y, rgb(0xa58a80), .17, 2.5, 3); cutq(-33.8, 49.8, a => E0(a) + .2, () => 61.8); beam('stone', [30, y(30, -34) + .03, -34], [30, y(30, 50) + .03, 50], .2, .16, GRAN);
@@ -129,6 +162,7 @@ export function escorial(e: Env) {
       // car park beside the line, towards Madrid
       { const Y = (d: number, a: number) => G(d, a) + .02; sheet('wtar', -150, -56, a => M(Math.max(-106, a)) + 2, () => 38, Y, TAR, .17); cutq(-149.6, -56.4, a => M(Math.max(-106, a)) + 2.3, () => 37.7); for (const [d, s] of [[12.4, 1], [20.4, 0], [25.4, 1], [33.4, 0]] as const) for (let i = 0; i < 34; i++) { const a = -146 + i * 2.6; quad('wmk', [d - 2.3, Y(d - 2.3, a) + .012, a - .05], [d + 2.3, Y(d + 2.3, a) + .012, a - .05], [d + 2.3, Y(d + 2.3, a) + .012, a + .05], [d - 2.3, Y(d - 2.3, a) + .012, a + .05], { col: WHITE }); if (r() < (F ? .38 : q ? .34 : .12)) car(d, Y(d, a + 1.3) - .03, a + 1.3, s ? Math.PI / 2 : -Math.PI / 2, (i * 7 + s * 3 + (d | 0)) % 11, 1 + (i % 3) * .04, 0); } for (const a of [-136, -104, -72]) lamp(16.4, Y(16.4, a), a, 7, [Math.PI / 2, -Math.PI / 2], GREY); if (q) rail([[M(-104) + 1.2, G(9, -104), -106], [M(-56) + 1.2, G(9, -56), -56]], 1.1, [.55, 1.1], 2.4, GREY); }
     }
+    yield;
     function terraces() {
       const row = (A: [number, number], B: [number, number], dep: number, fl: number, seed: number) => { const y0 = Math.min(G(A[0], A[1]), G(B[0], B[1])) - .6, g0 = Math.max(-.6, y0 + .6), top = g0 + fl * 3 + .5, X = block(A, B, dep, top, { k: 'hip', rise: 3.4, over: .5, col: TILE, trim: rgb(0xe3d9c2) }), L = X.S.L, n = Math.round(L / 3.4), wc = rgb(seed ? 0xe6d9bd : 0xeae4d4); for (const f of [X.S, X.N, X.E, X.W]) { const m = Math.max(2, Math.round(f.L / 3.4)), H: Hole[] = []; for (let i = 0; i < (f === X.N ? 0 : m); i++) for (let k = 0; k < fl; k++) H.push({ u: f.L * (i + .5) / m, w: 1.2, y0: g0 + .9 + k * 3, y1: g0 + 2.4 + k * 3, n: 2, bl: r() < .5 ? r() * .8 : 0 }); f.wall('plaster', y0, top, wc, .33, H, { frame: WHITE, sill: TRIM }); if (f === X.N) for (let i = 0; i < m; i++) for (let k = 0; k < fl; k++) { const u = f.L * (i + .5) / m, y = g0 + .9 + k * 3; f.quad('paint', u - .7, u + .7, y - .1, y + 1.6, .008, { col: TRIM }); f.quad('win', u - .55, u + .55, y, y + 1.5, .016, { cols: [[.05, .07, .09], [.05, .07, .09], [.2, .29, .36], [.2, .29, .36]], lit: r() < .5 ? .85 : .12 }); } f.box('brick', 0, f.L, y0, g0 + .5, -.02, .06, [.95, .7, .6], { us: .5 }); }
         const nd = Math.round(L / 6.8); for (let i = 0; i < nd; i++) { const u = L * (i + .5) / nd; if (u < dep * .45 || u > L - dep * .45) continue; const p = X.S.at(u, 0, -1.7), ry = X.S.ry, t = front([X.S.at(u - .95, 0, -1.7)[0], X.S.at(u - .95, 0, -1.7)[2]], [X.S.at(u + .95, 0, -1.7)[0], X.S.at(u + .95, 0, -1.7)[2]]); void p; void ry; t.wall('plaster', top - .1, top + 1.75, wc, .33, [{ u: .95, w: 1.05, y0: top + .45, y1: top + 1.6, n: 2 }], { frame: WHITE, sill: null }); const y = top + 1.75, c = t.at(.95, y + .75, .25), c2 = t.at(.95, y + .75, -4), l = t.at(-.25, y - .08, .25), l2 = t.at(-.25, y - .08, -2.6), k = t.at(2.15, y - .08, .25), k2 = t.at(2.15, y - .08, -2.6); poly('roof', [l, c, c2, l2], TILE, .62); poly('roof', [l2, c2, c, l], TILE, .62); poly('roof', [k2, c2, c, k], TILE, .62); poly('roof', [k, c, c2, k2], TILE, .62); poly('plaster', [t.at(0, y, .01), t.at(1.9, y, .01), t.at(.95, y + .7, .01)], wc, .33); for (const s of [0, 1.9]) { const A2 = t.at(s, top - .1, 0), B2 = t.at(s, top - .1, -2.4), H = 1.85; for (const Q4 of [[A2, B2, [B2[0], B2[1] + H, B2[2]], [A2[0], A2[1] + H, A2[2]]]] as P3[][]) { poly('plaster', Q4, wc, .33); poly('plaster', [...Q4].reverse(), wc, .33); } } }

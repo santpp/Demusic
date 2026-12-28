@@ -1,3 +1,4 @@
+import { fine } from './texq';
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { loadJson } from './load';
@@ -32,7 +33,7 @@ const CONC = 0xe6e2d8, PALE = 0xf2efe7, STEEL = 0x8d9698, GREEN = 0x53685d;
 export class Bridges {
   readonly group = new THREE.Group(); private S: Site[]; private cell = new Map<string, [number, number, number, number, number, number, number][]>(); private mats: Record<'conc' | 'road' | 'paint' | 'fence', THREE.Material>;
   constructor(list: Data[], private q: Quality, fence: THREE.Material, own: (x: number, z: number, y: number) => boolean) {
-    const c = pair('concrete', q === 'high' ? 1024 : 512), a = pair('asphalt', 512), ct = c ? null : concreteTex();
+    const c = pair('concrete', fine(1024, 512, 512)), a = pair('asphalt', 512), ct = c ? null : concreteTex();
     this.mats = { conc: new THREE.MeshStandardMaterial({ map: c?.[0] ?? ct, normalMap: c?.[1] ?? normalFrom(ct!, 1.5), vertexColors: true, color: new THREE.Color(1.55, 1.52, 1.45), roughness: .95, side: THREE.DoubleSide }), road: new THREE.MeshStandardMaterial({ map: a?.[0] ?? null, normalMap: a?.[1] ?? null, vertexColors: true, roughness: .92 }), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: THREE.DoubleSide }), fence };
     this.S = list.map(d => { const n = d.p.length / 5, m = (n >> 1) * 5, x = d.p[m] / 100, z = -d.p[m + 1] / 100; let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(d.p[i * 5] / 100 - x, -d.p[i * 5 + 1] / 100 - z)); const foot = d.c > 9 && d.c !== 10; return { d, n, x, z, r, hw: d.w / 2 + (foot ? .4 : d.w > 5 ? 1.6 : .4), foot, own: [] }; })
       .filter(s => { for (let i = 0; i < s.n; i++) if (s.d.p[i * 5 + 4] === 2 && (own(s.d.p[i * 5] / 100, -s.d.p[i * 5 + 1] / 100, s.d.p[i * 5 + 2] / 100) || bridgeLevel(s.d.p[i * 5] / 100, -s.d.p[i * 5 + 1] / 100) !== null)) return false; return true; });

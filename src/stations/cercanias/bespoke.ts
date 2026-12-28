@@ -78,7 +78,7 @@ export function roadBridge(e: Env, a: number, w: number) {
   for (const d of [l + .5, r - .5]) b.box('conc', d, -1, a, 1, 7.3, w, { col: g, us: .25 });
 }
 
-type Fn = (e: Env) => void;
+type Fn = (e: Env) => void | Generator<void, void>;
 export const BESPOKE: Record<string, Fn> = {
   pinar, aravaca, barrial, pozuelo, villalba, lasRozas, majadahonda, lasMatas, torrelodones, galapagar, sanYago, lasZorreras, escorial, mirasierra, mendez: mendezAlvaro, alcala, torrejon, coslada, vicalvaro, santaEugenia, sanFernando, garena, soto, ramonycajal: ramonYCajal, pitis, pozo,
   atocha: atochaCercanias,
