@@ -46,7 +46,7 @@ const line = (T: [number, number][], x: number) => { if (x <= T[0][0]) return T[
 export function* mendezAlvaro(e: Env): Generator<void, void> {
   const { b, tf, q } = e, w = nw(e, WORDS, art), prev = e.own!, { F, front, poly, sheet, edge, glaze, G, beam, pipe, box, rbox, span, add, plant, rail, car, folk, lamp, bench, busStop, pit, sign } = w, P = .68, r = rng(77), N = F ? 36 : q ? 20 : 12;
   yield;
-  e.own = u => { const M = (t: THREE.Texture, rough: number, o: THREE.MeshStandardMaterialParameters = {}) => { const m = bake(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: rough, ...o }), u); m.addEventListener('dispose', () => t.dispose()); return m; }; return { ...prev(u), mgb: M(blockTex(), .25), mmb: M(marbleTex(), .4), msl: M(slatTex(), .6, { transparent: true, alphaTest: .03, depthWrite: false, side: THREE.DoubleSide }) }; };
+  e.own = u => { const M = (t: THREE.Texture, rough: number, o: THREE.MeshStandardMaterialParameters = {}) => { const m = bake(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: rough, ...o }), u); m.addEventListener('dispose', () => t.dispose()); return m; }; return { ...prev(u), mgb: M(blockTex(), .25), mmb: M(marbleTex(), .4), msl: M(slatTex(), .6, { transparent: true, alphaTest: .03, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }) }; };
   yield;
   const round = (f: Front, uv: readonly number[], u: number, y: number, rad: number, o = .16) => { const p = f.at(u, y, o); add('wsg', disc(uv, N), p[0], p[1], p[2], { ry: f.ry, sc: [rad, rad, 1], lit: .75 }); add('paint', rimT(N), p[0], p[1], p[2], { ry: f.ry, sc: [rad, rad, .12], col: [.72, .1, .1] }); };
   yield;

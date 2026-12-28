@@ -454,7 +454,7 @@ export class Terrain {
     while (all || performance.now() - t0 < 3) {
       if (!this.cur) { const e = this.ready.shift(); if (!e) return; if (!this.tiles.has(e.k)) { e.p?.map.dispose(); continue; } this.cur = { k: e.k, t: new Tile(e.tx, e.ty, e.d, this.mat, this.q, e.lite, e.p) }; continue; }
       if (!this.cur.t.step()) continue; const { k, t } = this.cur; this.cur = undefined; if (!this.tiles.has(k)) { t.dispose(); continue; }
-      const old = this.tiles.get(k); if (old) { this.group.remove(old.group); old.dispose(); this.streets.remove(k); } if (!t.lite) this.streets.add(k, t.lanes); t.group.position.subVectors(t.origin, this.origin); this.tiles.set(k, t); this.group.add(t.group);
+      const old = this.tiles.get(k); if (old) { this.group.remove(old.group); old.dispose(); this.streets.remove(k); } if (!t.lite) this.streets.add(k, t.lanes); t.group.position.subVectors(t.origin, this.origin); this.tiles.set(k, t); this.group.add(t.group); for (const o of t.group.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
     }
   }
   dispose() { Tile.raised = undefined; this.hills?.dispose(); this.distance.dispose(); this.bridges?.dispose(); this.cur?.t.dispose(); this.cur = undefined; this.torres.dispose(); this.streets.dispose(); this.gen++; for (const t of this.tiles.values()) t?.dispose(); this.tiles.clear(); this.group.removeFromParent(); }

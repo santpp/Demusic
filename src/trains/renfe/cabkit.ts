@@ -85,7 +85,7 @@ export class CabKit {
     if (this.gripMesh) { const t = new THREE.Matrix4(), k = 1 - Math.exp(-dt * 16); this.grips.forEach((g, i) => { g.cur += (g.at(s.sys) - g.cur) * k; this.gripMesh!.setMatrixAt(i, t.makeRotationZ(g.cur).premultiply(g.m)); }); this.gripMesh.instanceMatrix.needsUpdate = true; }
     const ease = 1 - Math.exp(-dt * 14); this.movers.forEach(f => f(s, ease)); if (!s.sys.battery) { this.screens.forEach(x => { x.age = Infinity; x.mat.color.setScalar(0); }); return; }
     // one screen per frame at most, each at about 8 Hz
-    this.screens.forEach(x => x.age += dt); const o = this.screens.reduce<Screen | null>((a, x) => x.age > (x.age === Infinity ? 0 : x.period) && (!a || x.age > a.age) ? x : a, null); if (o) o.paint(s); this.frame++;
+    this.screens.forEach(x => x.age += dt); const o = this.screens.reduce<Screen | null>((a, x) => x.age > (x.age === Infinity ? 0 : this.q === 'high' ? x.period : x.period * 1.7) && (!a || x.age > a.age) ? x : a, null); if (o) o.paint(s); this.frame++;
   }
 }
 export class Screen {

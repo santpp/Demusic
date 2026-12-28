@@ -49,7 +49,7 @@ const gateT = merge([{ t: bevT(.26, .8, 1.7, .03), c: STEEL }, { t: bevT(.27, .2
 export function* recoletos(e: Env): Generator<void, void> {
   const { b, q, tf } = e, w = west(e), s = tf.s, low = q < 1; b.ambient = .16; e.shell = tf.ra([-END, END]);
   yield;
-  e.own = u => { const M = (map: THREE.Texture, roughness: number, metalness = 0, o: THREE.MeshStandardMaterialParameters = {}) => bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness, metalness, ...o }), u); return { rvt: M(lining(), .7, .1), rdu: M(spiral(), .32, .5), rbr: M(bricks(), .6), gran: M(planks(), .42), edge: M(nosing(), .6), rms: M(atlas(false)(), .35), rmt: M(atlas(true)(), .5, 0, { transparent: true, alphaTest: .3, side: THREE.DoubleSide }) }; };
+  e.own = u => { const M = (map: THREE.Texture, roughness: number, metalness = 0, o: THREE.MeshStandardMaterialParameters = {}) => bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness, metalness, ...o }), u); return { rvt: M(lining(), .7, .1), rdu: M(spiral(), .32, .5), rbr: M(bricks(), .6), gran: M(planks(), .42), edge: M(nosing(), .6), rms: M(atlas(false)(), .35), rmt: M(atlas(true)(), .5, 0, { transparent: true, alphaTest: .3, side: THREE.DoubleSide, forceSinglePass: true }) }; };
   yield;
   const uv = ([a, c, d, f]: R4): R4 => [a + .0015, c + .003, d - .0015, f - .003];
   yield;

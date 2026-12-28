@@ -1,5 +1,8 @@
 // The air between the eye and things: thicker near the ground, thinning with height, and lit up towards the sun. Every lit surface gets it in place of plain fog.
 import * as THREE from 'three';
+// A lamp that gives nothing is skipped: most of them are dark most of the time.
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replaceAll('light.visible = true;', 'light.visible = ( light.color != vec3( 0.0 ) );');
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
 /** Light the air sends to the eye when looking at an angle with cosine `m` to the sun. The same in the sky, so that far land melts into it. */
 export const GLOW = (m: string) => `( .03 * pow( max( ${m}, 0. ), 3. ) + .1 * pow( max( ${m}, 0. ), 9. ) )`;
 const LIT = '( defined( STANDARD ) || defined( LAMBERT ) ) && NUM_DIR_LIGHTS > 0';
