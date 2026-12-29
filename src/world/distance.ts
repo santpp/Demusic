@@ -3,6 +3,7 @@ import { fine } from './texq';
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { bake, type Baked } from './distance.bake';
+import { SPRING } from './ground';
 import { seenOf } from './photofile';
 import { bitmapTex, overview, sheet, square } from './photomap';
 
@@ -13,7 +14,7 @@ export class Distance {
   readonly group = new THREE.Group(); private sq = new Map<string, Sq>(); private origin = new THREE.Vector3(); private worker: Worker | null = null; private wait = new Map<number, (b: Got) => void>(); private id = 0; private busy = 0; private slow: { g: Generator<void, Baked | null>; ok: (b: Baked | null) => void } | null = null; private have = new Set<string>(); private glow = { value: 0 }; private mat: THREE.MeshLambertMaterial;
   readonly R: number; private trees: number; private size: number; /** Tiles shown here, for the mountains to sink under. */ readonly shown = new Set<string>();
   constructor(q: Quality, tiles: Iterable<string>) {
-    this.R = q === 'high' ? 7500 : q === 'medium' ? 5500 : 3200; this.trees = q === 'high' ? 150 : q === 'medium' ? 80 : 26; for (const k of tiles) { const [x, y] = k.split('_').map(Number); this.have.add(`${x >> 2}_${y >> 2}`); } this.group.name = 'distance'; this.size = fine(768, 512, 256);
+    this.R = q === 'high' ? 7500 : q === 'medium' ? 5500 : 3200; this.trees = q === 'high' ? 260 : q === 'medium' ? 170 : 50; for (const k of tiles) { const [x, y] = k.split('_').map(Number); this.have.add(`${x >> 2}_${y >> 2}`); } this.group.name = 'distance'; this.size = fine(768, 512, 256);
     this.mat = this.make(null);
     try { const w = new Worker(new URL('./distance.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e: MessageEvent<{ id: number; b: Baked | null | undefined; bm?: ImageBitmap | null }>) => { const { id, b, bm } = e.data, f = this.wait.get(id); this.wait.delete(id); f?.(b === undefined ? undefined : { b, map: bm ? bitmapTex(bm) : null }); }; w.onerror = () => { this.worker = null; w.terminate(); const l = [...this.wait.values()]; this.wait.clear(); for (const f of l) f(undefined); }; this.worker = w; } catch { /* built on the main thread instead */ }
   }
@@ -21,7 +22,7 @@ export class Distance {
   private make(photo: THREE.Texture | null) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
       s.uniforms.uGlow = this.glow; if (photo) s.uniforms.uPhoto = { value: photo }; s.vertexShader = `attribute float lit; varying float vLit; varying vec2 vP;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit; vP = vec2(position.x, -position.z) / 2048.;');
-      s.fragmentShader = `uniform float uGlow; varying float vLit; varying vec2 vP;${photo ? 'uniform sampler2D uPhoto;' : ''}\n${s.fragmentShader}`.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .72, .4) * step(.9, vLit) * uGlow * .16;'); if (photo) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if (vLit > .1 && vLit < .4) diffuseColor.rgb = texture2D(uPhoto, vP).rgb * vec3(.617, .578, .491); else {\n#include <color_fragment>\n}');
+      s.fragmentShader = `uniform float uGlow; varying float vLit; varying vec2 vP;${photo ? `uniform sampler2D uPhoto;${SPRING}` : ''}\n${s.fragmentShader}`.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .72, .4) * step(.9, vLit) * uGlow * .16;'); if (photo) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if (vLit > .1 && vLit < .4) diffuseColor.rgb = spring(texture2D(uPhoto, vP).rgb, .5) * vec3(.617, .578, .491); else {\n#include <color_fragment>\n}');
     }; m.customProgramCacheKey = () => (photo ? 'far+' : 'far'); return m;
   }
   private get(x: number, y: number): Promise<{ b: Baked | null; map: THREE.Texture | null }> {

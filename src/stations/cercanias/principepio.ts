@@ -11,6 +11,7 @@ import { U } from './signs';
 import { type Uniforms, bake, canvasTex } from './tex';
 import type { Env } from './furnish';
 import type { Plat } from './platforms';
+import { HALL_A, pioHall } from './piohall';
 
 /*
  * Príncipe Pío, the former Estación del Norte. Outlines follow the open map data; platform sizes follow Renfe; iron
@@ -171,7 +172,7 @@ function coach(e: Env, K: ReturnType<typeof kit>, d: number, a: number, green: b
 }
 const tfSweep = (e: Env, a0: number, a1: number) => { const [x, y] = e.tf.ra([a0, a1]); return { a0: x, a1: y, d: e.tf.d }; };
 export function* principepio(e: Env): Generator<void, void> {
-  const { b, tf, q } = e, s = tf.s, K = kit(e), { P, box, B, bar, two, rail } = K, through = e.c.route === 'C10F' || e.c.route === 'C7R', gnd = through ? -4.6 : -8.5, UP = 7.02, E = 14.5, R = 8.2, low = -7.5, cut = through ? 128 : 106; const stone = yield* rubbleMaps(fine(1024, 512, 512)); yield; const leafT = foliageTex(false, fine(1024, 512, 512)); yield; e.own = pioMats(q, stone, leafT, grassTex()); yield;
+  const { b, tf, q } = e, s = tf.s, K = kit(e), { P, box, B, bar, two, rail } = K, through = e.c.route === 'C10F' || e.c.route === 'C7R', gnd = through ? -4.6 : -8.5, UP = 7.02, E = 14.5, R = 8.2, cut = 157; const stone = yield* rubbleMaps(fine(1024, 512, 512)); yield; const leafT = foliageTex(false, fine(1024, 512, 512)); yield; e.own = pioMats(q, stone, leafT, grassTex()); yield;
   // Two levels one storey apart: vía 1 with its platform below, tracks 2 to 7 above. Both are given from the rails of the player's own track.
   yield;
   const Zl = through ? 0 : -PIO_STOREY, Zu = through ? PIO_STOREY : 0, V = kit(e, Zl), H = kit(e, Zu), S0 = e.c.station.s, y00 = e.c.frame(S0).p.y, own = (a: number) => e.c.frame(S0 + tf.a(a)).p.y - y00, bed = (a: number, z: number) => own(a) + (z - own(a)) * pioReach(a), O = [0, 0, 0, 0, 0];
@@ -197,16 +198,16 @@ export function* principepio(e: Env): Generator<void, void> {
     // both train sheds: double pitch, zinc outside, dark boards with translucent sheets inside
     yield;
     const roof = (S: ReturnType<typeof box>, ends: [number, number]) => { const [a0, a1] = S.a, [d0, d1] = S.d, m = (d0 + d1) / 2, hw = (d1 - d0) / 2; for (const k of [-1, 1]) { const A = m + k * (hw + .8), x0 = a0 - (s > 0 ? ends[0] : ends[1]), x1 = a1 + (s > 0 ? ends[1] : ends[0]), y0 = E - .3, T = E + R, y = (d: number) => y0 + (T - y0) * (1 - Math.abs(d - m) / (hw + .8)), pr: [number, number][] = k < 0 ? [[A, y0], [m, T]] : [[m, T], [A, y0]]; b.sweep('corr', pr, x0, x1, { col: zinc, vs: 1, step: 40 }); b.sweep('corr', [...pr].reverse().map(([d, z]) => [d, z - .16]), x0, x1, { col: rgb(0x40322c), vs: 1, step: 40 });
-        for (const [u, v] of [[.3, .46], [.6, .8]]) { const D0 = m + k * hw * (1 - v), D1 = m + k * hw * (1 - u), [l, r] = D0 < D1 ? [D0, D1] : [D1, D0]; for (let a = a0 + 2; a < a1 - 5; a += 8) { b.quad('win', [l, y(l) + .05, a], [r, y(r) + .05, a], [r, y(r) + .05, a + 5.5], [l, y(l) + .05, a + 5.5], { col: rgb(0x9fb2b6), lit: .04 }); b.quad('paint', [r, y(r) - .2, a], [l, y(l) - .2, a], [l, y(l) - .2, a + 5.5], [r, y(r) - .2, a + 5.5], { col: rgb(0xfafbf8), lit: .05 }); } }
+        for (const [u, v] of [[.3, .5], [.57, .9]]) { const D0 = m + k * hw * (1 - v), D1 = m + k * hw * (1 - u), [l, r] = D0 < D1 ? [D0, D1] : [D1, D0]; for (let a = a0 + 2; a < a1 - 5; a += 8) { b.quad('win', [l, y(l) + .05, a], [r, y(r) + .05, a], [r, y(r) + .05, a + 7], [l, y(l) + .05, a + 7], { col: rgb(0x9fb2b6), lit: .04 }); b.quad('paint', [r, y(r) - .2, a], [l, y(l) - .2, a], [l, y(l) - .2, a + 7], [r, y(r) - .2, a + 7], { col: rgb(0xfafbf8), lit: .05 }); } }
         b.box('paint', A, y0 - .22, (x0 + x1) / 2, .3, .26, x1 - x0, { col: rust }); } const L = 3.2, T = E + R; b.sweep('corr', [[m - L, T - .5], [m, T + 1.1], [m + L, T - .5]], a0 + 2, a1 - 2, { col: rgb(0x7f878a), vs: 1, step: 40 }); };
     yield;
     const gable = (d0: number, d1: number, a: number, glass: boolean, o: number) => { const m = (d0 + d1) / 2, hw = (d1 - d0) / 2, y = (d: number) => E + (R - .3) * (1 - Math.abs(d - m) / hw), n = q < 1 ? 10 : 20; for (let i = 1; i < n; i++) { const d = d0 + hw * 2 * i / n; bar([d, E, a], [d, y(d), a], i % 2 ? .07 : .14, rust); } for (let k = 1; k < 5; k++) { const h = R * k / 5, x = hw * (1 - k / 5); bar([m - x, E + h, a], [m + x, E + h, a], .06, rust); } for (const k of [-1, 1]) { bar([m + k * (hw + .7), E - .1, a], [m, E + R - .1, a], .3, rust, .55); bar([m + k * hw, E, a], [m, E + R * .62, a], .12, rust); }
       if (glass) for (let i = 0; i < 12; i++) { const x = d0 + hw * i / 6, z = d0 + hw * (i + 1) / 6; two('win', [x, UP, a + o], [z, UP, a + o], [z, y(z), a + o], [x, y(x), a + o], { col: rgb(0x33444a), lit: .14 }); } };
     // long shed, now the shopping centre: dark glazing between iron posts towards the tracks
     yield;
-    roof(box([27.5, 61], [-37, 163]), [.6, 0]); gable(27.5, 61, -37, true, .1); arcade(e, K, u => [27.5 + u, -37.1], 33.5, 10.4, E, 4.2, false); B('conc', 27.5, 61, gnd, UP, -37.2, -36.8, concr, { us: .25 }); B('conc', 27.3, 27.8, low, 4.4, -37, 163, wall, { us: .25 });
+    roof(box([27.5, 61], [-37, 163]), [.6, 0]); gable(27.5, 61, -37, true, .1); arcade(e, K, u => [27.5 + u, -37.1], 33.5, 10.4, E, 4.2, false); B('conc', 27.5, 61, gnd, UP, -37.2, -36.8, concr, { us: .25 }); B('conc', 27.3, 27.8, -7.5, 4.4, -37, 95.4, wall, { us: .25 });
     yield;
-    two('win', [27.6, 4.4, -37], [27.6, 4.4, 163], [27.6, E, 163], [27.6, E, -37], { col: rgb(0x2c3a40), lit: .14 }); const n = 25; for (let i = 0; i <= n; i++) { const a = -37 + 8 * i; B('paint', 27.05, 27.6, 4.4, E, a - .22, a + .22, rust); if (i === n) break; for (let j = 1; j < (q < 1 ? 2 : 5); j++) { const z = a + 8 * j / (q < 1 ? 2 : 5); bar([27.45, 4.4, z], [27.45, E, z], .08, rust); } for (const y of [6.2, 8.4, 10.6, 12.6]) bar([27.45, y, a], [27.45, y, a + 8], .07, rust); }
+    two('win', [27.6, 4.4, -37], [27.6, 4.4, 95.2], [27.6, E, 95.2], [27.6, E, -37], { col: rgb(0x2c3a40), lit: .14 }); const n = 16; for (let i = 0; i <= n; i++) { const a = -37 + 8.2 * i; B('paint', 27.05, 27.6, 4.4, E, a - .22, a + .22, rust); if (i === n) break; for (let j = 1; j < (q < 1 ? 2 : 5); j++) { const z = a + 8.2 * j / (q < 1 ? 2 : 5); bar([27.45, 4.4, z], [27.45, E, z], .08, rust); } for (const y of [6.2, 8.4, 10.6, 12.6]) bar([27.45, y, a], [27.45, y, a + 8.2], .07, rust); }
     yield;
     { const c = tf.a(-37.35), f = s > 0 ? 'B' : 'F'; b.panel('paint', tf.d(44.2), 17.6, c, 2.6, 2.6, f, { col: white }); b.panel('paint', tf.d(44.2), 17.9, c - s * .02, .1, .9, f, { col: dark }); b.panel('paint', tf.d(43.8), 17.55, c - s * .02, .8, .1, f, { col: dark }); } // clock
     yield;
@@ -227,7 +228,7 @@ export function* principepio(e: Env): Generator<void, void> {
     old([61.6, 84], [-14, 141], 9.4, 2.6, 4.4); for (const x of [[-15.7, -1.8], [43.3, 82], [127.4, 141.7]] as [number, number][]) old([61.3, 89], x, 11.4, x[0] > 40 && x[0] < 50 ? 4.4 : 3, 4);
     // head building of 1928 on Cuesta de San Vicente, white, between two domed towers
     yield;
-    const head = { y0: gnd, wall: 'plaster', tint: white, trim, base: rgb(0xb9b5aa), quoin: true }; for (const [d, y0, floors] of [[[-14, 27.5], UP, 3], [[27.5, 73], gnd, 4]] as [[number, number], number, number][]) building(b, { ...head, ...box(d, [163, 187.5]), y0, h: 20.5, floors, win: 'arch', roof: 'flat', bay: 4.6 });
+    const head = { y0: gnd, wall: 'plaster', tint: white, trim, base: rgb(0xb9b5aa), quoin: true }; const face = (d: [number, number], y0: number, h: number, floors: number, win: 'arch' | 'grid') => building(b, { ...head, ...box(d, [163, 187.5]), y0, h, floors, win, roof: 'flat', bay: 4.6 }); face([27.5, 73], gnd, UP, 3, 'arch'); for (const d of [[-14, 27.5], [27.5, 73]] as [number, number][]) { face(d, UP, UP + 4.4, 1, 'arch'); face(d, UP + 4.4, 20.5, 2, 'grid'); }
     yield;
     for (const d of [[-17.4, -3.4], [69.4, 85.5]] as [number, number][]) { const T = box(d, [177, 192]), x = (T.d[0] + T.d[1]) / 2, z = (T.a[0] + T.a[1]) / 2, r = (T.d[1] - T.d[0]) * .36; building(b, { ...head, ...T, ...(d[0] < 0 ? { y0: UP } : {}), h: 24.5, floors: d[0] < 0 ? 4 : 5, win: 'arch', roof: 'flat', bay: 3.6 }); b.add('plaster', latheT([[1, 0], [1, .92], [1.09, .93], [1.09, 1]], 24), x, 24.5, z, { sc: [r, 4.2, r], col: white }); for (let i = 0; i < 8; i++) { const t = (i + .5) * Math.PI / 4; b.box('win', x + Math.cos(t) * (r - .1), 25.3, z + Math.sin(t) * (r - .1), 1.3, 2.4, 1.3, { col: rgb(0x34454c), ry: t, lit: .5 }); } b.add('paint', dome, x, 28.7, z, { sc: [r, r * .95, r], col: rgb(0x9fa8ab) }); }
     // sunken through track: ribbed concrete wall with cable runs, railing and plant on the paved strip above
@@ -287,38 +288,26 @@ export function* principepio(e: Env): Generator<void, void> {
     yield;
     const slab = (d0: number, d1: number, a0: number, a1: number) => { b.quad('gran', P(d0, UP, a0), P(d1, UP, a0), P(d1, UP, a1), P(d0, UP, a1), { col: rgb(0xb9b7b0), uv: [0, 0, (d1 - d0) / 2.4, (a1 - a0) / 2.4] }); b.quad('conc', P(d1, UP - .7, a0), P(d0, UP - .7, a0), P(d0, UP - .7, a1), P(d1, UP - .7, a1), { col: concr }); };
     yield;
-    slab(-32.7, 5.9, 85.3, 163); slab(5.9, 18.5, cut, 163); { const V = 8.35; b.quad('gran', P(18.5, V, 101), P(27.4, V, 101), P(27.4, V, 163), P(18.5, V, 163), { col: rgb(0xb9b7b0), uv: [0, 0, 3.5, 26] }); B('conc', 18.3, 18.7, 5.9, V + .04, 101, 163, concr, { us: .3 }); B('conc', 18.3, 27.3, Zl - 1.7, V + .04, 100.8, 101.1, concr, { us: .3 }); B('conc', 18.3, 27.3, 4.1, 5.35, 97.7, 101, concr, { us: .3 }); rail([18.5, V, 101], [18.5, V, 162.8]); rail([18.5, V, 101], [21, V, 101]); rail([25, V, 101], [27.2, V, 101]); stairs(b, tf.d(23), tf.a(94.1), s as 1 | -1, 4.4, V, 4, { glass: true }); } /* side deck, higher because the hill comes in below it */ B('conc', -32.7, 5.95, 5.95, UP + .06, 84.9, 85.35, concr, { us: .3 }); B('panel', 5.86, 5.98, Zl - .6, 5.9, 85.3, 98, rgb(0xd6d5cf)); B('panel', 5.86, 5.98, Zl - 2.6, 5.9, 98, 128, rgb(0xd6d5cf)); B('paint', 5.84, 6.02, 5.9, 6.9, 85.3, 128, red); B('conc', 5.9, 18.5, 5.9, UP + .06, cut - .4, cut + .1, concr, { us: .3 });
+    slab(-32.7, 5.9, 85.3, 163); slab(5.9, 18.5, cut, 163); { const y = 4.4 + Zl; stairs(b, tf.d(23), tf.a(98 - (UP - y) * 1.75), s as 1 | -1, y, UP, 3, { glass: true }); } B('conc', -32.7, 5.95, 5.95, UP + .06, 84.9, 85.35, concr, { us: .3 }); B('panel', 5.86, 5.98, Zl - .6, 5.9, 85.3, 98, rgb(0xd6d5cf));  B('paint', 5.84, 6.02, 5.9, 6.9, 85.3, 100, red); B('conc', 5.9, 18.5, 5.9, UP + .06, cut - .4, cut + .1, concr, { us: .3 });
     yield;
-    rail([-32.5, UP, 85.2], [5.8, UP, 85.2]); rail([5.9, UP, 88], [5.9, UP, 128]); rail([6, UP, cut - .2], [18.3, UP, cut - .2]); for (const d of [-26, -17, -8, 2]) b.addLamp({ d: tf.d(d), y: 10, a0: Math.min(tf.a(86), tf.a(160)), a1: Math.max(tf.a(86), tf.a(160)), i: 1.2 });
+    rail([-32.5, UP, 85.2], [5.8, UP, 85.2]); rail([5.9, UP, 88], [5.9, UP, cut]); rail([6, UP, cut - .2], [18.3, UP, cut - .2]); for (const d of [-26, -17, -8, 2]) b.addLamp({ d: tf.d(d), y: 10, a0: Math.min(tf.a(86), tf.a(160)), a1: Math.max(tf.a(86), tf.a(160)), i: 1.2 });
     yield;
     for (let i = 0; i < 11; i++) { B('paint', 1.6 - i * 1.25, 1.85 - i * 1.25, UP, UP + 1.05, 101, 102.9, rgb(0xa8a9a6)); } for (let i = 0; i < 3; i++) { B('paint', 4, 5, UP, UP + 1.75, 96 + i * 1.6, 97.3 + i * 1.6, white); B('paint', 3.95, 3.99, UP + .8, UP + 1.6, 96.1 + i * 1.6, 97.2 + i * 1.6, red); } for (let i = 0; i < 4; i++) B('paint', 4.1, 5.2, UP, UP + 2, 104 + i * 1.7, 105.6 + i * 1.7, rgb(0x43122f)); // gates, ticket machines, purple cabinets
     yield;
-    B('plaster', -9, -4, UP, UP + 6.2, 157, 163, white); B('paint', -9.1, -3.9, UP + 6.2, UP + 6.7, 156.9, 163, red); B('win', -7.4, -5.6, UP, UP + 2.4, 156.94, 157, dark, { lit: .5 }); // lift tower by the head building
+    B('plaster', -9, -4, UP, UP + 6.2, 159.5, 163, white); B('win', -7.4, -5.6, UP, UP + 2.4, 159.44, 159.5, dark, { lit: .5 }); // lift tower by the head building
     // platform 1 goes on under the nave, with the escalator up to the concourse and its round landing
     yield;
     V.B('conc', 5.98, 13.45, -.6, .66, 86, 100.6, concr, { us: .3 }); b.quad('pave', V.P(5.98, .68, 86), V.P(13.45, .68, 86), V.P(13.45, .68, 100.6), V.P(5.98, .68, 100.6), { col: [.755, .72, .655], uv: [0, 0, 3, 6] }); V.rail([6, .68, 100.4], [13.2, .68, 100.4]);
     yield;
     stairs(b, tf.d(7.3), tf.a(98.6), -s as 1 | -1, .68 + Zl, through ? UP : UP + Zl, 1.5, { glass: true, col: rgb(0x55575a) }); V.two('panel', [8.1, .68, 98.4], [8.1, .68, 87.6], [8.1, UP - .3, 87.6], [8.1, .7, 98.4], { col: rgb(0xa9aaa7) }); b.add('conc', latheT([[0, 0], [2.3, 0], [2.3, .35], [0, .351]], 28), tf.d(8.4), UP - .35, tf.a(84.6), { col: concr }); B('conc', 5.9, 8.6, UP - .35, UP, 84.6, 87.7, concr); for (const [d, a] of [[10.2, 84], [9, 82.8]]) bar([d, .68 + Zl, a], [d, UP - .3, a], .16, steel); b.add('paint', latheT([[1.05, 0], [1.05, 1], [1.15, 1.001], [1.15, 1.03], [0, 1.031]], 20), tf.d(8), .68 + Zl, tf.a(84.3), { sc: [1, 9.2 - Zl, 1], col: rgb(0x777b7e) }); { const r = 2.25, f = (t: number): P3 => [8.4 + Math.cos(t) * r, UP, 84.6 - Math.sin(t) * r], k = 8; for (let i = 0; i < k; i++) rail(f(i * Math.PI / k), f((i + 1) * Math.PI / k)); rail([8.6, UP, 87.7], [10.65, UP, 84.6]); }
-    // blue tubular truss carrying the single track over the Metro hall
+    // the hall of the Metro, crossed on a blue lattice bridge
     yield;
-    { const { P, B, bar, two } = V;
-    yield;
-    const N = 5, x = (i: number) => 101 + 27 * i / N, T0 = -1.15, T1 = 6.35, G = q > 1 ? 14 : 8, tube = (A: P3, Z: P3, r: number) => b.pipe('paint', [P(...A), P(...Z)], r, { col: steel, seg: G }); for (const k of [-1, 1]) { const d = 15.9 + k * 2.55; for (const y of [T0, T1]) tube([d, y, 99], [d, y, 128.5], .3); for (let i = 0; i < N; i++) { tube([d, T0, x(i)], [d, T1, x(i + 1)], .2); tube([d, T1, x(i)], [d, T0, x(i + 1)], .2); } B('paint', d - k * .6 - .08, d - k * .6 + .08, -1.3, -.05, 100.6, 128, rgb(0x57524c)); }
-    yield;
-    for (let i = 0; i <= N; i++) { tube([13.35, T1, x(i)], [18.45, T1, x(i)], .22); tube([13.35, T0, x(i)], [18.45, T0, x(i)], .2); } B('conc', 13.8, 18, -1.35, -.6, 100.6, 128.2, rgb(0x57524c)); for (const d of [13.35, 18.45]) B('conc', d - .7, d + .7, low, T0 - .3, 99.2, 100.6, concr);
-    // Metro hall below: dark floor, tracks across, blue posts with maroon arms, white walls with the blue name band
-    yield;
-    b.quad('paint', P(5.9, low, 98), P(27.3, low, 98), P(27.3, low, 128), P(5.9, low, 128), { col: rgb(0x2a2928), lit: .5 }); for (const a of [101.6, 117.4]) { B('conc', 5.9, 27.3, low, low + 1.1, a, a + 7, rgb(0x55575a), { us: .4 }); for (const z of [a + .5, a + 6]) B('paint', 5.9, 27.3, low + 1.1, low + 1.12, z, z + .5, rgb(0xd9c63a), { lit: .8 }); for (let d = 8; d < 27; d += 4.6) for (const z of [a + 1.6, a + 5.4]) { bar([d, low + 1.1, z], [d, low + 4.5, z], .2, rgb(0x2467ad)); bar([d - 1.1, low + 4.2, z], [d + 1.1, low + 4.2, z], .12, rgb(0x6e2130), .22); } } for (const a of [99.2, 100.5, 110, 111.3, 114.6, 115.9, 125.6, 126.9]) B('paint', 5.9, 27.3, low + .02, low + .16, a - .04, a + .04, rgb(0x6d6a66));
-    yield;
-    for (const [a, i] of [[98.05, 1], [127.55, -1]] as [number, number][]) { const Z = a + i * .01; for (const [y0, y1, c, m] of [[low, low + 2.7, rgb(0xb9bfc2), 'panel'], [low + 2.7, low + 3.3, rgb(0x1f4e9c), 'paint'], [low + 3.3, i > 0 ? -.6 : -1.7, rgb(0xd3d8d9), 'panel']] as [number, number, RGB, string][]) two(m, [5.9, y0, Z], [27.3, y0, Z], [27.3, y1, Z], [5.9, y1, Z], { col: c, uv: [0, 0, 7, 2] }); } B('conc', 5.9, 27.3, -1.6, -.55, 97.6, 98.1, concr); B('panel', 27.15, 27.35, low + 3.3, 4.4, 98, 128, rgb(0xd3d8d9)); for (const [d, k] of [[5.96, 1], [27.1, -1]]) two('paint', [d + k * .01, low, 98], [d + k * .01, low, 128], [d + k * .01, low + 4.9, 128], [d + k * .01, low + 4.9, 98], { col: [.02, .02, .022], lit: 0 });
-    }
-    yield;
-    for (const [d0, d1] of [[5.9, 11.7], [19.1, 27.3]]) B('panel', d0, d1, Zl - 1.7, 6, 127.6, 128, rgb(0xd3d8d9)); if (!through) two('paint', [11.7, Zl - 1.7, 128.3], [19.1, Zl - 1.7, 128.3], [19.1, 6, 128.3], [11.7, 6, 128.3], { col: [.01, .01, .012], lit: 0 });
+    yield* pioHall(e, K, V, Zl, UP, E, R, gnd, word); if (!through) two('paint', [11.7, Zl - 1.7, 163.2], [19.1, Zl - 1.7, 163.2], [19.1, 6, 163.2], [11.7, 6, 163.2], { col: [.01, .01, .012], lit: 0 });
   });
   yield;
   const dig = (d: [number, number], a: [number, number], lo?: (a: number) => number) => { const D = tf.rd(d), A = tf.ra(a), l = (x: number) => (lo ? tf.d(lo(tf.s * (x - tf.a(0)))) : 0); e.floors.push({ a0: A[0], a1: A[1], lo: x => (lo && s > 0 ? l(x) : D[0]) - stray(x), hi: x => (lo && s < 0 ? l(x) : D[1]) - stray(x) }); };
   yield;
-  dig([-33, 27.3], [85, 163]); dig([-41, -14], [-292, 85], a => paseoLine(a) - .2); dig([16, 27.3], [-212, 86]); if (!through) dig([5.9, 18.4], [-212, 128]);
+  dig([-33, 27.3], [85, 163]); dig([27, 61.2], [HALL_A[0], HALL_A[1]]); dig([-41, -14], [-292, 85], a => paseoLine(a) - .2); dig([16, 27.3], [-212, 86]); if (!through) dig([5.9, 18.4], [-212, 128]);
   // canopies on every platform, hipped towards the concourse
   yield;
   for (const { p, of } of G) { const m = tf.s * (p.mid(tf.a(0)) - tf.d(0)), side = m > 0; if (m > 5) { const [x0, x1] = tf.ra([46, 74]); trussCanopy(e, p, x0, x1, s); } else if (!side) { const [x0, x1] = tf.ra([-97, 81]); glassCanopy(e, p, x0, x1, a => tf.s * (a - tf.a(0)) < 70); } else continue; if (of.length > 1) { const c = e.covers.pop()!; for (const z of of) { z.busy.push(...p.busy); e.covers.push({ ...c, p: z, a0: Math.max(c.a0, z.a0), a1: Math.min(c.a1, z.a1) }); } } }
@@ -344,9 +333,9 @@ export function* principepio(e: Env): Generator<void, void> {
   yield;
   const [c0, c1] = tf.ra([85.3, 98]), [w0, w1] = tf.rd([-32.7, 5.8]); b.ambient = .22; b.inside = (a, y) => a > c0 && a < c1 && y < 7.05 && y > -2; for (const p of e.plats) if (p.w > 3 && p.mid(tf.a(85)) > w0 && p.mid(tf.a(85)) < w1) lightLine(b, () => p.mid(tf.a(85)), 5.6, c0, c1, .2, 2.2, [1.8, 1.2]);
   yield;
-  hall(b, { a0: c0, a1: c1, wl: () => w0, wr: () => w1, bands: [{ y0: -.5, y1: 6.3, m: 'conc', col: wall }], ceil: [[0, 6.3], [1, 6.3]], ceilMat: 'conc', ceilCol: rgb(0xaaa79e), portal: s > 0 ? [false, true] : [true, false], tracks: e.tr }); e.shell = tf.ra([77.5, through ? 128 : 98]);
+  hall(b, { a0: c0, a1: c1, wl: () => w0, wr: () => w1, bands: [{ y0: -.5, y1: 6.3, m: 'conc', col: wall }], ceil: [[0, 6.3], [1, 6.3]], ceilMat: 'conc', ceilCol: rgb(0xaaa79e), portal: s > 0 ? [false, true] : [true, false], tracks: e.tr }); e.shell = tf.ra([77.5, through ? HALL_A[1] : 98]);
   yield;
-  { const x0 = s > 0 ? c1 : c0 - 30, x1 = x0 + 30, z = s > 0 ? x1 : x0, o = { col: [.012, .012, .013] as RGB, lit: 0 }; for (const [l, r] of (through || s > 0 ? [[w0, w1]] : [[w0, -5], [5, w1]])) if (r - l > .5) b.panel('paint', (l + r) / 2, 3, z, r - l, 6.6, s > 0 ? 'B' : 'F', o); b.panel('paint', w0 + .05, 3, (x0 + x1) / 2, 30, 6.6, 'R', o); b.panel('paint', w1 - .05, 3, (x0 + x1) / 2, 30, 6.6, 'L', o); }
+  { two('paint', [-5.4, -.3, 98.1], [5.8, -.3, 98.1], [5.8, 6.3, 98.1], [-5.4, 6.3, 98.1], { col: [.012, .012, .013], lit: 0 }); const [v0, v1] = tf.rd([-32.7, -5.3]); /* the ticket hall lies beside it */ const x0 = s > 0 ? c1 : c0 - 30, x1 = x0 + 30, z = s > 0 ? x1 : x0, o = { col: [.012, .012, .013] as RGB, lit: 0 }; for (const [l, r] of (through || s > 0 ? [[v0, v1]] : [[v0, -5], [5, v1]])) if (r - l > .5) b.panel('paint', (l + r) / 2, 3, z, r - l, 6.6, s > 0 ? 'B' : 'F', o); b.panel('paint', v0 + .05, 3, (x0 + x1) / 2, 30, 6.6, 'R', o); b.panel('paint', v1 - .05, 3, (x0 + x1) / 2, 30, 6.6, 'L', o); }
   yield;
   signBox(b, tf.d(7.5), 10.95, tf.a(85.3) - s * .35, 6.2, .91, s > 0 ? 'B' : 'F', U.name, { lit: 1 });
   yield;

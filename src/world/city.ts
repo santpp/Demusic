@@ -145,7 +145,7 @@ export class Swarm {
   /** `reach`: how far each level is used, in metres. */
   constructor(geo: THREE.BufferGeometry[], mat: THREE.Material, readonly n: number, private reach: number[], cast: boolean) {
     this.M = new Float32Array(n * 16); this.C = new Float32Array(n * 3).fill(1);
-    this.meshes = geo.map((g, i) => { const m = new THREE.InstancedMesh(g, mat, i < geo.length - 1 && reach[i] < 60 ? Math.min(n, 260) : n); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3); m.castShadow = cast && (i === 0 || reach[i - 1] < 110); m.receiveShadow = true; m.count = 0; m.visible = false; m.boundingSphere = new THREE.Sphere(); return m; });
+    this.meshes = geo.map((g, i) => { const m = new THREE.InstancedMesh(g, mat, i < geo.length - 1 && reach[i] < 60 ? Math.min(n, 260) : n); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3); m.castShadow = cast && i < 2 && (i === 0 || reach[i - 1] < 110); m.receiveShadow = true; m.count = 0; m.visible = false; m.boundingSphere = new THREE.Sphere(); return m; });
   }
   set(i: number, m: THREE.Matrix4, c?: THREE.Color) { m.toArray(this.M, i * 16); if (c) c.toArray(this.C, i * 3); }
   /** Sort again for an eye at x, z, showing the first `k` share of the copies. Does nothing until the eye has moved a little. */

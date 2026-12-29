@@ -84,11 +84,13 @@ export function marks(c: number, h: number, f: number): { solid: number[]; dash:
 /** Nothing near: used for distant tiles, whose streets are in the land map itself. */
 export const noField = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 
-export const GROUND_HEAD = `uniform float uPh;uniform sampler2D uField,uNz;uniform highp sampler2DArray uLay,uLan;vec3 gNor;float gRough;
+/** The aerial photo was taken in summer. Dry grass turns to the green it has in spring; roads, roofs and bare rock keep their colour. */
+export const SPRING = 'vec3 spring(vec3 c,float n){float l=dot(c,vec3(.3,.59,.11)),s=(c.r-c.b)/max(c.r,.001),k=smoothstep(.1,.3,s)*(1.-smoothstep(.62,.78,s))*(1.-smoothstep(.42,.62,l))*step(c.b,c.g*1.05);return mix(c,l*mix(vec3(.86,1.1,.46),vec3(.68,1.12,.4),n),k*(.55+.4*n));}';
+export const GROUND_HEAD = SPRING + `uniform float uPh;uniform sampler2D uField,uNz;uniform highp sampler2DArray uLay,uLan;vec3 gNor;float gRough;
 vec3 lay(vec2 p,float i){return texture(uLay,vec3(p,i)).rgb*2.55;}vec2 lan(vec2 p,float i){return texture(uLan,vec3(p,i)).rg*2.-1.;}`;
 // Every scale divides the tile evenly, so neighbouring tiles meet without a seam.
 export const GROUND_MAP = `{vec2 P=vG/512.;vec4 za=texture2D(uNz,P*7.),zb=texture2D(uNz,P*61.);float dist=length(vViewPosition),near=1.-smoothstep(45.,190.,dist);
-vec3 base=texture2D(map,vMapUv+((za.rg-.5)*3.2+(zb.rg-.5)*1.4)*(1.-uPh*.86)/512.).rgb;vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,pa=(F.b-.5)*8.+(zb.r-.5)*.7,cx=F.a*2.55*.5;
+vec3 base=texture2D(map,vMapUv+((za.rg-.5)*3.2+(zb.rg-.5)*1.4)*(1.-uPh*.86)/512.).rgb;if(uPh>.5)base=spring(base,smoothstep(.3,.7,za.g*.6+zb.r*.4));vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,pa=(F.b-.5)*8.+(zb.r-.5)*.7,cx=F.a*2.55*.5;
 float ae=max(fwidth(e),.012),as=max(fwidth(sw),.02);
 float gr=smoothstep(-.065,-.005,base.g-base.r+(zb.b-.5)*.09+(za.b-.5)*.07);
 vec3 g1=mix(lay(P*256.,2.),lay(P.yx*109.,2.),smoothstep(.35,.65,za.r)),s1=mix(lay(P*203.,3.),lay(P.yx*83.,3.),smoothstep(.35,.65,zb.g));
