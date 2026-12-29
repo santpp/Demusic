@@ -1,3 +1,4 @@
+import { crisp } from '../world/crisp';
 import { fine } from '../world/texq';
 import { codeOf, platOf } from '../world/screens';
 import * as THREE from 'three';
@@ -101,7 +102,7 @@ export function* stationSteps(c: StationCtx): Generator<void, StationModel> {
   yield;
   if (st.name === 'Méndez Álvaro') { const L = cfg.lines.map(l => l.replace('-', '')); board['all'] = board['all'].filter(d => L.includes(d.line)); board['last'] = ''; } // the C-5 stops at its own platforms below
   yield;
-  const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap', 'vfl', 'vsg']); yield; const own2 = lazily(() => e.own?.(u)) ?? {}; yield; for (const m of yield* b.meshes(k => (k === 'gap' ? gapMat : own2[k] ?? mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; group.add(m); }
+  const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap', 'vfl', 'vsg']); yield; const own2 = lazily(() => e.own?.(u)) ?? {}; yield; for (const m of yield* b.meshes(k => (k === 'gap' ? gapMat : own2[k] ?? mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; if (/^(sign|led|vsg)$|sign|word|screen|tv/.test(m.name)) crisp(m); group.add(m); }
   yield;
   const yard = e.yard.length ? new Standing(e.yard, sp, c.quality, u.uNight) : null; if (yard) group.add(yard.group);
   yield;

@@ -8,7 +8,7 @@ const HALTON = Array.from({ length: 8 }, (_, i) => [2, 3].map(b => { let f = 1, 
 /** High-quality finish: pictures gathered over time for clean edges, contact shadows from depth, glow around bright lights, blur at speed, then tone mapping and a film-like grade. */
 export class Post {
   private main: THREE.WebGLRenderTarget; private ao: THREE.WebGLRenderTarget; private glow: THREE.WebGLRenderTarget[] = []; private tmp: THREE.WebGLRenderTarget[] = [];
-  private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private scene = new THREE.Scene(); private mAo: THREE.ShaderMaterial; private mBlur: THREE.ShaderMaterial; private mRay: THREE.ShaderMaterial; private rays: THREE.WebGLRenderTarget[] = []; /** Where the sun stands, its colour and how strong its rays are; set each frame. */ readonly sun = { dir: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), k: 0 }; private mTaa: THREE.ShaderMaterial; private past: THREE.WebGLRenderTarget[] = []; private turn = 0; private fresh = true; private vp = new THREE.Matrix4(); private carWas = new THREE.Matrix4(); private frame = 0; private seat = new THREE.Vector3(); private mOut: THREE.ShaderMaterial; private size = new THREE.Vector2();
+  private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private scene = new THREE.Scene(); private mAo: THREE.ShaderMaterial; private mBlur: THREE.ShaderMaterial; private mRay: THREE.ShaderMaterial; private rays: THREE.WebGLRenderTarget[] = []; /** Where the sun stands, its colour and how strong its rays are; set each frame. */ readonly sun = { dir: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), k: 0 }; private mTaa: THREE.ShaderMaterial; private past: THREE.WebGLRenderTarget[] = []; private turn = 0; private fresh = true; private vp = new THREE.Matrix4(); private carWas = new THREE.Matrix4(); private frame = 0; private seat = new THREE.Vector3(); private mOut: THREE.ShaderMaterial;
   constructor(private r: THREE.WebGLRenderer) {
     const half = { type: THREE.HalfFloatType, depthBuffer: false } as const;
     this.main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }); this.main.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
@@ -51,8 +51,8 @@ export class Post {
   /** Forget the last picture, after a jump. */
   cut() { this.fresh = true; }
   /** `car`: the leading car and the length of the train behind it. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, car: THREE.Object3D, length: number, front: number, dt: number) {
-    const r = this.r, s = r.getDrawingBufferSize(this.size), w = s.x, h = s.y;
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, car: THREE.Object3D, length: number, front: number, dt: number, s: { x: number; y: number }) {
+    const r = this.r, w = s.x, h = s.y;
     if (this.main.width !== w || this.main.height !== h) { this.fresh = true; for (const p of this.past) p.setSize(w, h); this.main.setSize(w, h); this.ao.setSize(w >> 1, h >> 1); for (const t of this.rays) t.setSize(w >> 2, h >> 2); for (let i = 0; i < 3; i++) for (const t of [this.glow[i], this.tmp[i]]) t.setSize(Math.max(1, w >> (i * 2 + 2)), Math.max(1, h >> (i * 2 + 2))); }
     // a slightly different part of each pixel every time
     camera.updateMatrixWorld(); car.updateWorldMatrix(true, false); const P = camera.projectionMatrix, still = P.clone(), VP = still.clone().multiply(camera.matrixWorldInverse), J = HALTON[this.frame++ & 7]; P.elements[8] += J[0] * 2 / w; P.elements[9] += J[1] * 2 / h; camera.projectionMatrixInverse.copy(P).invert();

@@ -1,4 +1,5 @@
 // Shared cab machinery: dials with instanced needles, canvas screens, lamps, invisible hit boxes, wipers.
+import { near } from '../../world/crisp';
 import * as THREE from 'three';
 import type { CabAction, CabState, Quality, TrainSystems } from '../../types';
 import { Build, E, Paint, st, surfPN, text, uber, type Style, type Surf, type Uni } from './kit';
@@ -63,7 +64,7 @@ export class CabKit {
     const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.hitMat); e.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); e.userData.action = action; e.name = `hit-${action}`; parent.add(e); return e;
   }
   screen(pose: THREE.Matrix4, x: number, y: number, w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number, s: CabState) => void, bezel: Style = st(0x141517, .45, 0, E.cab), b = .018) {
-    this.o.rbox(x, y, .01, w + b * 2, h + b * 2, .03, .012, bezel, 2); const s = new Screen(px, Math.round(px * h / w), draw, this.q === 'high' ? 1.75 : 1), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), s.mat); m.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, .0265))); this.group.add(m); this.screens.push(s); return s;
+    this.o.rbox(x, y, .01, w + b * 2, h + b * 2, .03, .012, bezel, 2); const s = new Screen(px, Math.round(px * h / w), draw, 1.75), m = near(new THREE.Mesh(new THREE.PlaneGeometry(w, h), s.mat)); m.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, .0265))); this.group.add(m); this.screens.push(s); return s;
   }
   /** Emergency mushroom button: stays pushed in until the brake is rearmed. */
   mushroom(pose: THREE.Matrix4, x: number, y: number, r = .032) {
@@ -73,12 +74,12 @@ export class CabKit {
   /** Route sheet clipped to the desk, redrawn when the line or destination changes. */
   sheet(w: number, h: number) { const r = this.atlas.rect(240, 340); let was = ''; this.o.rbox(0, 0, -.004, w + .014, h + .02, .008, .003, st(0x1a1c1e, .5, 0, E.cab), 1); this.o.rbox(0, h / 2 + .004, .004, .06, .016, .01, .003, C.steel, 1); this.label(0, 0, w, h, this.atlas.p.uv(...r), E.cab, .002); this.movers.push(s => { const k = `${s.line}|${s.destination}`; if (k === was) return; was = k; this.atlas.paint(...r, (g, W, H) => routeSheet(g, W, H, s.line, s.destination)); this.atlas.p.tex.needsUpdate = true; }); }
   finish() {
-    const mat = this.mat ??= uber(this.u, { bump: this.q === 'high' }), dm = uber(this.u, { map: this.atlas.p.tex }), a = new THREE.Mesh(this.o.geometry(), mat), b = new THREE.Mesh(this.d.geometry(), dm); this.group.add(a, b); if (this.gl.idx.length) { const g = new THREE.Mesh(this.gl.geometry(), uber(this.u, { glass: true })); g.renderOrder = 4; this.group.add(g); }
+    const mat = this.mat ??= uber(this.u, { bump: this.q === 'high' }), dm = uber(this.u, { map: this.atlas.p.tex }), a = new THREE.Mesh(this.o.geometry(), mat), b = near(new THREE.Mesh(this.d.geometry(), dm)); this.group.add(a, b); if (this.gl.idx.length) { const g = near(new THREE.Mesh(this.gl.geometry(), uber(this.u, { glass: true }))); g.renderOrder = 4; this.group.add(g); }
     if (this.needles.length) {
       const n = new Build(); n.geo(new THREE.ShapeGeometry(new THREE.Shape([[-.0035, -.022], [.0035, -.022], [.0026, .07], [0, .084], [-.0026, .07]].map(p => new THREE.Vector2(...p as [number, number])))), st(0xffffff, .5, 0, E.dial));
-      this.inst = new THREE.InstancedMesh(n.geometry(), mat, this.needles.length); this.inst.frustumCulled = false; const c = new THREE.Color(); this.needles.forEach((n, i) => this.inst!.setColorAt(i, c.set(n.red ? 0xff5030 : 0xffffff))); this.group.add(this.inst);
+      this.inst = near(new THREE.InstancedMesh(n.geometry(), mat, this.needles.length)); this.inst.frustumCulled = false; const c = new THREE.Color(); this.needles.forEach((n, i) => this.inst!.setColorAt(i, c.set(n.red ? 0xff5030 : 0xffffff))); this.group.add(this.inst);
     }
-    if (this.grips.length) { const g = new Build(); g.rbox(0, 0, 0, .012, .04, .018, .004, st(0x34383c, .45, 0, E.cab), 2); g.cbox(0, .011, .0095, .003, .016, .002, st(0xf4f4f0, .5, 0, E.dial, .6)); this.gripMesh = new THREE.InstancedMesh(g.geometry(), mat, this.grips.length); this.gripMesh.frustumCulled = false; this.group.add(this.gripMesh); }
+    if (this.grips.length) { const g = new Build(); g.rbox(0, 0, 0, .012, .04, .018, .004, st(0x34383c, .45, 0, E.cab), 2); g.cbox(0, .011, .0095, .003, .016, .002, st(0xf4f4f0, .5, 0, E.dial, .6)); this.gripMesh = near(new THREE.InstancedMesh(g.geometry(), mat, this.grips.length)); this.gripMesh.frustumCulled = false; this.group.add(this.gripMesh); }
   }
   tick(dt: number, s: CabState) {
     if (this.inst) { const t = new THREE.Matrix4(), k = 1 - Math.exp(-dt * 7); this.needles.forEach((n, i) => { n.cur += (THREE.MathUtils.clamp(n.val(s), -.02, 1.03) - n.cur) * k; this.inst!.setMatrixAt(i, t.makeRotationZ(n.a0 + (n.a1 - n.a0) * n.cur).premultiply(n.m)); }); this.inst.instanceMatrix.needsUpdate = true; }

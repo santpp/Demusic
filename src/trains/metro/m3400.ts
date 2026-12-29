@@ -1,3 +1,4 @@
+import { crisp } from '../../world/crisp';
 import * as THREE from 'three';
 import type { CabState, CarModel, Quality, TrainDef, TrainModel } from '../../types';
 import { baked, canvasTex, Geo, lit, rhombus, type BakedMat } from './geo';
@@ -61,7 +62,7 @@ export const m3400: TrainDef = {
       const rev = i === 3, s = i % 3 ? M : E, l = s.l, group = new THREE.Group(), body = new THREE.Group(), add = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], p: THREE.Object3D = body) => { const x = new THREE.Mesh(g, m); p.add(x); return x; };
       if (rev) body.rotation.y = Math.PI; group.add(body); group.name = `car${i}`;
       const sh = add(s.s, paint); sh.castShadow = true; sh.receiveShadow = true; add(s.u, dark); add(s.i, inside); const gl = add(s.g, glass); gl.renderOrder = 3; if (s.w) add(s.w, screen).renderOrder = 4;
-      add(mk(g => carDecals(g, l, i, low)), decal).renderOrder = 1; add(i % 3 ? ledMid : ledE, ledM);
+      add(mk(g => carDecals(g, l, i, low)), decal).renderOrder = 1; crisp(add(i % 3 ? ledMid : ledE, ledM));
       if (i % 3 === 0) { add(headFrame, dark); add(rev ? tailG : headG, rev ? tailM : headM); }
       const dm = new THREE.InstancedMesh(lgeo, door, l.doors.length * 4); dm.renderOrder = 2; dm.frustumCulled = false; body.add(dm); doors.push({ m: dm, l, flip: rev });
       const pz: [number, number] = l.cab ? [-4.75, 4.85] : [-4.85, 4.85], pv: [number, number] = rev ? [-pz[1], -pz[0]] : pz, bogies = pv.map(z => { const b = new THREE.Group(); b.position.z = z; add(bg, dark, b); group.add(b); if (low) return { group: b, z }; const w = new THREE.InstancedMesh(wg, dark, 2); w.frustumCulled = false; b.add(w); wheels.push(w); return { group: b, z }; });

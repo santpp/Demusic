@@ -1,5 +1,6 @@
 // Optional detailed Civia: the player's own converted copy of a train pack, read from data that is never committed.
 // Without that data the built-in model is used.
+import { crisp } from '../../world/crisp';
 import { fine } from '../../world/texq';
 import * as THREE from 'three';
 import type { CabState, Quality, Side, TrainModel } from '../../types';
@@ -57,7 +58,7 @@ export function civiaFromPack(P: CiviaPack, base: TrainModel, traffic = false): 
   base.cars.forEach((c, i) => {
     const j = P.cars[i], old = [...c.group.children], g = new THREE.Group(); if (i === 0 && !traffic) { own.add(...old); own.visible = false; } else for (const o of old) { o.traverse(x => { if (x instanceof THREE.Mesh) x.geometry.dispose(); }); o.removeFromParent(); }
     const add = (m: MeshJ, mat: THREE.Material, order = 0) => { const x = new THREE.Mesh(geometry(P, m), mat); x.renderOrder = order; x.receiveShadow = !order; x.castShadow = m === j.main; g.add(x); return x; };
-    add(j.main, matFor(i === 0 ? 1 : 0)); add(j.dest, bm); add(j.glass, glass, 3); c.group.add(g); if (i === 0 && !traffic) c.group.add(own); packs.push(g); c.length = j.length; c.bogies = [];
+    add(j.main, matFor(i === 0 ? 1 : 0)); crisp(add(j.dest, bm)); add(j.glass, glass, 3); c.group.add(g); if (i === 0 && !traffic) c.group.add(own); packs.push(g); c.length = j.length; c.bogies = [];
     for (const b of j.bogies) { const w = new THREE.Group(); w.position.set(0, b.y, b.z); w.add(new THREE.Mesh(geometry(P, b.mesh), matFor(0, b))); g.add(w); c.bogies.push({ group: w, z: b.z }); }
     for (const p of j.pantos) { const m = new THREE.Mesh(geometry(P, p.mesh), matFor(0)); g.add(m); arms.push({ m, j: p }); }
     const h = j.length / 2; c.pivots = i === 0 ? [-5.85, h] : i === 4 ? [-h, 5.85] : [-h, h];

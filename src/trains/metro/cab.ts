@@ -1,4 +1,5 @@
 // Driver's cab of the 3400: desk, screens, gauges, lever and tappable controls.
+import { near } from '../../world/crisp';
 import * as THREE from 'three';
 import type { CabAction, CabState, TrainSystems } from '../../types';
 import { baked, canvasTex, col, Geo, mul, type RGB, type V3 } from './geo';
@@ -45,7 +46,7 @@ export function buildCab(low: boolean): Cab {
   const sg = new Geo(), scr = (u: number, v: number, w: number, h: number, r: [number, number, number, number]) => sg.at(new THREE.Matrix4().makeRotationX(-(Math.PI / 2 - DESK.tilt)).setPosition(...onPanel(u, v, .014)), () => sg.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], [.5, .5, .5], [r[0] / SW, 1 - r[3] / SH, r[2] / SW, 1 - r[1] / SH]));
   scr(.12, .02, .37, .235, [0, 0, 512, 320]); scr(-.29, .02, .33, .235, [512, 0, 1024, 320]); scr(-.645, .02, .285, .235, [0, 320, 384, 512]);
   sg.pos(-.9, 2.06, -6.92, () => sg.quad([-.105, -.09, .064], [.105, -.09, .064], [.105, .09, .064], [-.105, .09, .064], [.5, .5, .5], [384 / SW, 0, 768 / SW, 192 / SH]), .55, -.15);
-  const sm = keep(new THREE.MeshBasicMaterial({ map: tx, toneMapped: true })); group.add(new THREE.Mesh(keep(sg.build()), sm));
+  const sm = keep(new THREE.MeshBasicMaterial({ map: tx, toneMapped: true })); group.add(near(new THREE.Mesh(keep(sg.build()), sm)));
   // --- gauges: double manometer and voltmeter
   const G: { u: number; v: number; r: number; max: number; n: string; red?: boolean }[] = [{ u: .43, v: .085, r: .068, max: 10, n: 'bar' }, { u: .43, v: -.075, r: .068, max: 900, n: 'V' }];
   const face = keep(canvasTex(1024, 1024, c => {
@@ -87,7 +88,7 @@ export function buildCab(low: boolean): Cab {
   turnSw('saloon', over, .15, .03, y => three(y.saloon), 0xf4f0d8, (_, y) => y.saloon / 2, .14); turnSw('cabLight', over, .3, .03, y => two(y.cabLight), 0xf4f0d8, (_, y) => +y.cabLight, .14); turnSw('tail', over, .45, .03, y => two(y.tail), 0xe0301c, (_, y) => +y.tail, .14); turnSw('asfa', over, .6, .03, y => two(y.asfa), 0x36d05a, (_, y) => +y.asfa, .14);
   // dead-man pedal on the foot rest
   g2.pos(.12, 1.1, -6.74, () => { g2.box(-.09, 0, -.1, .09, .02, .1, rim); for (let i = 0; i < 5; i++) g2.box(-.08, .02, -.08 + i * .036, .08, .026, -.064 + i * .036, dk); }, 0, .3); hit('pedal', () => new THREE.Matrix4().setPosition(.12, 1.12, -6.74), 0, 0, .26, .16, .26);
-  lab(ORDER.length, desk, .655, -.055, .07); lab(ORDER.length + 1, desk, .655, -.185, .055); fg.p.length && group.add(new THREE.Mesh(keep(fg.build()), fm)); group.add(new THREE.Mesh(keep(g2.build()), mat));
+  lab(ORDER.length, desk, .655, -.055, .07); lab(ORDER.length + 1, desk, .655, -.185, .055); fg.p.length && group.add(near(new THREE.Mesh(keep(fg.build()), fm))); group.add(new THREE.Mesh(keep(g2.build()), mat));
   const capG = keep(caps.build()), capC = capG.getAttribute('color') as THREE.BufferAttribute, capM = keep(baked({ rough: .4, level: 1, real: .15, low })); capC.setUsage(THREE.DynamicDrawUsage); group.add(new THREE.Mesh(capG, capM));
   const kg = new Geo(); kg.box(-.0055, -.019, 0, .0055, .019, .013, col(0x23282d)); kg.box(-.0016, .004, .013, .0016, .018, .0136, [1, 1, 1], 'Z'); const knob = new THREE.InstancedMesh(keep(kg.build()), mat, knobs.length); knob.frustumCulled = false; group.add(knob); trash.push({ dispose: () => knob.dispose() });
   const km = new THREE.Matrix4(), setKnobs = (y: TrainSystems, s: CabState, dt: number) => { let ch = false; knobs.forEach((k, i) => { const t = k.at(y, s); if (k.was === 9) k.now = t; else if (Math.abs(k.now - t) < 1e-3 && k.was === t) return; k.was = t; k.now += (t - k.now) * Math.min(1, dt * 16); if (Math.abs(k.now - t) < 2e-3) k.now = t; knob.setMatrixAt(i, km.makeRotationZ(k.now).premultiply(k.m)); ch = true; }); if (ch) knob.instanceMatrix.needsUpdate = true; };
@@ -97,7 +98,7 @@ export function buildCab(low: boolean): Cab {
   hit('lever', desk, .735, -.12, .085, .13, .07); group.add(lever); const slot = new Geo(); onP(.735, -.14, .002, () => slot.box(-.02, -.07, 0, .02, .07, .004, mul(dk, .4)), slot); const slotM = new THREE.Mesh(keep(slot.build()), mat); group.add(slotM);
   // needles
   const nm = keep(new THREE.MeshBasicMaterial({ color: 0x111111 })), rm = keep(new THREE.MeshBasicMaterial({ color: 0xc01018 })), ng = new Geo(); ng.box(-.0016, -.012, 0, .0016, .05, .0015, [1, 1, 1]); const nGeo = keep(ng.build());
-  const base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -(Math.PI / 2 - DESK.tilt)), needle = (i: number, m: THREE.Material, lift: number) => { const n = new THREE.Mesh(nGeo, m); n.position.set(...onPanel(G[i].u, G[i].v, lift)); group.add(n); return n; }, Zax = new THREE.Vector3(0, 0, 1), qq = new THREE.Quaternion();
+  const base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -(Math.PI / 2 - DESK.tilt)), needle = (i: number, m: THREE.Material, lift: number) => { const n = near(new THREE.Mesh(nGeo, m)); n.position.set(...onPanel(G[i].u, G[i].v, lift)); group.add(n); return n; }, Zax = new THREE.Vector3(0, 0, 1), qq = new THREE.Quaternion();
   const nB = needle(0, nm, .006), nR = needle(0, rm, .008), nV = needle(1, nm, .006), turn = (n: THREE.Mesh, f: number) => n.quaternion.copy(base).multiply(qq.setFromAxisAngle(Zax, Math.PI * .75 - Math.PI * 1.5 * Math.min(1, Math.max(0, f))));
   // wiper, outside the glass
   const wg = new Geo(); wg.box(-.012, 0, -.012, .012, .62, 0, dk); wg.box(-.02, .28, -.02, .02, .8, -.012, mul(dk, .5)); const wiper = new THREE.Mesh(keep(wg.build()), mat); wiper.position.set(-.05, 1.74, -FRONT - .015); wiper.rotation.order = 'XYZ'; group.add(wiper);
