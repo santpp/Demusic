@@ -14,14 +14,14 @@ const TIMES: Record<string, number[]> = {
   C7F: [0, 2, 6, 9, 14, 18, 22, 25, 27, 31, 33, 39, 42, 46, 53, 57, 60, 64, 76, 79, 83, 87, 90, 96],
 };
 const G = 9.81, MARGIN = 5, STOP_WINDOW = 8;
-export interface Stop { st: StationData; stop: number; side: Side; due: number; state: 'ahead' | 'served' | 'missed'; error?: number }
+export interface Stop { st: StationData; stop: number; side: Side; due: number; state: 'ahead' | 'served' | 'missed'; error?: number; /** Clock when the train stood at the platform, and when it left. */ at?: number; left?: number }
 export interface Signal { s: number; exitOf: number; aspect: 'green' | 'yellow' | 'red'; /** Kept at danger by an incident. */ held?: boolean }
 /** Temporary speed limit over a stretch of track. */
-export interface Works { a: number; b: number; v: number }
+export interface Works { a: number; b: number; v: number; /** Given by radio: there are no boards beside the track. */ order?: boolean }
 export type SimEvent = { type: 'depart' | 'arrive' | 'doorsOpen' | 'doorsClose' | 'doorsReady' | 'overspeed' | 'emergency' | 'missed' | 'approach' | 'end' | 'spad' | 'wrongSide' | 'doorHeld' | 'leftBehind' | 'radio'; stop?: Stop; error?: number; text?: string; count?: number };
 
 export class Sim {
-  s: number; v = 0; lever = 0; effort = 0; accel = 0; emergency = false; auto = false;
+  began: number; s: number; v = 0; lever = 0; effort = 0; accel = 0; emergency = false; auto = false;
   doors: [number, number] = [0, 0]; private doorWant: [boolean, boolean] = [false, false];
   time: number; readonly t0: number; stops: Stop[]; next: number; dwell = 0; overspeed = false; private overT = 0; finished = false; score = 100; private first = 0; /** Stops within a metre of the mark in a row. */ streak = 0;
   /** Hold-to-drive controls: 1 while power is held, -1 while the brake is held, 0 to coast. Null leaves the lever alone. */
@@ -29,7 +29,7 @@ export class Sim {
   readonly sys = new Systems(this); signals: Signal[] = []; readonly works: Works[] = []; /** Metres from the front of the train to each door of one side. */ doorAt: number[] = []; readonly asfa = new Asfa(this); readonly riders: Riders; readonly incidents: Incidents; /** Everyone is on and off: the doors may close. */ ready = false; private foot = -1; private announced = -1; private emitted: SimEvent[] = [];
   constructor(readonly route: Route, readonly train: TrainDef, readonly length: number, start: number, clock: number, /** Coaches in the whole train. */ readonly coaches = 0, o: { weekend?: boolean; /** Seed for incidents; none without it. */ trouble?: number } = {}) {
     const base = TIMES[route.d.id]?.map(m => m * 60) ?? (() => { let t = 0; return route.stations.map((st, i) => (i ? (t += 38 + (st.s - route.stations[i - 1].s) / 11.5) : 0)); })();
-    this.t0 = clock - base[start]; this.time = clock;
+    this.t0 = clock - base[start]; this.time = this.began = clock;
     this.stops = route.stations.map((st, i) => {
       const adj = [...st.plats].sort((a, b) => Math.min(Math.abs(a[2]), Math.abs(a[3])) - Math.min(Math.abs(b[2]), Math.abs(b[3])))[0];
       const on = st.halt ?? adj, mid = on ? (on[0] + on[1]) / 2 : st.s, end = on ? on[1] - 2.5 : st.s + length / 2;
@@ -55,6 +55,7 @@ export class Sim {
   private get lineEnd() { const r = this.route; return r.d.id === 'C7R' ? r.stations[r.stations.length - 1].s + 54 : r.length - 5; }
   get rush() { return rush(this.time, this.riders.weekend); }
   get stopNow() { return this.stops[this.next] as Stop | undefined; }
+  /** Stop the journey began from, and the clock then. */ get from() { return this.first; }
   /** Still at the station the journey began from, so there is nothing to stop for. */
   get leaving() { return this.next === this.first; }
   get distance() { return this.stopNow ? this.stopNow.stop - this.s : 0; }
@@ -65,10 +66,11 @@ export class Sim {
   events() { const e = this.emitted; this.emitted = []; return e; }
   toggleDoors(side: Side) {
     const i = side < 0 ? 0 : 1;
+    if (this.doorWant[i] && this.incidents.ill > 0) { this.emit('radio', undefined, { text: 'Help has not arrived yet. Keep the doors open' }); return true; }
     if (this.doorWant[i]) { this.doorWant[i] = false; if (!this.auto && this.atPlatform && this.stopNow!.side === side && this.riders.blocks()) this.foot = i; this.emit('doorsClose'); return true; }
     if (this.v > .05 || !this.sys.battery) return false;
     if (!this.atPlatform || this.stopNow!.side !== side) { this.doorWant[i] = true; this.score -= 5; this.emit('wrongSide'); return true; }
-    this.doorWant[i] = true; const p = this.stopNow!; if (p.error !== undefined) return true; /* opened again */ this.dwell = 0; this.ready = false; this.riders.arrive(p.st.name, this.next === this.stops.length - 1); p.error = this.distance; this.streak = Math.abs(p.error) < 1 ? this.streak + 1 : 0; this.emit('doorsOpen', p); return true;
+    this.doorWant[i] = true; const p = this.stopNow!; if (p.error !== undefined) return true; /* opened again */ this.dwell = 0; this.ready = false; this.riders.arrive(p.st.name, this.next === this.stops.length - 1); p.error = this.distance; p.at = this.time; this.streak = Math.abs(p.error) < 1 ? this.streak + 1 : 0; this.emit('doorsOpen', p); return true;
   }
   setEmergency() { if (!this.emergency) { this.emergency = true; this.emit('emergency'); } }
   private emit(type: SimEvent['type'], stop?: Stop, more: Partial<SimEvent> = {}) { this.emitted.push({ type, stop, ...more }); }
@@ -77,16 +79,18 @@ export class Sim {
   /** A door that would not lock is out of use. */
   locked() { this.served(); }
   /** Highest speed (m/s) that still respects every limit and the next stop, using a comfortable braking rate. */
-  private safe(b: number) {
+  private safe(b: number, stop = this.stopNow !== undefined) {
     let v = this.limit / 3.6; const look = this.v * this.v / (2 * b) + 80;
     for (const [s, l] of this.route.d.speeds) if (s > this.s && s < this.s + look) v = Math.min(v, Math.sqrt((l / 3.6) ** 2 + 2 * b * Math.max(0, s - this.s - 15)));
     for (const w of this.works) if (w.a > this.s && w.a < this.s + look) v = Math.min(v, Math.sqrt((w.v / 3.6) ** 2 + 2 * b * Math.max(0, w.a - this.s - 15)));
     for (const g of this.signals) if (g.held && g.s > this.s && g.s < this.s + look) v = Math.min(v, Math.sqrt(2 * b * .86 * Math.max(0, g.s - this.s - 25)));
-    if (this.stopNow) v = Math.min(v, Math.sqrt(2 * b * .86 * Math.max(0, this.distance - .25)));
+    if (stop) v = Math.min(v, Math.sqrt(2 * b * .86 * Math.max(0, this.distance - .25)));
     return v;
   }
   /** Speed the driver should be braking to, km/h. */
-  get target() { return Math.floor(this.safe(this.train.perf.serviceBrake * .75) * 3.6); }
+  get target() { return Math.floor(this.safe(this.train.perf.serviceBrake * .75, !!this.stopNow && !this.leaving) * 3.6); }
+  /** The next signal ahead. */
+  get signal() { return this.signals.find(x => x.s > this.s - 1); }
   get aspect() { return this.signals.find(x => x.s > this.s - 1)?.aspect ?? 'green'; }
   updateSignals() {
     for (let i = this.signals.length - 1; i >= 0; i--) {
@@ -104,7 +108,7 @@ export class Sim {
       else if (this.doorWant[i] && this.ready && this.dwell > 14 && (this.time >= st.due - 5 || this.dwell > 60)) this.toggleDoors(st.side);
       return;
     }
-    if (!this.doorsClosed) { this.lever = -.4; return; } if (!this.sys.breaker && this.sys.live) this.sys.breaker = true;
+    if (!this.doorsClosed) { this.lever = -.4; return; } if (!this.sys.breaker && this.sys.live) this.sys.breaker = true; if (this.incidents.slick) this.sys.sand = true; else if (this.sys.sand) this.sys.sand = false;
     const vt = this.safe(p.serviceBrake * .62) - (this.distance > 60 ? .5 : 0), e = vt - this.v;
     const hill = G * this.route.gradient(Math.max(10, this.s - this.length / 2)); // hold back on a falling grade
     let want = e > 0 ? Math.min(1, e * .7 + Math.max(0, hill) * .8) : Math.max(-1, e * .9 - (this.distance < 400 ? .45 : .1) + Math.min(0, hill) / p.serviceBrake);
@@ -122,7 +126,7 @@ export class Sim {
     const p = this.train.perf, y = this.sys, rate = p.jerk / Math.max(p.accel, .1), dt = .1; let v = this.v, e = this.effort, d = 0;
     for (let i = 0; i < 900 && v > .01; i++) {
       e = Math.max(-1, e - rate * dt); const k = v * 3.6, g = G * this.route.gradient(Math.max(10, Math.min(this.route.length - 10, this.s + d - this.length / 2)));
-      let a = e > 0 ? e * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(v, 1))) : e * p.serviceBrake * (y.dynamic ? 1 : .82); if (y.wet && !y.sand && e < -.75 && v > 3) a *= .6;
+      let a = e > 0 ? e * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(v, 1))) : e * p.serviceBrake * (y.dynamic ? 1 : .82); if ((y.wet || this.incidents.slick) && !y.sand && e < -.75 && v > 3) a *= .6; if (e > 0) a *= this.incidents.motors;
       const w = Math.max(0, v + (a - g * y.way - .012 - .00012 * k - .0000045 * k * k) * dt); d += (v + w) / 2 * dt; v = w;
     }
     return d;
@@ -132,7 +136,7 @@ export class Sim {
     const p = this.train.perf, stopped = this.v < .02;
     for (const i of [0, 1] as const) {
       const was = this.doors[i]; this.doors[i] = Math.max(0, Math.min(1, was + (this.doorWant[i] ? dt / 2.2 : -dt / 2.6)));
-      if (this.doorWant[i] && this.doors[i] === 1 && this.atPlatform && (this.stopNow!.side < 0 ? 0 : 1) === i) { this.dwell += dt; this.riders.flow(dt); if (!this.ready && this.dwell >= 8 && !this.riders.exchanging) { this.ready = true; this.emit('doorsReady'); } }
+      if (this.doorWant[i] && this.doors[i] === 1 && this.atPlatform && (this.stopNow!.side < 0 ? 0 : 1) === i) { this.dwell += dt; this.riders.flow(dt); if (!this.ready && this.dwell >= 8 && !this.riders.exchanging && !this.incidents.ill) { this.ready = true; this.emit('doorsReady'); } }
       if (this.foot === i && this.doors[i] < .4) { this.foot = -1; this.doorWant[i] = true; this.emit('doorHeld'); }
       if (was > 0 && this.doors[i] === 0) this.served();
     }
@@ -146,7 +150,7 @@ export class Sim {
     const g = G * this.route.gradient(Math.max(10, this.s - this.length / 2)), kmh = this.v * 3.6;
     const drag = this.v > 0 ? .012 + .00012 * kmh + .0000045 * kmh * kmh : 0;
     let a = this.effort > 0 ? this.effort * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(this.v, 1))) : this.effort * (this.emergency ? p.emergencyBrake : p.serviceBrake * (y.dynamic ? 1 : .82));
-    y.slipping = y.wet && !y.sand && (this.effort > .55 && this.v < 11 || this.effort < -.75 && this.v > 3); if (y.slipping) a *= .6;
+    if (this.effort > 0) a *= this.incidents.motors; y.slipping = (y.wet || this.incidents.slick) && !y.sand && (this.effort > .55 && this.v < 11 || this.effort < -.75 && this.v > 3); if (y.slipping) a *= .6;
     if (stopped && this.effort <= 0) { a = 0; this.v = this.effort < -.05 || Math.abs(g) < .03 ? 0 : this.v; } // holding brake
     else { a -= g * y.way * (this.v > 0 || this.effort > 0 ? 1 : 0) + drag; }
     const v1 = Math.max(0, this.v + a * dt); this.accel = (v1 - this.v) / dt; const s0 = this.s; this.s += y.way * (this.v + v1) / 2 * dt; this.v = v1;
@@ -167,7 +171,7 @@ export class Sim {
   private served() {
     const st = this.stopNow; if (!st || !this.atPlatform || !this.leavesShut || !this.incidents.shut()) return;
     if (this.dwell < 5) { this.dwell = 0; st.error = undefined; return; } const left = this.riders.leave(); if (left) { this.score -= Math.min(5, Math.ceil(left / 12)); this.emit('leftBehind', st, { count: left }); }
-    st.state = 'served'; this.score += Math.abs(st.error ?? 9) < 1 ? 2 : 0; this.dwell = 0; this.next++; this.updateSignals();
+    st.state = 'served'; st.left = this.time; this.score += Math.abs(st.error ?? 9) < 1 ? 2 : 0; this.dwell = 0; this.next++; this.updateSignals();
     if (this.next >= this.stops.length) { this.finished = true; this.emit('end', st); } else this.emit('depart', st);
   }
 }

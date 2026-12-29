@@ -19,7 +19,7 @@ export class Asfa {
   lay() {
     if (this.sim.route.metro) { this.list = this.sim.signals.map((g, i) => ({ s: g.s, sig: i, kind: 'foot' as const })); return; }
     const S = this.sim.signals; this.list = S.flatMap((g, i) => { const prev = S[i - 1]?.s ?? -1e9; return [{ s: Math.max(g.s - ADVANCE, prev + 15), sig: i, kind: 'advance' as const }, { s: g.s - FOOT, sig: i, kind: 'foot' as const }]; });
-    for (const l of this.sim.works) this.list.push({ s: l.a - 700, sig: -1, kind: 'limit' });
+    for (const l of this.sim.works) if (!l.order) this.list.push({ s: l.a - 700, sig: -1, kind: 'limit' });
     this.list.sort((a, b) => a.s - b.s);
   }
   reset() { this.info = ''; this.control = null; this.ackLeft = this.override = 0; }

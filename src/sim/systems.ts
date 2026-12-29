@@ -13,7 +13,7 @@ export class Systems implements TrainSystems {
   way: 1 | -1 = 1; wet = false; manualRearm = false; private vigT = 0; private lastLever = 0; private lastBrake = 0;
   constructor(private sim: Sim) {}
   /** Everything off, as the train is left overnight. */
-  cold() { Object.assign(this, { battery: false, panto: false, pantoUp: 0, breaker: false, compressor: false, reverser: 0, parking: true, head: 0, tail: false, deskLight: false, saloon: 0, climate: false, asfa: false, mainRes: 3.6, manualRearm: true }); }
+  cold() { Object.assign(this, { battery: false, panto: false, pantoUp: 0, breaker: false, compressor: false, reverser: 0, parking: true, head: 0, tail: false, deskLight: false, saloon: 0, climate: false, asfa: false, mainRes: 3.6, manualRearm: true, lastWay: -1 /* the first turn of the handle is forwards */ }); }
   ready() { Object.assign(this, { battery: true, panto: true, breaker: true, compressor: true, reverser: 1, parking: false, head: 2, tail: true, saloon: 2, climate: true, tripped: false, manualRearm: false }); }
   get live() { return this.battery && this.pantoUp > .98; }
   get powered() { return this.live && this.breaker; }

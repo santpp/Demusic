@@ -41,7 +41,7 @@ export class Crisp {
     if (!kids.length) return; for (const l of this.lights) kids.push(l);
     const T = this.top, auto = r.autoClear, sh = r.shadowMap.autoUpdate, own = scene.matrixWorldAutoUpdate, I = r.info.render, c = I.calls, n = I.triangles, w = innerWidth, h = innerHeight, x = Math.max(0, (lo.x * .5 + .5) * w - 2), y = Math.max(0, (lo.y * .5 + .5) * h - 2); r.autoClear = false; r.shadowMap.autoUpdate = false; T.environment = scene.environment; T.environmentIntensity = scene.environmentIntensity; T.environmentRotation = scene.environmentRotation; T.fog = scene.fog; void own;
     r.setRenderTarget(null); r.setScissorTest(true); r.setScissor(x, y, Math.min(w, (hi.x * .5 + .5) * w + 2) - x, Math.min(h, (hi.y * .5 + .5) * h + 2) - y); const u = this.depth.uniforms; u.t.value = from.depthTexture; (u.px.value as THREE.Vector2).set(1 / from.width, 1 / from.height); this.quad.material = this.depth; r.clearDepth(); r.render(this.quad, this.flat); r.render(T, camera);
-    r.setScissorTest(false); kids.length = 0; r.autoClear = auto; r.shadowMap.autoUpdate = sh; I.calls = c + this.marked.length; I.triangles = n;
+    r.setScissorTest(false); kids.length = 0; r.autoClear = auto; r.shadowMap.autoUpdate = sh; I.calls = c; I.triangles = n;
   }
   dispose() { this.target.depthTexture?.dispose(); this.target.dispose(); this.copy.dispose(); this.depth.dispose(); this.quad.geometry.dispose(); }
 }
