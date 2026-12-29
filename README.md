@@ -23,13 +23,14 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 
 ## What is real and what is estimated
 
-- Real: track positions, platforms, tunnels, buildings, streets and heights (OpenStreetMap, Overture Maps, Terrarium), stations and timetables (Renfe and Metro open data).
+- Real: track positions, platforms, tunnels, buildings, streets and heights (OpenStreetMap, Overture Maps, IGN), stations and timetables (Renfe and Metro open data).
 - Real: the ground is aerial photography, and roof colours and most tree positions are read from it. PNOA © Instituto Geográfico Nacional, CC BY 4.0 scne.es. Rebuild with `tools/map/orto/get.py` and `pack.py`; the files are in `public/data/orto/`.
 - Estimated: ASFA speed curves, passenger numbers, the length of the platforms at Las Matas, Pirámides, Nuevos Ministerios and Villalba, speed limits, signal positions, tunnel depths, some platform edges, and the finishes of the stations no reference was available for.
 - Station screens follow the design of Adif's own passenger monitors and use Renfe's timetable for one weekday (`tools/map/boards.py`). Atocha's afternoon Ouigo and iryo departures, and the platforms on boards where none was known, are made up or left blank.
 - Vallecas, Príncipe Pío, Atocha, Pinar de Las Rozas, Aravaca and El Barrial were modelled after street photographs. Parts no photograph shows, such as most platform furniture at Aravaca and El Barrial and the ground outside Atocha, are estimated, and so are the details of the tracks on both sides of Chamartín.
 - The hills around El Escorial and the Guadarrama range use the terrain models MDT05, MDT25 and MDT200 (© IGN, CC BY 4.0 scne.es) and land cover from Overture Maps and ESA WorldCover 2020 (CC BY 4.0). Single trees are placed by rule. The monastery and the Valle de los Caídos cross stand at their true places and sizes; heights of their lesser parts are estimated.
-- Shops, chains, building outlines and many heights come from Overture Maps; other building heights, parked cars, street trees and lamps are filled in.
+- Relief along the lines is the 2 m and 5 m terrain model of the IGN and seven of every eight building heights are measured (MDT and MDSn-E, © IGN, CC BY 4.0 scne.es).
+- Shops, chains and building outlines come from Overture Maps; the heights the survey lacks, parked cars, street trees and lamps are filled in.
 - Trains are modelled in code from public dimensions and photographs.
 
 ## Private model and sound packs

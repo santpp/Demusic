@@ -51,7 +51,7 @@ export function pozueloKerb(x: number, y: number) { const [a, d] = local(BAR, x,
 /** Stretches of street whose surface and markings the station files draw. */
 export function pozueloStreet(x: number, y: number) { const [a, d] = local(ARV, x, y); if (a > 62 && a < 82 && d > -32 && d < 36.5) return true; const [A, D] = local(BAR, x, y); return A > -97 && A < 99 && D > -21.6 && D < -10; }
 /** El Pozo: its square on the ground of a car park, and the two roofs that carry the contact line instead of masts. */
-const EPO: Place = { x: 3703.386, y: -7101.299, ux: -.985958, uy: .166993, rail: 622.84 };
+const EPO: Place = { x: 3703.386, y: -7101.299, ux: -.985958, uy: .166993, rail: 624.28 };
 export function stationSquare(x: number, y: number) { const [a, d] = local(EPO, x, y); return a > -45 && a < 60 && d > -34 && d < -4; }
 /** Ground laid by a station, where no wild grass grows. */
 export function stationGround(x: number, y: number) { const [a, d] = local(EPO, x, y); return a > -50 && a < 60 && d > -34 && d < 19; }

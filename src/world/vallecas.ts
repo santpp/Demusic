@@ -4,7 +4,7 @@ import { brandImage } from './screens';
 import { canvas, rng } from './textures';
 
 /** Station centre in world metres (east, north) and the unit vector along the line towards Atocha. */
-const OX = 6327.87, OY = -6458.12, UX = -.95648, UY = -.29175, RAIL = 634.24;
+const OX = 6327.87, OY = -6458.12, UX = -.95648, UY = -.29175, RAIL = 635.94;
 type P2 = [number, number];
 /** Metres along the line and to its right (north). */
 export const local = (x: number, y: number): P2 => { const e = x - OX, n = y - OY; return [e * UX + n * UY, e * UY - n * UX]; };

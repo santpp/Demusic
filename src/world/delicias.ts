@@ -1,5 +1,5 @@
 // Forecourt of Delicias: the elevation model (8 m grid) smears the cutting into the square in front of the station building.
-const X = 702.447, Y = -4465.843, UX = .85296, UY = -.52198, RAIL = 598.59;
+const X = 702.447, Y = -4465.843, UX = .85296, UY = -.52198, RAIL = 592.97;
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Height of the square before the doors, metres above the rails. */
 export const SQUARE = 12.2;

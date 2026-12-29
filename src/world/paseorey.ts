@@ -1,12 +1,12 @@
 // Paseo del Rey above Príncipe Pío: the street runs level along the top of the masonry wall beside the tracks, after street photographs.
 /** Station centre in world metres (east, north) and the unit vector along the line, southbound. */
-const OX = -1688.3926, OY = -1975.5824, UX = .6862248, UY = -.7273896, RAIL = 599.2;
-/** Elevation of the street above the rails, by metres along the line. */
-const STREET = [[-260, 7.4], [-190, 9.2], [-89, 10.2], [-13, 10.7], [17, 11.1], [60, 12.6], [101, 14.4], [140, 17]];
+const OX = -1688.3926, OY = -1975.5824, UX = .6862248, UY = -.7273896, RAIL = 586.4;
+/** Elevation of the street above the rails of vía 1, by metres along the line, read off the 2 m terrain model of the IGN. */
+const STREET = [[-260, 9.9], [-240, 10.2], [-200, 10.8], [-160, 11.7], [-120, 13.1], [-80, 14.6], [-40, 16.1], [0, 17.6], [40, 18.3], [80, 18.6], [140, 18.5]];
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const paseoStreet = (a: number) => { for (let i = 1; i < STREET.length; i++) if (a < STREET[i][0] || i === STREET.length - 1) { const [x, y] = STREET[i - 1], [u, v] = STREET[i]; return y + (v - y) * Math.max(0, Math.min(1, (a - x) / (u - x))); } return 0; };
 /** Top of the retaining wall above the rails. It runs out to the north, where the old slope begins. */
-export const paseoWall = (a: number) => .5 + (Math.min(9.8, paseoStreet(a) - .3) - .5) * sm(-244, -204, a);
+export const paseoWall = (a: number) => .5 + ((paseoStreet(a) - .3) - .5) * sm(-244, -204, a);
 /** Line of the wall as mapped, metres right of the reference track; it steps out below the building on its edge. */
 const LINE = [[-284.7, -39.6], [-71.5, -36.4], [-9, -36.8], [20, -37.4], [47, -38], [118, -37.4]];
 export const paseoLine = (a: number) => { let i = 1; while (i < LINE.length - 1 && a > LINE[i][0]) i++; const [x, y] = LINE[i - 1], [u, v] = LINE[i]; return y + (v - y) * Math.max(0, Math.min(1, (a - x) / (u - x))); };
@@ -24,10 +24,10 @@ export const pioVia = (d: number) => (d < -22 ? 2 : d < -14 ? 3 : d < -10 ? 4 : 
 export const pioReach = (a: number) => sm(-374, -214, a);
 /** The four routes through the station every 50 m from -1000 to 50 along the reference axis: metres right of it and rail height. Beyond that the values hold. */
 const LOW = [-60.9, -51.7, -42.4, -33.1, -23.8, -14.5, -5.2, 3.9, 10.3, 12.4, 12.6, 12.7, 12.9, 13.1, 13.3, 13.6, 13.8, 14.1, 14.3, 14.7, 14.7, 14.9], OWN: Record<string, [number[], number[]]> = {
-  C7F: [[-60.9, -51.7, -42.4, -33.1, -23.8, -14.5, -5.2, 3.9, 10.3, 12.2, 8.8, 2.5, -5.8, -7.3, -4.2, -1.2, 0, 0, 0, 0, 0, 0], [594.85, 594.86, 594.97, 595.19, 595.58, 596.11, 596.78, 597.58, 598.46, 599.35, 600.24, 601.05, 601.75, 602.3, 602.68, 602.92, 603.04, 603.11, 603.13, 603.13, 603.13, 603.13]],
-  C10F: [LOW, [594.32, 594.15, 594.06, 594.04, 594.09, 594.23, 594.46, 594.77, 595.15, 595.6, 596.09, 596.61, 597.13, 597.62, 598.05, 598.38, 598.58, 598.66, 598.68, 598.68, 598.68, 598.67]],
-  C7R: [LOW, [595.07, 595.14, 595.24, 595.4, 595.6, 595.86, 596.16, 596.49, 596.84, 597.2, 597.55, 597.88, 598.17, 598.4, 598.58, 598.68, 598.69, 598.64, 598.62, 598.62, 598.62, 598.61]],
-  C10R: [[-64.9, -55.6, -46.3, -37, -27.7, -18.4, -9.2, -.2, 5.7, 5.5, .6, -5.3, -11.2, -17.3, -23, -25.8, -25.9, -26, -26.1, -26.2, -26.2, -26.3], [594.62, 594.53, 594.49, 594.53, 594.65, 594.89, 595.23, 595.71, 596.3, 597, 597.79, 598.67, 599.57, 600.47, 601.3, 602.04, 602.63, 603.02, 603.12, 603.13, 603.13, 603.12]],
+  C7F: [[-60.9, -51.7, -42.4, -33.1, -23.8, -14.5, -5.2, 3.9, 10.3, 12.2, 8.8, 2.5, -5.8, -7.3, -4.2, -1.2, 0, 0, 0, 0, 0, 0], [590.72, 590.59, 590.49, 590.44, 590.4, 590.37, 590.36, 590.34, 590.34, 590.33, 590.31, 590.28, 590.23, 590.18, 590.14, 590.22, 590.31, 590.36, 590.36, 590.34, 590.31, 590.3]],
+  C10F: [LOW, [590.61, 590.52, 590.49, 590.47, 590.45, 590.44, 590.42, 590.37, 590.27, 590.08, 589.77, 589.33, 588.78, 588.15, 587.52, 586.97, 586.68, 586.66, 586.64, 586.62, 586.61, 586.57]],
+  C7R: [LOW, [590.76, 590.63, 590.54, 590.48, 590.45, 590.43, 590.41, 590.36, 590.26, 590.07, 589.77, 589.34, 588.81, 588.22, 587.63, 587.1, 586.75, 586.62, 586.57, 586.57, 586.56, 586.54]],
+  C10R: [[-64.9, -55.6, -46.3, -37, -27.7, -18.4, -9.2, -.2, 5.7, 5.5, .6, -5.3, -11.2, -17.3, -23, -25.8, -25.9, -26, -26.1, -26.2, -26.2, -26.3], [590.67, 590.56, 590.48, 590.43, 590.4, 590.38, 590.36, 590.36, 590.35, 590.34, 590.3, 590.22, 590.06, 589.87, 589.75, 589.95, 590.39, 590.69, 590.75, 590.73, 590.71, 590.68]],
 };
 const own = (route: string, k: 0 | 1, a: number) => { const t = (OWN[route] ?? OWN.C7F)[k], u = Math.max(0, Math.min(t.length - 1.001, (a + 1000) / 50)), i = u | 0; return t[i] + (t[i + 1] - t[i]) * (u - i); };
 /** Position on the reference axes: metres along the line and to the right of it. */
@@ -38,6 +38,8 @@ export const PIO_AXIS = [UY, UX] as const;
 export const pioKerb = (a: number) => (a > -492 ? 16.7 : a > -501 ? 16.7 + (-492 - a) / 9 * 4 : 20.7 - (-501 - a) * .018);
 /** Level of that street above the rails of vía 1: 4.2 m at the station, about the same as the rails where the tracks come together. */
 export const pioStreet = (a: number) => -.9 + .6 * sm(-540, -492, a) + 4.5 * sm(-440, -225, a);
+/** Rails of the player's track at the stop, metres above those of vía 1: every route has its own height there. */
+export const pioRise = (route: string) => own(route, 1, (REFS[route] ?? [0])[0]) - RAIL;
 let now = 'C7F';
 /** The routes put the rails at different heights, so the ground beside them depends on the one in use. Set before the landscape is loaded. */
 export function pioRoute(route: string, s: number): [number, number, number, number][] {
@@ -53,7 +55,7 @@ export const pioCut = (route: string): [number, number][] => { const [a0, d0] = 
 /** Shapes the ground to the approach: level under the fan of tracks, the street at its own height behind the boundary wall, the old slopes beyond. */
 function approach(x: number, y: number, h: number) {
   const [a, d] = pioAt(x, -y); if (a < -950 || a > -196 || d < -90 || d > 110) return h;
-  const Y = own(now, 1, a), c = own(now, 0, a), through = now === 'C10F' || now === 'C7R', y0 = through ? 598.68 : 603.13, r = pioReach(a), low = through ? Y : Y + (y0 - PIO_STOREY - Y) * r, up = through ? Y + (y0 + PIO_STOREY - Y) * r : Y, k = sm(-600, -480, a);
+  const Y = own(now, 1, a), c = own(now, 0, a), through = now === 'C10F' || now === 'C7R', y0 = own(now, 1, 0), r = pioReach(a), low = through ? Y : Y + (y0 - PIO_STOREY - Y) * r, up = through ? Y + (y0 + PIO_STOREY - Y) * r : Y, k = sm(-600, -480, a);
   const L = (c - 12) * (1 - k) - 37 * k, R = (c + 7) * (1 - k) + 45 * k, w = d < L ? 1 - sm(0, 13, L - d) : d > R ? 1 - sm(0, 30 + 22 * k, d - R) : 1, to = a > -480 && d > 11.5 ? low + pioStreet(a) : (d > 9 ? low : up) - 1;
   return h + (to - h) * w * sm(-950, -800, a) * (1 - sm(-208, -196, a) * (d < 9 ? 1 : 0)) * (1 - sm(-212, -150, a) * (d > 9 ? 1 : 0));
 }
