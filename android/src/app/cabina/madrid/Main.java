@@ -15,14 +15,21 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Locale;
 
 /** The game in a full screen of its own. Every file comes out of the package, so it needs no network. */
 public class Main extends Activity {
   private static final String HOST = "appassets.androidplatform.net";
   private WebView web;
+  private Voice voice;
   private ValueCallback<Uri[]> picked;
 
   @Override protected void onCreate(Bundle b) {
@@ -67,6 +74,8 @@ public class Main extends Activity {
         try { View.class.getMethod("setSystemGestureExclusionRects", java.util.List.class).invoke(v, java.util.Arrays.asList(new android.graphics.Rect(0, y - h, h, y), new android.graphics.Rect(x - h, y - h, x, y))); } catch (Exception e) { /* older system */ }
       }
     });
+    voice = new Voice();
+    web.addJavascriptInterface(voice, "CabinaVoice");
     setContentView(web);
     web.loadUrl("https://" + HOST + "/index.html");
   }
@@ -75,12 +84,46 @@ public class Main extends Activity {
     if ("data".equals(u.getScheme()) || "blob".equals(u.getScheme())) return null;
     String p = u.getPath() == null ? "" : u.getPath().replaceFirst("^/+", "");
     if (p.isEmpty()) p = "index.html";
+    if (HOST.equals(u.getHost()) && p.matches("voice/[0-9]+\\.wav")) try {
+      return new WebResourceResponse("audio/wav", null, new FileInputStream(new File(getCacheDir(), p.substring(6))));
+    } catch (IOException e) { /* already gone */ }
     if (HOST.equals(u.getHost())) try {
       WebResourceResponse r = new WebResourceResponse(type(p), null, getAssets().open("www/" + p));
       r.setResponseHeaders(Collections.singletonMap("Cache-Control", "no-store"));
       return r;
     } catch (IOException e) { /* not in the package */ }
     return new WebResourceResponse("text/plain", null, 404, "Not found", Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0]));
+  }
+
+  /** The tablet's own Spanish voice: it writes each phrase to a file, and the game plays it through the train's loudspeakers. */
+  private final class Voice {
+    private TextToSpeech tts;
+    private int state; // 0 starting, 1 ready, 2 none
+    private final java.util.ArrayList<String[]> waiting = new java.util.ArrayList<String[]>();
+
+    @JavascriptInterface public synchronized void say(int id, String text) {
+      final String[] q = { String.valueOf(id), text };
+      if (state == 1) write(q); else if (state == 2) done(q[0], false); else waiting.add(q);
+      if (tts == null) tts = new TextToSpeech(Main.this, new TextToSpeech.OnInitListener() { @Override public void onInit(int s) { ready(s); } });
+    }
+    private synchronized void ready(int s) {
+      state = s == TextToSpeech.SUCCESS && tts.setLanguage(new Locale("es", "ES")) >= TextToSpeech.LANG_AVAILABLE ? 1 : 2;
+      if (state == 1) {
+        tts.setSpeechRate(.95f);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+          @Override public void onStart(String id) { }
+          @Override public void onDone(String id) { done(id, true); }
+          @Override public void onError(String id) { done(id, false); }
+        });
+      }
+      for (String[] q : waiting) if (state == 1) write(q); else done(q[0], false);
+      waiting.clear();
+    }
+    private void write(String[] q) { if (tts.synthesizeToFile(q[1], null, new File(getCacheDir(), q[0] + ".wav"), q[0]) != TextToSpeech.SUCCESS) done(q[0], false); }
+    private void done(final String id, final boolean ok) {
+      runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("window.cabinaVoice&&cabinaVoice(" + id + "," + ok + ")", null); } });
+    }
+    synchronized void stop() { if (tts != null) tts.shutdown(); state = 2; }
   }
 
   private static String type(String p) {
@@ -135,5 +178,5 @@ public class Main extends Activity {
       m.getClass().getMethod("setGameState", c).invoke(m, s);
     } catch (Exception e) { /* not on this system */ }
   }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { voice.stop(); web.destroy(); super.onDestroy(); }
 }

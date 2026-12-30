@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.cabina.madrid">
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+  <!-- Android 11 and later: lets the game reach the system's voice, which speaks the announcements. -->
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <!-- usesCleartextTraffic becomes appCategory="game" in category.py -->
   <application android:label="@string/name" android:icon="@mipmap/icon" android:theme="@style/Full" android:hardwareAccelerated="true" android:largeHeap="true" android:isGame="true" android:allowBackup="true" android:usesCleartextTraffic="false">
     <!-- Game modes of Android 12 and later: performance is offered, and the system may not shrink the picture, so that the screens stay sharp. -->

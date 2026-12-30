@@ -1,3 +1,6 @@
+import type { Phrase } from './avisos';
+import { nativeVoice } from './voz';
+import { closeDoors, JINGLE_LENGTH, playJingle } from './puertas';
 import { LENGTH, playTone, speakers } from './tono';
 import type { TrainId, TrainSystems } from '../types';
 import { Inverter } from './inverter';
@@ -91,7 +94,8 @@ export class TrainAudio {
     if (beside !== this.met) { this.met = beside; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), a = q * q * (beside ? 1.5 : .8) * (inside ? 1 : 1.3); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = beside ? 95 : 70; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(a, now + .025); g.gain.exponentialRampToValueAtTime(.0005, now + .42); s.connect(f).connect(g).connect(this.passP!); s.start(now, Math.random() * 3, .5); }
   }
   horn(on: boolean, low = false) { if (on && !this.hornOn) { if (this.hasReal) { const a = low === (this.train === 'm6000') ? 10 : 8; /* 6000: whistle on 8, buzzer on 10; Civia and 446: high horn on 10, low on 8 */ this.sms!.fire(a, a + 1); this.hornOn = () => this.sms?.fire(a + 1); return; } if (this.rec.horn) { this.shot('horn'); this.hornOn = () => {}; return; } const t = this.ctx.currentTime, g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .06); const os = this.voice.horn.map(h => (low ? h * .7 : h)).flatMap(h => [h, h * 2.003, h * 3.01]).map((h, i) => { const o = this.ctx.createOscillator(), a = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(h * .96, t); o.frequency.linearRampToValueAtTime(h, t + .09); a.gain.value = [1, .45, .25][i % 3]; o.connect(a).connect(f); o.start(); return o; }); f.connect(g).connect(this.bus); this.hornOn = () => { const e = this.ctx.currentTime; g.gain.setTargetAtTime(0, e, .05); os.forEach(o => o.stop(e + .4)); }; } else if (!on && this.hornOn) { this.hornOn(); this.hornOn = null; } }
-  doors(open: boolean) { if (this.hasReal) { this.sms!.fire(open ? 105 : 106); return; } if (open) { this.burst(.35, 2600, .5); if (!this.shot('doorMove')) this.burst(1.9, 520, .16, 'bandpass', 1.4); return; } if (!this.shot('doorWarn')) for (let i = 0; i < 9; i++) this.tone(this.voice.beep, i * .17, .1, .055, 'square', this.bus); setTimeout(() => { if (!this.shot('doorMove')) { this.burst(1.8, 480, .16, 'bandpass', 1.4); setTimeout(() => { this.burst(.12, 150, 1.2, 'lowpass'); this.burst(.3, 3000, .3); }, 1500); } }, 500); }
+  private shutting?: () => void;
+  doors(open: boolean) { this.shutting?.(); this.shutting = undefined; if (!open && this.train === 'civia465' && !this.rec.doorWarn && !this.rec.doorMove) { if (!this.muted) this.shutting = closeDoors(this.ctx, this.bus, this.ctx.currentTime + .02); return; } if (this.hasReal) { this.sms!.fire(open ? 105 : 106); return; } if (open) { this.burst(.35, 2600, .5); if (!this.shot('doorMove')) this.burst(1.9, 520, .16, 'bandpass', 1.4); return; } if (!this.shot('doorWarn')) for (let i = 0; i < 9; i++) this.tone(this.voice.beep, i * .17, .1, .055, 'square', this.bus); setTimeout(() => { if (!this.shot('doorMove')) { this.burst(1.8, 480, .16, 'bandpass', 1.4); setTimeout(() => { this.burst(.12, 150, 1.2, 'lowpass'); this.burst(.3, 3000, .3); }, 1500); } }, 500); }
   /** A switch on the desk, and the breaker or pantograph thump behind the cab. */
   click() { if (!this.hasReal) this.burst(.03, 3200, .25); }
   thump() { if (!this.hasReal) this.burst(.18, 130, 1.1, 'lowpass'); }
@@ -115,10 +119,23 @@ export class TrainAudio {
   warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }
   private said?: AudioBufferSourceNode;
   /** Speak an announcement. A recording of the real voice is used when the player has added one under any of these names. */
-  async announce(text: string, ...names: string[]) {
-    if (this.muted) return; for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (!b) continue; const a = await this.ctx.decodeAudioData(await b.arrayBuffer()); try { this.said?.stop(); } catch { /* already over */ } if ('speechSynthesis' in window) speechSynthesis.cancel(); const s = this.said = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = a; g.gain.value = .95; s.connect(g).connect(this.out); s.start(); return; } catch { /* unreadable: use the synthetic voice */ }
+  async announce(text: Phrase[], ...names: string[]) {
+    if (this.muted) return; for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (!b) continue; const a = await this.ctx.decodeAudioData(await b.arrayBuffer()); try { this.said?.stop(); } catch { /* already over */ } this.hush(); const s = this.said = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = a; g.gain.value = .95; s.connect(g).connect(this.out); s.start(); return; } catch { /* unreadable: use the synthetic voice */ }
     this.speak(text);
   }
-  private speak(text: string) { if (!this.shot('chime', .7)) { const c = this.train[0] === 'm' ? [659, 523] : [523, 659, 784]; c.forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); } if (!('speechSynthesis' in window)) return; setTimeout(() => { const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 1100); }
-  dispose() { this.inv?.dispose(); this.sms?.dispose(); if ('speechSynthesis' in window) speechSynthesis.cancel(); void this.ctx.close(); shared = undefined; }
+  private turn = 0; private talk?: GainNode;
+  /** Android's own voice, played by the train's small ceiling loudspeakers. */
+  private async tannoy(text: Phrase[], at: number) {
+    const v = nativeVoice!, c = this.ctx, me = this.turn, parts = await Promise.all(text.map(p => v(p[0]).then(b => c.decodeAudioData(b)))); if (me !== this.turn) return;
+    const g = this.talk = c.createGain(), h = c.createBiquadFilter(), l = c.createBiquadFilter(), p = c.createBiquadFilter(); g.gain.value = .9; h.type = 'highpass'; h.frequency.value = 320; l.type = 'lowpass'; l.frequency.value = 5200; p.type = 'peaking'; p.frequency.value = 1900; p.Q.value = .9; p.gain.value = 4; g.connect(h).connect(p).connect(l).connect(this.out);
+    let t = Math.max(at, c.currentTime + .05); parts.forEach((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); t += b.duration + text[i][1]; });
+  }
+  private hush() { this.turn++; this.talk?.disconnect(); this.talk = undefined; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  /** The sound before a message; returns how long to wait for the voice. */
+  private chime() { if (this.shot('chime', .7)) return 1.1; if (this.train[0] !== 'm') { playJingle(this.ctx, this.out, this.ctx.currentTime + .03, .7); return JINGLE_LENGTH + .25; } [659, 523].forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); return 1.1; }
+  private speak(text: Phrase[]) {
+    this.hush(); const me = this.turn, wait = this.chime(); if (nativeVoice) { this.tannoy(text, this.ctx.currentTime + wait).catch(() => { /* this device has no voice */ }); return; } if (!('speechSynthesis' in window)) return;
+    const say = (i: number) => { if (me !== this.turn || i >= text.length) return; const u = new SpeechSynthesisUtterance(text[i][0]); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; u.onend = () => setTimeout(say, text[i][1] * 600, i + 1); speechSynthesis.speak(u); }; setTimeout(say, wait * 1000, 0);
+  }
+  dispose() { this.shutting?.(); this.inv?.dispose(); this.sms?.dispose(); this.hush(); void this.ctx.close(); shared = undefined; }
 }

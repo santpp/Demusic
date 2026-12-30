@@ -21,6 +21,7 @@ import { HALF, Route } from './world/route';
 import { Rain } from './world/rain';
 import { Crisp } from './world/crisp';
 import { Post } from './world/post';
+import { leaving, nextStop } from './audio/avisos';
 import { Sky } from './world/sky';
 import { Terrain } from './world/terrain';
 import { Landmarks } from './world/sierra';
@@ -31,7 +32,6 @@ import type { Rings } from './world/sunshadow';
 export interface Setup { route: RouteId; train: TrainId; start: number; clock: number; auto: boolean; cold: boolean; rain: boolean; quality: Quality; textures?: Quality; /** Picture size: as the screen allows, or fixed at 720 or 1080 lines. */ res?: 'auto' | '720' | '1080'; /** Two units coupled. */ double?: boolean; weekend?: boolean; /** Seed for incidents; none without it. */ trouble?: number }
 /** Name, camera, and for the cab where the driver looks: ahead, at the desk, or out of the side window. */
 export const VIEWS: [string, number, number][] = [['Cab', 0, 0], ['Desk', 0, 1], ['Side window', 0, 2], ['Outside', 1, 0], ['Trackside', 2, 0], ['Passenger', 3, 0]];
-const LINKS: Record<string, string> = { Sol: 'líneas 1 y 3, y Cercanías Renfe', 'Ópera': 'línea 5 y ramal', 'San Bernardo': 'línea 4', Canal: 'línea 7', 'Cuatro Caminos': 'líneas 1 y 6', Noviciado: 'líneas 3 y 10', 'Príncipe de Vergara': 'línea 9', Goya: 'línea 4', 'Manuel Becerra': 'línea 6', Ventas: 'línea 5', Atocha: 'media y larga distancia, y metro', 'Nuevos Ministerios': 'metro', 'Chamartín-Clara Campoamor': 'media y larga distancia, y metro', 'Príncipe Pío': 'metro', 'Méndez Álvaro': 'metro', Pirámides: 'metro', Delicias: 'metro', Pitis: 'metro', 'Mirasierra-Paco de Lucía': 'metro', 'Vicálvaro': 'metro', 'San Fernando de Henares': 'metro', Villalba: 'línea C 8' };
 const V3 = THREE.Vector3;
 
 export class Game {
@@ -129,8 +129,8 @@ export class Game {
     if (e.type === 'doorsOpen' || e.type === 'doorsClose') haptics.thud(); else if (e.type === 'emergency') haptics.emergency(); else if (e.type === 'overspeed' || e.type === 'spad' || e.type === 'wrongSide') haptics.alarm();
     if (e.type === 'doorsOpen' && !metro && (this.sim.next % 3 === 1 || this.audio?.hasCalls(this.route.stations[this.sim.next]?.name ?? ''))) setTimeout(() => { if (!this.paused && this.sim.doors[0] + this.sim.doors[1] > 0) { const t = this.route.stations[this.sim.next]; this.audio?.stationCall(this.sim.next + (this.sim.time / 600 | 0), t?.name, (this.route.d.walks ?? []).some(w => Math.abs(w[0] - (t?.s ?? -1e9)) < 200), !!t?.ug); } }, 2600);
     if (e.type === 'doorsOpen' || e.type === 'doorHeld') a?.doors(true); else if (e.type === 'doorsClose') a?.doors(false); else if (e.type === 'overspeed' || e.type === 'radio') a?.warn(); else if (e.type === 'emergency') a?.brakeRelease(); else if (e.type === 'wrongSide') { a?.doors(true); a?.warn(); }
-    else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name.replace('C.C.', 'Centro Comercial'), l = LINKS[e.stop.st.name]; a?.announce(`Próxima ${metro ? 'estación' : 'parada'}: ${n}.${l ? ` Correspondencia con ${l}.` : ''}${e.stop.st.name === last ? ' Final de trayecto.' : ''}`, e.stop.st.name); }
-    else if (e.type === 'depart' && !metro) a?.announce(`Tren con destino ${last}.`, `Destino ${last}`);
+    else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name; a?.announce(nextStop(n, this.route.d.line, n === last, metro), `${n}@${this.route.d.line}`, n); }
+    else if (e.type === 'depart' && !metro) a?.announce(leaving(last), `Destino ${last}`);
     this.onEvent?.(e);
   }
   doors() { const s = this.sim, side: Side = s.doors[0] > 0 ? -1 : s.doors[1] > 0 ? 1 : s.stopNow?.side ?? 1; return s.toggleDoors(side); }
@@ -169,7 +169,7 @@ export class Game {
       case 'horn': case 'hornLow': this.setHorn(true, a === 'hornLow'); setTimeout(() => this.setHorn(false), 600); break;
       case 'sand': y.sand = true; setTimeout(() => (y.sand = false), 4000); break;
       case 'announce': this.event({ type: 'approach', stop: s.stopNow }); break;
-      case 'announceDoors': this.audio?.announce('Atención, cierre de puertas.', 'Puertas'); break;
+      case 'announceDoors': this.audio?.announce([['Atención, cierre de puertas.', 0]], 'Puertas'); break;
       case 'lever': break; // drag it; it springs back
       default: no = y.use(a);
     }
