@@ -1,15 +1,15 @@
 // What the train says: Renfe's own order of phrases, with the pauses measured in a recording made on board.
 
-/** Names as they are said, where the timetable's name is longer. */
-const SAID: Record<string, string> = { 'Atocha-Cercanías': 'Atocha', 'Madrid-Chamartín-Clara Campoamor': 'Chamartín, Clara Campoamor', 'Madrid-Príncipe Pío': 'Príncipe Pío', 'Villalba de Guadarrama': 'Villalba', 'Mirasierra - Paco de Lucía': 'Mirasierra, Paco de Lucía', 'Galapagar - La Navata': 'Galapagar, La Navata', 'El Barrial-Centro Comercial Pozuelo': 'El Barrial, Centro Comercial Pozuelo', 'Asamblea de Madrid-Entrevías': 'Asamblea de Madrid, Entrevías', 'Las Zorreras-Navalquejigo': 'Las Zorreras, Navalquejigo', 'Santa María de la Alameda-Peguerinos': 'Santa María de la Alameda, Peguerinos', 'Los Molinos-Guadarrama': 'Los Molinos, Guadarrama', 'Navas de Riofrío-La Losa': 'Navas de Riofrío, La Losa' };
+/** Names as they are said, where the route's name (route.ts, NAMES) is written another way. */
+const SAID: Record<string, string> = { 'El Barrial-C.C. Pozuelo': 'El Barrial, Centro Comercial Pozuelo', 'Otero-Herreros': 'Otero de Herreros' };
 export const said = (n: string) => SAID[n] ?? n.replace(/\s*-\s*/g, ', ');
 
 /** Changes at a station: Cercanías lines, Metro lines, anything else. */
 const RENFE: Record<string, { c?: number[]; m?: string; o?: string }> = {
-  Coslada: { m: 'línea 7' }, 'Vicálvaro': { m: 'línea 9' }, Vallecas: { m: 'línea 1' }, 'Atocha-Cercanías': { c: [2, 3, 4, 5, 7, 10], m: 'línea 1', o: 'trenes de media y larga distancia' },
-  'Nuevos Ministerios': { c: [2, 3, 4, 7, 8, 10], m: 'líneas 6, 8 y 10' }, 'Madrid-Chamartín-Clara Campoamor': { c: [2, 3, 4, 7, 8, 10], m: 'líneas 1 y 10', o: 'trenes de media y larga distancia' },
-  'Mirasierra - Paco de Lucía': { m: 'línea 9' }, Pitis: { m: 'línea 7' }, Aravaca: { o: 'línea 2 de Metro Ligero' }, 'Madrid-Príncipe Pío': { c: [7, 10], m: 'líneas 6, 10 y Ramal' }, 'Pirámides': { m: 'línea 5' }, Delicias: { m: 'línea 3' }, 'Méndez Álvaro': { c: [5], m: 'línea 6' },
-  'Villalba de Guadarrama': { c: [8, 10] }, Cercedilla: { c: [9] },
+  Coslada: { m: 'línea 7' }, 'Vicálvaro': { m: 'línea 9' }, Vallecas: { m: 'línea 1' }, Atocha: { c: [2, 3, 4, 5, 7, 10], m: 'línea 1', o: 'trenes de media y larga distancia' },
+  'Nuevos Ministerios': { c: [2, 3, 4, 7, 8, 10], m: 'líneas 6, 8 y 10' }, 'Chamartín-Clara Campoamor': { c: [2, 3, 4, 7, 8, 10], m: 'líneas 1 y 10', o: 'trenes de media y larga distancia' },
+  'Mirasierra-Paco de Lucía': { m: 'línea 9' }, Pitis: { m: 'línea 7' }, Aravaca: { o: 'línea 2 de Metro Ligero' }, 'Príncipe Pío': { c: [7, 10], m: 'líneas 6, 10 y Ramal' }, 'Pirámides': { m: 'línea 5' }, Delicias: { m: 'línea 3' }, 'Méndez Álvaro': { c: [5], m: 'línea 6' },
+  Villalba: { c: [8, 10] }, Cercedilla: { c: [9] },
 };
 const METRO: Record<string, string> = { Sol: 'líneas 1 y 3 y con Cercanías Renfe', 'Ópera': 'línea 5 y Ramal', 'San Bernardo': 'línea 4', Canal: 'línea 7', 'Cuatro Caminos': 'líneas 1 y 6', Noviciado: 'líneas 3 y 10', 'Príncipe de Vergara': 'línea 9', Goya: 'línea 4', 'Manuel Becerra': 'línea 6', Ventas: 'línea 5' };
 
