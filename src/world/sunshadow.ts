@@ -15,7 +15,7 @@ const D = new THREE.Vector3(), U = new THREE.Vector3(), O = new THREE.Vector3(),
 const SLOT = [1, 0, 2], GROW = [1, 1.07, 1.09];
 /** Only the first ring is drawn every frame. The others are drawn a little larger than needed and kept for a few frames: the land does not move. */
 export class Rings extends SunLightShadow {
-  /** Something close by moves outside the first ring, as in the views from outside. */ wide = false; private due = [0, 1, 2]; private n = 0; private cam?: THREE.PerspectiveCamera; private sun?: THREE.Light; private at = [0, 1, 2].map(() => ({ c: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), r: 0 }));
+  /** Something close by moves outside the first ring, as in the views from outside. */ wide = false; /** Draw the outer rings less often. */ slow = false; private due = [0, 1, 2]; private n = 0; private cam?: THREE.PerspectiveCamera; private sun?: THREE.Light; private at = [0, 1, 2].map(() => ({ c: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3(), r: 0 }));
   /** `ends`: view distance at which each ring stops. `lift`: how far towards the sun something can stand and still cast. */
   constructor(private ends: number[], size: number, private lift = 260) {
     super(); const s = this as unknown as Inner; this.mapSize.set(size, size); s._viewportCount = N; s._frameExtents.set(N, 1); while (s._cameras.length < N) { s._cameras.push(new THREE.OrthographicCamera()); s._matrices.push(new THREE.Matrix4()); s._frustums.push(new THREE.Frustum()); s._cascadeData.push(new THREE.Vector4()); } while (s._viewports.length < N) s._viewports.push(new THREE.Vector4());
@@ -31,7 +31,7 @@ export class Rings extends SunLightShadow {
   override getViewportCount() {
     if (!this.drawing) return N;
     const f = this.n++, cam = this.cam; this.due = [0]; if (this.sun) D.setFromMatrixPosition(this.sun.matrixWorld).negate().normalize();
-    for (const i of [1, 2]) { const o = this.at[i]; if (!cam || !this.map || (i === 1 ? this.wide || f % 3 === 0 : f % 9 === 4) || D.dot(o.d) < .99999 || this.ball(i, cam) + C.distanceTo(o.c) > o.r) this.due.push(i); }
+    for (const i of [1, 2]) { const o = this.at[i]; if (!cam || !this.map || (i === 1 ? this.wide || f % (this.slow ? 5 : 3) === 0 : f % (this.slow ? 15 : 9) === 4) || D.dot(o.d) < .99999 || this.ball(i, cam) + C.distanceTo(o.c) > o.r) this.due.push(i); }
     return this.due.length;
   }
   override getCamera(f = 0) { return (this as unknown as Inner)._cameras[this.due[f]]; }

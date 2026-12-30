@@ -21,6 +21,8 @@ export class Crisp {
     this.quad.frustumCulled = false; this.top.matrixWorldAutoUpdate = false;
   }
   setSize(w: number, h: number) { if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h); }
+  /** Samples per pixel at edges. */
+  set samples(n: number) { if (this.target.samples !== n) { this.target.samples = n; this.target.dispose(); /* made again with the next picture */ } }
   private find(scene: THREE.Scene) {
     this.age = 0; this.marked.length = this.lights.length = 0; this.solid.clear(); const go = (o: THREE.Object3D, on: boolean) => { on ||= !!o.userData.crisp; if ((o as THREE.Light).isLight) this.lights.push(o); else if (on && (o as THREE.Mesh).isMesh) { this.marked.push(o); if (o.userData.near) o.parent?.traverse(x => { const m = x as THREE.Mesh, t = m.material as THREE.Material; if (m.isMesh && !x.userData.near && !Array.isArray(t) && t.visible && !t.transparent && t.colorWrite) this.solid.add(x); }); const m = (o as THREE.Mesh).material as THREE.Material; if (this.graded && !Array.isArray(m) && !m.toneMapped) { m.toneMapped = true; m.needsUpdate = true; } } for (const c of o.children) go(c, on); }; go(scene, false);
   }
