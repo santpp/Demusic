@@ -6,7 +6,7 @@ interface Act { kind: string; files: string[]; vol?: number; seq: number }
 interface Trig { type: 'var' | 'event' | 'random' | 'start'; v?: string; inc?: boolean; at?: number; delay?: [number, number]; vols?: [number, number]; due?: number; act: Act }
 interface Curve { by: string; pts: [number, number][] }
 interface Stream { vol: number; set: number; trigs: Trig[]; vols: Curve[]; freq?: Curve; g?: GainNode; loop?: { file: string; src?: AudioBufferSourceNode; tail: boolean } }
-export interface SmsState { speed: number; force: number; dyn: number; dist: number; curve: number; /** Shift of pitch heard beside the track. */ dop?: number }
+export interface SmsState { speed: number; force: number; dyn: number; dist: number; curve: number; /** Shift of pitch heard beside the track. */ dop?: number; /** How hard the motors sound, 0…1. */ load?: number }
 interface Index { files: Record<string, { u: string; s: number; r?: number; c?: [number, number] }>; sms: Record<string, string[]>; units: { force: number; dyn: number }; credit: string }
 
 function parse(t: string): Node[] {
@@ -82,13 +82,15 @@ export class SmsPlayer {
   fire(id: number, holdOff?: number) { if (holdOff !== undefined) this.held.set(id, holdOff); for (const [k, off] of this.held) if (off === id) this.held.delete(k); this.dispatch(id, false); }
   private dispatch(id: number, quiet: boolean) { for (const s of this.live) for (const t of s.trigs) if (t.type === 'event' && t.at === id) this.run(s, t.act, quiet); }
   /** Play a file of the pack that no script mentions, such as a warning tone. */
+  /** One recording by its name, decoded. */
+  async take(f: string) { const w = this.wavs[f]; if (!w) return null; try { const r = await fetch(w.url); return r.ok ? await this.decoder.decodeAudioData(await r.arrayBuffer()) : null; } catch { return null; } }
   /** Set for the Civia, whose traction is played live. */ lively = false;
   extra(f: string, gain = .6) { const w = this.wavs[f]; if (!w) return false; if (!w.buf) { if (!w.bad) { this.queue.unshift(w); void this.pump(); } return false; } const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = w.buf; g.gain.value = gain; n.connect(g).connect(this.out); n.start(); return true; }
   tick(dt: number, o: SmsState) {
     this.t += dt; const now: Record<string, number> = { speed: o.speed, variable1: o.force > 0 ? o.force * 100 : 0, variable2: o.force * this.idx.units.force, variable3: o.dyn * this.idx.units.dyn }, first = this.prev.speed === undefined;
     for (const s of this.live) {
       for (const t of s.trigs) if (t.type === 'var') { const v = now[t.v!], p = this.prev[t.v!] ?? 0; if (v === undefined) continue; if (t.inc ? p < t.at! && v >= t.at! : p >= t.at! && v < t.at!) this.run(s, t.act, first); } else if (t.type === 'random' && this.t >= t.due!) { t.due = this.t + t.delay![0] + Math.random() * (t.delay![1] - t.delay![0]); this.run(s, t.act, false, t.vols![0] + Math.random() * (t.vols![1] - t.vols![0])); }
-      /* the Civia's motors: their level follows the load without the steps of the script */ let v = s.vol * (this.lively && s.trigs.some(t => t.act.files.some(f => /r463_(motor1|mt)\./.test(f))) ? .05 + .8 * Math.pow(Math.max(o.force, o.dyn), .75) : s.set); for (const c of s.vols) v *= interp(c.pts, /^speed/i.test(c.by) ? o.speed : /^dist/i.test(c.by) ? o.dist : /^curve/i.test(c.by) ? o.curve : now[c.by.toLowerCase().replace('controlled', '')] ?? 0);
+      /* the Civia's motors: their level follows the load without the steps of the script */ let v = s.vol * (this.lively && s.trigs.some(t => t.act.files.some(f => /r463_(motor1|mt)\./.test(f))) ? .05 + .8 * Math.pow(o.load ?? Math.max(o.force, o.dyn), .75) : s.set); for (const c of s.vols) v *= interp(c.pts, /^speed/i.test(c.by) ? o.speed : /^dist/i.test(c.by) ? o.dist : /^curve/i.test(c.by) ? o.curve : now[c.by.toLowerCase().replace('controlled', '')] ?? 0);
       if (this.view === 'outside' && !s.vols.some(c => /^dist/i.test(c.by))) v *= Math.min(1, 12 / Math.max(1, o.dist));
       s.g?.gain.setTargetAtTime(v, this.ctx.currentTime, .05);
       const l = s.loop, w = l && this.wav(l.file); if (l && !l.src && w?.buf && s.g) { const n = this.ctx.createBufferSource(); n.buffer = w.buf; n.loop = true; if (w.cue && l.tail) { n.loopStart = w.cue[0]; n.loopEnd = w.cue[1]; } n.connect(s.g); n.start(0, w.cue && l.tail ? 0 : Math.random() * w.buf.duration * .9); l.src = n; }
