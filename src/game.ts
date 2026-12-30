@@ -127,7 +127,7 @@ export class Game {
   private event(e: SimEvent) {
     const a = this.audio, metro = this.route.metro, last = this.route.stations[this.route.stations.length - 1].name;
     if (e.type === 'doorsOpen' || e.type === 'doorsClose') haptics.thud(); else if (e.type === 'emergency') haptics.emergency(); else if (e.type === 'overspeed' || e.type === 'spad' || e.type === 'wrongSide') haptics.alarm();
-    if (e.type === 'doorsOpen' && !metro && this.sim.next % 3 === 1) setTimeout(() => { if (!this.paused && this.sim.doors[0] + this.sim.doors[1] > 0) this.audio?.stationCall(this.sim.next); }, 2600);
+    if (e.type === 'doorsOpen' && !metro && (this.sim.next % 3 === 1 || this.audio?.hasCalls(this.route.stations[this.sim.next]?.name ?? ''))) setTimeout(() => { if (!this.paused && this.sim.doors[0] + this.sim.doors[1] > 0) { const t = this.route.stations[this.sim.next]; this.audio?.stationCall(this.sim.next + (this.sim.time / 600 | 0), t?.name, (this.route.d.walks ?? []).some(w => Math.abs(w[0] - (t?.s ?? -1e9)) < 200)); } }, 2600);
     if (e.type === 'doorsOpen' || e.type === 'doorHeld') a?.doors(true); else if (e.type === 'doorsClose') a?.doors(false); else if (e.type === 'overspeed' || e.type === 'radio') a?.warn(); else if (e.type === 'emergency') a?.brakeRelease(); else if (e.type === 'wrongSide') { a?.doors(true); a?.warn(); }
     else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name.replace('C.C.', 'Centro Comercial'), l = LINKS[e.stop.st.name]; a?.announce(`Próxima ${metro ? 'estación' : 'parada'}: ${n}.${l ? ` Correspondencia con ${l}.` : ''}${e.stop.st.name === last ? ' Final de trayecto.' : ''}`, e.stop.st.name); }
     else if (e.type === 'depart' && !metro) a?.announce(`Tren con destino ${last}.`, `Destino ${last}`);

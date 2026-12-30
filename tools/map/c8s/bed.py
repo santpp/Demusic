@@ -4,7 +4,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../public/data/');TS,NV=512,65
 P=[]
-for k,s0,s1 in(('C8SF',51300,1e9),('C8SR',-1e9,21950),('C8BF',38700,1e9),('C8BR',-1e9,20300)):
+for k,s0,s1 in(('C8SF',51300,1e9),('C8SR',-1e9,21950),('C8BF',38700,1e9),('C8BR',-1e9,20300),('MSF',58960,1e9),('MSR',-1e9,43000)):
     j=json.load(open(f'{D}{k}.json'));X=np.array(j['xyz'],float).reshape(-1,3)/100;fl=np.array(j['flags']);end=(len(X)-1)*10;T=cKDTree(X[:,:2])
     for p,tn,g in [(X,0,0)]+[(np.array(t['p'],float).reshape(-1,3)/100,t['t'],t.get('g',0)) for t in j['tracks']]:
         if tn: continue

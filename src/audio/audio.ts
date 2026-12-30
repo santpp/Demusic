@@ -99,11 +99,13 @@ export class TrainAudio {
     const f = { clear: 'r463_asfa_via_libre.wav', caution: 'r463_asfa_pre-parada.wav', stop: 'r463_asfa1.wav', ack: '', over: '', brake: '' }[k]; if (f && this.sms?.extra(f, .45)) return;
     const T = { clear: [[1000, 0, .12]], caution: [[1200, 0, .18], [1200, .26, .18]], stop: [[1500, 0, .16], [1500, .22, .16], [1500, .44, .16]], ack: [[800, 0, .07]], over: [[1700, 0, .09], [1700, .14, .09]], brake: [[620, 0, .5]] }[k]; for (const [q, at, len] of T) this.tone(q, at, len, .07, 'square');
   }
-  private pa: { b: AudioBuffer[]; chime?: AudioBuffer } | null = null;
+  private pa: { b: AudioBuffer[]; at: Record<string, AudioBuffer[]>; not?: AudioBuffer; chime?: AudioBuffer } | null = null;
   /** Recorded station announcements, if this copy has them. */
-  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; chime?: string }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); this.pa = { b: await Promise.all(j.station.map(get)), chime: j.chime ? await get(j.chime) : undefined }; } catch { this.pa = null; } }
-  /** A station's own loudspeakers, heard through the open doors. */
-  stationCall(k: number) { const p = this.pa; if (!p?.b.length || this.muted) return; let at = this.ctx.currentTime + .2; for (const b of [p.chime, p.b[k % p.b.length]]) if (b) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = .32; s.connect(g).connect(this.bus); s.start(at); at += b.duration + .15; } }
+  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; at?: Record<string, string[]>; noCrossing?: string; chime?: string }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); const b = await Promise.all(j.station.map(get)), at: Record<string, AudioBuffer[]> = {}; for (const k in j.at ?? {}) at[k] = await Promise.all(j.at![k].map(get)); this.pa = { b, at, not: j.noCrossing ? b[j.station.indexOf(j.noCrossing)] : undefined, chime: j.chime ? await get(j.chime) : undefined }; } catch { this.pa = null; } }
+  /** Whether a station has announcements of its own. */
+  hasCalls(name: string) { return Object.keys(this.pa?.at ?? {}).some(k => name.startsWith(k)); }
+  /** A station's own loudspeakers, heard through the open doors. `cross`: passengers cross the tracks here on boards, so nobody tells them not to. */
+  stationCall(k: number, name = '', cross = false) { const p = this.pa; if (!p?.b.length || this.muted) return; const own = Object.keys(p.at).find(x => name.startsWith(x)), L = own ? p.at[own] : cross ? p.b.filter(b => b !== p.not) : p.b; let at = this.ctx.currentTime + .2; for (const b of [p.chime, L[k % L.length]]) if (b) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = .32; s.connect(g).connect(this.bus); s.start(at); at += b.duration + .15; } }
   alert() { if (this.hasReal && this.was.vig) return; this.tone(1350, 0, .12, .08, 'square'); }
   brakeRelease() { if (!this.hasReal) this.burst(.9, 2800, .28); }
   warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }
