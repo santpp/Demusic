@@ -16,8 +16,8 @@ export interface Cfg {
 const EAST = ['C-2', 'C-7'], WEST = ['C-7', 'C-10'], NW = ['C-7', 'C-8'], SIERRA = ['C-8', 'C-10'], CORE = ['C-1', 'C-2', 'C-7', 'C-10'];
 const granite = rgb(0xcfc8ba), cream = rgb(0xe9dfc8), brickT: RGB = [1, .95, .9], white = rgb(0xeeefec), tile = rgb(0xb0603f), slate = rgb(0x5d6670);
 export const CFG: Record<string, Cfg> = {
-  'Alcalá de Henares': { lines: EAST, crowd: 1.3, accent: C.wine, lamp: 'fernando', extra: [[-110, 180, -11.6, -1.65]], sub: [{ a: -20, dir: 1 }], bespoke: 'alcala' },
-  'La Garena': { lines: EAST, crowd: .8, accent: rgb(0x2b7f8c), pave: rgb(0xd6d4cd), sub: [{ a: -31, dir: 1 }], bespoke: 'garena' },
+  'Alcalá de Henares': { lines: EAST, crowd: 1.3, accent: C.wine, lamp: 'fernando', extra: [[-110, 180, -11.6, -1.65]], sub: [{ a: -36, dir: 1 }], bespoke: 'alcala' },
+  'La Garena': { lines: EAST, crowd: .8, accent: rgb(0x8f989b), pave: rgb(0xd6d4cd), sub: [{ a: -31, dir: 1 }], bespoke: 'garena' },
   'Soto del Henares': { lines: EAST, crowd: .7, accent: rgb(0x8b9499), pave: rgb(0xb7b7b6), sub: [{ a: 47, dir: 1 }], bespoke: 'soto' },
   'Torrejón de Ardoz': { lines: EAST, crowd: 1.3, accent: rgb(0x4b5155), pave: rgb(0xcdbeb4), bridge: [{ a: -56, bare: true, ext: [-10, 25.1], style: 'truss', col: rgb(0xb9bdba) }], sub: [{ a: 14, dir: -1 }], bespoke: 'torrejon' },
   'San Fernando de Henares': { lines: EAST, crowd: 1, accent: rgb(0x24493d), sub: [{ a: -38, dir: 1 }], bespoke: 'sanFernando' },
@@ -45,7 +45,7 @@ export const CFG: Record<string, Cfg> = {
   'San Yago': { lines: ['C-8a'], crowd: .4, accent: C.green, shelters: [{ a: 3, d: -7.5 }], bespoke: 'sanYago', lamp: 'post', fence: 'own', pave: rgb(0xb3aea2) },
   'Las Zorreras-Navalquejigo': { lines: ['C-8a'], crowd: .5, accent: C.iron, bespoke: 'lasZorreras', lamp: 'post', pave: rgb(0x9f9d97) },
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
-  Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, canopies: [{ a: [-20, 40], d: 3.5, s: 'wing' }, { a: [-20, 40], d: -8, s: 'wing' }], sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
+  Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
   'Las Matas': { lines: SIERRA, crowd: .6, accent: rgb(0xe4e4e0), pave: rgb(0x977973), sub: [{ a: 36, dir: 1 }], bespoke: 'lasMatas' },
   'Pinar de Las Rozas': { lines: SIERRA, crowd: .7, accent: C.steel, bespoke: 'pinar', lamp: 'own', fence: 'rail', pave: rgb(0x9b9a95) },
   Pirámides: { lines: ['C-1', 'C-7', 'C-10'], crowd: 1, accent: C.red, bespoke: 'piramides', pave: rgb(0xc9c1b1) },
