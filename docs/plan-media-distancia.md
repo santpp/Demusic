@@ -34,11 +34,11 @@ Estaciones hacia Ávila (km desde Santa María): El Pimpollar 1,1 · Las Navas d
 |---|---|
 | Juego con la C-8a hasta Santa María | 272 |
 | Límite del enlace web | 256 |
-| Sonidos del 446 en FLAC (sin pérdida, muestras idénticas) | −45 |
-| Queda | unos 227 |
+| Sonidos en FLAC (sin pérdida, muestras idénticas; medido) | −58 |
+| Queda | unos 215 |
 | Cada línea nueva con pasillo de 1 km de ancho (unos 35 cuadros) | +25 a +35 |
 
-Los MB de las líneas nuevas son estimación, a partir de los cuadros de la sierra ya hechos. En el enlace web cabe **como mucho una**, y justa. En el **APK** caben las dos.
+Los MB de las líneas nuevas son estimación, a partir de los cuadros de la sierra ya hechos. En el enlace web cabe **una**, no las dos. En el **APK** caben las dos.
 
 ## Orden propuesto
 
