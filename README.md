@@ -1,6 +1,6 @@
 # Cabina Madrid
 
-A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Príncipe Pío), C-10 (Villalba – Chamartín) and C-8a (Chamartín – El Escorial), and Metro line 2, driven from the cab. Made for a phone held sideways; works on a computer too.
+A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Príncipe Pío), C-10 (Villalba – Chamartín), C-8a (Chamartín – El Escorial – Santa María de la Alameda) and C-8b (Chamartín – Cercedilla), and Metro line 2, driven from the cab. Made for a phone held sideways; works on a computer too.
 
 ## Run it
 
@@ -10,6 +10,8 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 
 `dist/` works from any folder of any static web server.
 
+How the project is worked on: `CLAUDE.md` and `docs/DISENO.md` (in Spanish).
+
 ## Controls
 
 - Two hold buttons: brake on the left, accelerate on the right. Let go to coast. Near a platform a guide shows where the train would stop if you held the brake now; keep its arrow on the green mark. Within 1 m is a perfect stop.
@@ -18,7 +20,7 @@ A browser train simulator of Madrid: Cercanías C-7 (Alcalá de Henares – Prí
 - Only the driver applies the emergency brake. Signals, speed and vigilance give warnings. "ASFA braking" in the panel lets the ASFA equipment stop the train too.
 - C-10 runs with two units on weekdays and one at weekends. On C-7 the length is a choice.
 - "Incidents" adds doors that will not lock, signals held at danger, breaker trips and temporary speed limits.
-- Announcements use the browser's voice. Add recordings under "Sounds and credits", each named after its station (`Atocha.mp3`, `Destino Villalba.mp3`, `Puertas.mp3`).
+- Announcements are read by the game's own synthetic voice (`tools/voz/`), which imitates no real announcer. Add recordings under "Sounds and credits", each named after its station (`Atocha.mp3`, `Destino Villalba.mp3`, `Puertas.mp3`).
 - The pause menu turns the cab movement and the phone vibration on or off. Phone vibration works in Android browsers; iPhones allow at most a light tick on taps.
 
 ## What is real and what is estimated
