@@ -1,6 +1,6 @@
 # Media Distancia: Segovia y Ávila
 
-Planteamiento, sin construir todavía. Medido el 2026-12-30 sobre el mapa abierto de vías, el relieve oficial de 2 m (IGN) y los horarios oficiales de Renfe.
+Segovia está construida desde el 2026-12-30 (de Chamartín a Segovia; las nueve estaciones nuevas, genéricas hasta tener fotos). Ávila sigue sin construir. Medido el 2026-12-30 sobre el mapa abierto de vías, el relieve oficial de 2 m (IGN) y los horarios oficiales de Renfe.
 
 ## Sí se pueden enlazar
 
