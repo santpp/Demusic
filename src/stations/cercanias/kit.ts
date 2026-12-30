@@ -53,7 +53,16 @@ export const signBox = (b: Builder, d: number, y: number, a: number, w: number, 
   const t = o.t ?? .08, lr = dir === 'L' || dir === 'R'; if (uv === U.name) b.names.push([d, a, lr ? w / 2 : 0]); b.rbox('paint', d, y - h / 2 - .025, a, lr ? t : w + .05, h + .05, lr ? w + .05 : t, { col: o.frame ?? C.dark, r: .014 });
   const m = o.mat ?? 'sign'; if (o.back) b.both(m, d, y, a, w, h, dir, { uv, lit: o.lit }, t + .012); else { const g = t / 2 + .006, s = dir === 'R' ? [1, 0] : dir === 'L' ? [-1, 0] : dir === 'F' ? [0, 1] : [0, -1]; b.panel(m, d + s[0] * g, y, a + s[1] * g, w, h, dir, { uv, lit: o.lit }); }
 };
-export const nameBoard = (b: Builder, p: Plat, d: number, y: number, a: number, k = 1, two = true) => signBox(b, d, y, a, 4.1 * k, .6 * k, p.f < 0 ? 'L' : 'R', U.name, { back: two ? U.name : undefined, lit: .75 });
+export const nameBoard = (b: Builder, p: Plat, d: number, y: number, a: number, k = 1, two = true) => signBox(b, d, y, a, 3.42 * k, .5 * k, p.f < 0 ? 'L' : 'R', U.name, { back: two ? U.name : undefined, lit: .75 });
+/** The band of Cercanías stations along a platform: name on red, destinations on white and way out on dark grey, read from the left on both faces and bent with the platform. Returns its length. */
+export const BAND = [3, 3.12, 1.94] as const;
+export function band(b: Builder, d: (a: number) => number, y: number, a0: number, ways: [left: number, right: number], n = 3, h = .44) {
+  const L = BAND.slice(0, n).reduce((s, x) => s + x, 0), t = .035; b.names.push([d(a0 + L / 2), a0 + L / 2, L / 2]);
+  b.sweep('paint', a => { const x = d(a), q: [number, number][] = [[x - t, y - h / 2 - .02], [x - t, y + h / 2 + .02], [x + t, y + h / 2 + .02], [x + t, y - h / 2 - .02], [x - t, y - h / 2 - .02]]; return q; }, a0, a0 + L, { col: C.dark });
+  for (const a of [a0, a0 + L]) b.panel('paint', d(a), y, a, t * 2, h + .04, a === a0 ? 'B' : 'F', { col: C.dark });
+  for (const s of [-1, 1] as const) { let u = 0; for (let k = 0; k < n; k++) { const l = BAND[k], v = u + l, at = (z: number, Y: number): P3 => { const a = s > 0 ? a0 + z : a0 + L - z; return [d(a) + s * (t + .006), Y, a]; }; b.quad('sign', at(u, y - h / 2), at(v, y - h / 2), at(v, y + h / 2), at(u, y + h / 2), { uv: k === 0 ? U.name : k === 1 ? U.dest[ways[s < 0 ? 0 : 1]] : U.exit, lit: .75 }); u = v; } }
+  return L;
+}
 export const ad = (i: number): UV => { const x = (i % 4) / 4, y = ((i >> 2) % 2) / 2; return [x + .003, y + .003, x + .247, y + .497]; };
 
 export interface CanopyStyle { prof: [t: number, top: number, bot: number][]; side?: [number, number, number][]; col?: 'round' | 'h' | 'iron' | 'conc' | 'tube'; pitch: number; paint: RGB; soffit: RGB; top: string; bot: string; roof?: RGB; valance?: boolean; twin?: boolean; ends?: boolean }
