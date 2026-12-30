@@ -36,7 +36,10 @@ export function* santaMaria(e: Env): Generator<void, void> {
   const S = edge(2.7, 1), N = edge(-12, -1), I = (a: number) => (edge(-2.6, 1)(a) + edge(-2.6, -1)(a)) / 2, cl = (a: number) => Math.max(-92, Math.min(80, a)), lerp = (x: number, y: number, t: number) => x + (y - x) * Math.max(0, Math.min(1, t));
   yield* b.sp.rigidly(tf.a(0), function* () {
     // ---- crossings: boards in the tracks, dips in the platforms
-    const C1 = 22.5, C2 = 86.5, plY = k.dip(2.7, C1, .9, 4.2, PAVE); k.dip(-2.6, C1, .9, 4.2, PAVE); k.dip(-2.6, C2, .9, 4.6, PAVE, 1); k.dip(-12, C2, .9, 4.6, PAVE, 1); k.boards([0], C1, 1.7); k.boards([-9.08, -5.4], C2, 1.7);
+    { // beyond the house the platform is a narrow strip beside the siding, as long as there is room for it
+      const p = w.plat(2.7), z0 = -tf.a(0) * tf.s, u = tf.s, L = p.L, R = p.R, A0 = p.a0, A1 = p.a1, own = tf.d(0), near = (x: number) => (x >= A0 && x <= A1 ? (u > 0 ? L(x) : R(x)) : e.tr(x).reduce((m, t) => (Math.abs(t - own) < Math.abs(m - own) ? t : m), 1e9) + u * 1.65), far = (x: number) => (x >= A0 && x <= A1 ? (u > 0 ? R(x) : L(x)) : near(x) + u * 1.15);
+      const slim = (x: number) => far(x) + (near(x) + u * 1.15 - far(x)) * Math.max(0, Math.min(1, u * x + z0 - 25)); let a = u > 0 ? A1 : A0; while (u * a + z0 < 73 && !e.tr(a + u).some(t => { const d = (t - near(a + u)) * u; return d > 0 && d < 2.85; })) a += u; if (u > 0) { p.L = near; p.R = slim; p.a1 = a; } else { p.R = near; p.L = slim; p.a0 = a; } }
+    const C1 = 22, C2 = 87, plY = k.dip(2.7, C1, .9, 4.2, PAVE); k.dip(-2.6, C1, .9, 4.2, PAVE); k.dip(-2.6, C2, .9, 4.6, PAVE, 1); k.dip(-12, C2, .9, 4.6, PAVE, 1); // the boards between the rails come with the line
     yield;
     // ---- the house
     const Y = P + .02, FD = 7.5, A1 = 6.6, A0 = -13, D = 11.5, y1 = Y + 6.9, rise = 2.8, H = k.rect([FD, A1], [FD, A0], D), L = H.S.L;
@@ -88,7 +91,7 @@ export function* santaMaria(e: Env): Generator<void, void> {
     yield;
     // ---- car park, lamps
     for (const [a, i] of [[27.2, 1], [33.8, 4], [37.3, 0], [40.5, 4], [43.4, 2], [61.5, 7], [67, 0], [69.7, 2], [72.4, 8], [77.5, 10], [81, 3]] as const) if (q || i % 2) car(23.2, yd(23.2, a) - .01, a, (i % 3 ? 1 : -1) * Math.PI / 2, i, 1, F && a < 45 ? 2 : i % 4 ? 0 : q); for (const [a, l] of [[24, 0], [50, 0], [76, 0]] as const) { void l; w.lamp(18.4, yd(18.4, a), a, 7, [1.57], GREY); }
-    const lampAt = (d: number, a: number, t: number) => w.lamp(d, P, a, 4.6, [t], GALV); for (const a of [-52, -38, -24, -15.2, 11.5, 34, 52, 70]) lampAt(Math.min(S(a) - .22, 3.45), a, -Math.PI / 2); for (const a of [-84, -60, -36, -12, 12, 36, 60, 78]) lampAt(N(cl(a)) + .25, a, Math.PI / 2);
+    const lampAt = (d: number, a: number, t: number) => w.lamp(d, P, a, 4.6, [t], GALV); for (const a of [-52, -38, -24, -15.2, 11.5, 34, 52, 70]) lampAt(S(a) - .22, a, -Math.PI / 2); for (const a of [-84, -60, -36, -12, 12, 36, 60, 78]) lampAt(N(cl(a)) + .25, a, Math.PI / 2);
     // ---- boards, numbers, screens
     const plate = (d: number, a: number, to: 'S' | 'N', uv: typeof NAME, W: number, h: number, back: RGB, y = 1.55) => { const s = to === 'S' ? 1 : -1; for (const t of [-1, 1]) { w.add('paint', postT, d, P, a + t * (W / 2 + .05), { sc: [1, y + h + .08, 1], col: GALV }); } box('paint', d, P + y, a, .05, h, W, back); face('wsg', to, d + s * .028, P + y + h / 2, a, W - .02, h - .02, { uv, lit: .6 }); };
     for (const a of [-70, -28, 20, 62]) plate(N(cl(a)) + .3, a, 'S', NAME, 2.6, .55, RED); for (const a of [-46, -30, 9.5, 46]) plate(S(a) - (a > 0 && a < 12 ? .25 : .25), a + (a === 9.5 ? 3 : 0), 'N', NAME, 2.6, .55, RED); for (const a of [-66, 24]) plate(N(cl(a)) + .3, a, 'S', AVILA, 2.3, .36, WHITE, 1.65); plate(S(-34) - .25, -34.4, 'N', AVILA, 2.3, .36, WHITE, 1.65); plate(N(66) + .3, 66, 'S', word(0), 1.9, .36, GREY, 1.65); plate(S(56) - .25, 56, 'N', word(0), 1.9, .36, GREY, 1.65);

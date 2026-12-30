@@ -10,7 +10,7 @@ import { type BridgeStyle, C } from './kit';
  */
 export interface Cfg {
   lines: string[]; h?: number; pave?: RGB; canopies?: { a: [number, number]; d: number; s: string; lift?: number }[];
-  bridge?: { a: number; ext: [number, number]; style: BridgeStyle; col: RGB; lifts?: boolean; out?: boolean; /** Passes over the platforms without stairs to them. */ bare?: boolean }[]; road?: { a: number; w: number }[]; sub?: { a: number; dir: 1 | -1 }[]; shelters?: { a: number; d: number }[];
+  bridge?: { a: number; ext: [number, number]; style: BridgeStyle; col: RGB; lifts?: boolean; out?: boolean; /** Passes over the platforms without stairs to them. */ bare?: boolean }[]; road?: { a: number; w: number }[]; sub?: { a: number; dir: 1 | -1 }[]; /** True ends of the platform at d. */ reach?: { d: number; a: [number, number] }; shelters?: { a: number; d: number }[];
   bldgs?: Bldg[]; over?: (Bldg & { stair: number })[]; crowd: number; accent: RGB; lamp?: 'post' | 'fernando' | 'own'; /* own: lamps and name boards come from the station's own file */ fence?: 'mesh' | 'rail' | 'wall' | 'own'; extra?: PlatformRect[]; infer?: [number, number]; bespoke?: string;
 }
 const EAST = ['C-2', 'C-7'], WEST = ['C-7', 'C-10'], NW = ['C-7', 'C-8'], SIERRA = ['C-8', 'C-10'], CORE = ['C-1', 'C-2', 'C-7', 'C-10'];
@@ -50,7 +50,8 @@ export const CFG: Record<string, Cfg> = {
   Cercedilla: { lines: ['C-8b', 'C-9'], crowd: .6, accent: rgb(0x6d2a24), bespoke: 'cercedilla', lamp: 'own', fence: 'own', pave: rgb(0xa9a49a) },
   'Las Zorreras-Navalquejigo': { lines: ['C-8a'], crowd: .5, accent: C.iron, bespoke: 'lasZorreras', lamp: 'post', pave: rgb(0x9f9d97) },
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
-  'Robledo de Chavela': { lines: ['C-8a'], crowd: .3, accent: rgb(0x1f6a42), bespoke: 'robledo', lamp: 'own', fence: 'own', pave: rgb(0xbfb0a2) },
+  Zarzalejo: { lines: ['C-8a'], crowd: .4, accent: rgb(0x2b8a72), bespoke: 'zarzalejo', lamp: 'own', fence: 'own', pave: rgb(0xc3c0b6) },
+  'Robledo de Chavela': { lines: ['C-8a'], crowd: .3, accent: rgb(0x1f6a42), bespoke: 'robledo', reach: { d: 2.7, a: [-109, 99] }, lamp: 'own', fence: 'own', pave: rgb(0xbfb0a2) },
   'Santa María de la Alameda-Peguerinos': { lines: ['C-8a'], crowd: .25, accent: rgb(0x2c6145), bespoke: 'santaMaria', lamp: 'own', fence: 'own', pave: rgb(0xa89a8c) },
   Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
   'Las Matas': { lines: SIERRA, crowd: .6, accent: rgb(0xe4e4e0), pave: rgb(0x977973), sub: [{ a: 36, dir: 1 }], bespoke: 'lasMatas' },

@@ -4,7 +4,7 @@ import { type Uniforms, bake, canvasTex } from './tex';
 import type { Env } from './furnish';
 import type { nw } from './noroeste';
 
-/* Tools shared by the stations of the C-8a beyond El Escorial: crazy masonry, painted decals, boarded crossings with ramps in the platforms, retaining walls. */
+/* Tools shared by the stations of the C-8a beyond El Escorial: crazy masonry, painted decals, ramps to the crossings in the platforms, retaining walls. */
 type G2 = CanvasRenderingContext2D;
 type T = ReturnType<typeof nw>;
 /** Adds materials of the station's own. */
@@ -38,8 +38,6 @@ export function cofio(e: Env, w: T) {
   const { front, sheet, edge, plat, box, span } = w, P = .68, tf = e.tf;
   /** The four walls over a rectangle: front A to B seen from outside, then the ones to its right, behind it and to its left. */
   const rect = (A: [number, number], B: [number, number], dep: number) => { const S = front(A, B), X = (u: number): [number, number] => { const p = S.at(u, 0, -dep); return [p[0], p[2]]; }; return { S, E: front(B, X(S.L)), N: front(X(S.L), X(0)), W: front(X(0), A) }; };
-  /** Dark boards between and beside the rails of each track, a slab in the gaps between tracks. */
-  const boards = (ts: number[], a: number, wd: number, col: RGB = rgb(0x2e2b29)) => { const L = [...ts].sort((x, y) => x - y); for (const t of L) for (const [p, s] of [[-1.62, -.93], [-.75, .75], [.93, 1.62]]) { span('paint', [t + p, t + s], [-.24, -.018], [a - wd / 2, a + wd / 2], col); if (e.q) for (let k = 1; k < 4; k++) box('paint', t + (p + s) / 2, -.018, a - wd / 2 + wd * k / 4, s - p, .004, .014, rgb(0x171615)); } for (let i = 0; i + 1 < L.length; i++) span('conc', [L[i] + 1.62, L[i + 1] - 1.62], [-.3, -.02], [a - wd / 2, a + wd / 2], rgb(0xa9a49a), { us: .5 }); };
   /** Dip across a whole platform: ramps down to a landing at the level of the rails. to: the landing goes on to that end instead of climbing again. part: only so many metres beside the right (or, below 0, left) edge go down. */
   const dip = (d: number, a: number, half: number, run: number, col: RGB, to?: 1 | -1, part = 0) => { const p = plat(d), L0 = edge(d, -1), R0 = edge(d, 1), lo = (x: number) => (part > 0 ? R0(x) - part : L0(x)), hi = (x: number) => (part < 0 ? L0(x) - part : R0(x)), ends = [tf.s * p.a0 + z0, tf.s * p.a1 + z0].sort((x, y) => x - y), Y = .02, L: [number, number, number, number][] = [];
     if (to !== -1) L.push([a - half - run, a - half, P, Y]); L.push([to === -1 ? ends[0] : a - half, to === 1 ? ends[1] : a + half, Y, Y]); if (to !== 1) L.push([a + half, a + half + run, Y, P]);
@@ -50,5 +48,7 @@ export function cofio(e: Env, w: T) {
   const z0 = -tf.a(0) * tf.s; let rn = 0;
   /** Granite boulder of about w by h by l metres. */
   const rock = (d: number, y: number, a: number, s: [number, number, number], col: RGB = rgb(0xb3aea3)) => { const v = rn++ % 5; let t = rocks.get(v); if (!t) rocks.set(v, (t = rockT(v))); w.add('plaster', t, d, y - s[1] * .18, a, { ry: rn * 1.9, sc: s, col }); };
-  return { rect, boards, dip, rock };
+  /** White shelter in the middle of an island: flat roof, a pane between two rows of seats. */
+  const shelter = (d: number, a: number, L: number) => { const y = P + 2.45, GAL = rgb(0xa9b0b3), WHI = rgb(0xf1efe9); for (const s of [-1, 1]) for (const x of [-.5, .5]) box('paint', d + x, P, a + s * (L / 2 - .2), .08, 2.45, .08, GAL); span('paint', [d - .85, d + .85], [y, y + .14], [a - L / 2, a + L / 2], WHI); w.quad('glass', [d, P + .3, a - L / 2 + .3], [d, P + .3, a + L / 2 - .3], [d, y - .1, a + L / 2 - .3], [d, y - .1, a - L / 2 + .3], { col: [.55, .7, .74] }); for (const s of [-1, 1]) box('paint', d, P + .3, a + s * (L / 2 - .2), 1, 2, .04, rgb(0xd5d9d9)); box('paint', d - .32, P + .42, a, .36, .05, 3.2, rgb(0x8d959a)); box('paint', d + .32, P + .42, a, .36, .05, 3.2, rgb(0x8d959a)); box('paint', d, y - .06, a, .2, .05, 2.4, [1, .98, .94], { lit: 1.8 }); };
+  return { rect, dip, rock, shelter };
 }
