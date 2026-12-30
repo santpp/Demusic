@@ -18,7 +18,7 @@ for k,(x0,y0,st) in B.items():
         g=f200(gx[bad],gy[bad]);h[bad]=g;bad=np.isnan(h)
         if bad.any(): h=h[tuple(distance_transform_edt(bad,return_distances=False,return_indices=True))]
     print(k,'filled',bad.mean().round(3),'max',h.max().round(0));H[k]=h
-L={k:np.array(json.load(open(R+k+'.json'))['xyz']).reshape(-1,3)/100 for k in('C7F','C10F','C8F','C8BF')};LT=cKDTree(np.vstack([p[::8,:2] for p in L.values()]))
+L={k:np.array(json.load(open(R+k+'.json'))['xyz']).reshape(-1,3)/100 for k in('C7F','C10F','C8F','C8BF','C8SF')};LT=cKDTree(np.vstack([p[::8,:2] for p in L.values()]))
 # where the skyline lies, from every 500 m of the lines and all round
 def look(X,Y):
     q=np.full(X.shape,-9e3)

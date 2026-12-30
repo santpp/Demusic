@@ -10,7 +10,7 @@ import type * as THREE from 'three';
 export type Quality = 'low' | 'medium' | 'high';
 export type Side = -1 | 1;
 export type TrainId = 'civia465' | 's446' | 'm3400' | 'm6000';
-export type RouteId = 'C7F' | 'C7R' | 'C10F' | 'C10R' | 'C8F' | 'C8R' | 'C8BF' | 'C8BR' | 'L2F' | 'L2R';
+export type RouteId = 'C7F' | 'C7R' | 'C10F' | 'C10R' | 'C8F' | 'C8R' | 'C8BF' | 'C8BR' | 'C8SF' | 'C8SR' | 'L2F' | 'L2R';
 
 export interface TrainPerf {
   massKg: number; powerW: number; maxSpeedKmh: number;

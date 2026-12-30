@@ -5,12 +5,14 @@ type Stop = [string, number]; // short name, km from the start of the modelled r
 const LINES: Record<string, { c: string; stops: Stop[] }> = {
   'C-7': { c: '#c8102e', stops: [['Alcalá de Henares', 0], ['La Garena', 2.5], ['Soto del Henares', 6.9], ['Torrejón de Ardoz', 10.4], ['S. Fernando', 15.2], ['Coslada', 18.4], ['Vicálvaro', 22.3], ['Santa Eugenia', 24.4], ['Vallecas', 25.8], ['El Pozo', 28.5], ['Asamblea-Entrevías', 29.7], ['Atocha', 33], ['Recoletos', 35], ['Nuevos Ministerios', 37.7], ['Chamartín', 41.1], ['Ramón y Cajal', 43.4], ['Mirasierra', 45.7], ['Pitis', 47.3], ['Las Rozas', 62.7], ['Majadahonda', 65.7], ['El Barrial', 69.1], ['Pozuelo', 71.7], ['Aravaca', 72.9], ['Príncipe Pío', 79.6]] },
   'C-8a': { c: '#6f6e6d', stops: [['Chamartín', 0], ['Ramón y Cajal', 2.3], ['Mirasierra', 4.6], ['Pitis', 6.1], ['Pinar de Las Rozas', 21], ['Las Matas', 24.6], ['Torrelodones', 30.7], ['Galapagar', 34.6], ['Villalba', 38.4], ['San Yago', 40.7], ['Las Zorreras', 42.3], ['El Escorial', 50.9]] },
+  /* the few trains that go on to Santa María */ 'C-8a+': { c: '#6f6e6d', stops: [['Chamartín', 0], ['Ramón y Cajal', 2.3], ['Mirasierra', 4.6], ['Pitis', 6.1], ['Pinar de Las Rozas', 21], ['Las Matas', 24.6], ['Torrelodones', 30.7], ['Galapagar', 34.6], ['Villalba', 38.4], ['San Yago', 40.7], ['Las Zorreras', 42.3], ['El Escorial', 50.9], ['Zarzalejo', 57.2], ['Robledo de Chavela', 65.6], ['Santa María', 72.3]] },
   'C-8b': { c: '#6f6e6d', stops: [['Chamartín', 0], ['Ramón y Cajal', 2.3], ['Mirasierra', 4.6], ['Pitis', 6.1], ['Pinar de Las Rozas', 21], ['Las Matas', 24.6], ['Torrelodones', 30.7], ['Galapagar', 34.6], ['Villalba', 38.4], ['Los Negrales', 40.4], ['Alpedrete', 43.1], ['Collado Mediano', 49.1], ['Los Molinos', 52.8], ['Cercedilla', 58.2]] },
   'C-10': { c: '#7f9c12', stops: [['Villalba', 0], ['Galapagar', 3.8], ['Torrelodones', 7.6], ['Las Matas', 13.8], ['Pinar de Las Rozas', 17.4], ['Las Rozas', 20.7], ['Majadahonda', 23.8], ['El Barrial', 27.1], ['Pozuelo', 29.7], ['Aravaca', 30.9], ['Príncipe Pío', 37.6], ['Pirámides', 40.2], ['Delicias', 42], ['Méndez Álvaro', 43.3], ['Atocha', 44.9], ['Recoletos', 46.9], ['Nuevos Ministerios', 49.6], ['Chamartín', 53]] },
 };
+let far = false; /** Whether this C-8a runs on to Santa María: the line has the same name on both. */ export const toSantaMaria = (route: string) => { far = route.startsWith('C8S'); };
 /** Stops in running order: the line is turned round when the destination is its first station. */
 function run(line: string, dest: string) {
-  const L = LINES[line]; if (!L) return null; const n = L.stops.length, end = L.stops[n - 1][1], back = dest.includes(L.stops[0][0]);
+  const L = LINES[far && line === 'C-8a' ? 'C-8a+' : line]; if (!L) return null; const n = L.stops.length, end = L.stops[n - 1][1], back = dest.includes(L.stops[0][0]);
   return { c: L.c, stops: back ? [...L.stops].reverse().map(([t, k]) => [t, end - k] as Stop) : L.stops };
 }
 /** Diagram on the panel above each door. */

@@ -8,18 +8,19 @@ import { lesson } from './ui/lesson';
 import { report } from './ui/report';
 import { calm, during, hold as holding, over, tap } from './ui/touch';
 
-type LineKey = 'C10' | 'C7' | 'C8' | 'C8B' | 'L2';
+type LineKey = 'C10' | 'C7' | 'C8' | 'C8S' | 'C8B' | 'L2';
 const LINES: Record<LineKey, { badge: string; color: string; ends: [string, string]; km: string; trains: TrainId[] }> = {
   C10: { badge: 'C-10', color: '#bccf00;--on:#1a1d00', ends: ['Villalba', 'Chamartín'], km: '53 km, 18 stations', trains: ['civia465', 's446'] },
   C7: { badge: 'C-7', color: '#e5202a;--on:#fff', ends: ['Alcalá de Henares', 'Príncipe Pío'], km: '80 km, 24 stations', trains: ['civia465', 's446'] },
   C8: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'El Escorial'], km: '50 km, 12 stations', trains: ['civia465', 's446'] },
+  C8S: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'Santa María'], km: '72 km, 15 stations', trains: ['civia465', 's446'] },
   C8B: { badge: 'C-8b', color: '#868584;--on:#fff', ends: ['Chamartín', 'Cercedilla'], km: '58 km, 14 stations', trains: ['civia465', 's446'] },
   L2: { badge: 'L2', color: '#d8232a;--on:#fff', ends: ['Las Rosas', 'Cuatro Caminos'], km: '13 km, 20 stations', trains: ['m3400', 'm6000'] },
 };
 /** The journeys that can begin where one ends: the way back first, then the lines one can change to. */
 const NEXT: Record<string, RouteId[]> = {
-  'Villalba de Guadarrama': ['C10F', 'C8F', 'C8BF', 'C8R', 'C8BR'], 'Madrid-Chamartín-Clara Campoamor': ['C10R', 'C8F', 'C8BF', 'C7F', 'C7R'], 'Alcalá de Henares': ['C7F'], 'Madrid-Príncipe Pío': ['C7R', 'C10F', 'C10R'],
-  'El Escorial': ['C8R'], Cercedilla: ['C8BR'], 'Las Rosas': ['L2F'], 'Cuatro Caminos': ['L2R'],
+  'Villalba de Guadarrama': ['C10F', 'C8F', 'C8SF', 'C8BF', 'C8R', 'C8BR'], 'Madrid-Chamartín-Clara Campoamor': ['C10R', 'C8F', 'C8SF', 'C8BF', 'C7F', 'C7R'], 'Alcalá de Henares': ['C7F'], 'Madrid-Príncipe Pío': ['C7R', 'C10F', 'C10R'],
+  'El Escorial': ['C8R'], Cercedilla: ['C8BR'], 'Santa María de la Alameda-Peguerinos': ['C8SR'], 'Las Rosas': ['L2F'], 'Cuatro Caminos': ['L2R'],
 };
 const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400', m6000: 'Serie 6000' };
 /** Trains that exist only as a private pack are offered once it is found. */
@@ -57,7 +58,7 @@ const credits: string[] = ['Aerial photography: PNOA © Instituto Geográfico Na
 function voices(have: string[], draw: () => Promise<void>) {
   const n = have.filter(k => k.startsWith('voice/')).length, inp = h('input', { type: 'file', accept: 'audio/*', multiple: true, 'aria-label': 'Choose announcement recordings' }) as HTMLInputElement;
   inp.onchange = async () => {
-    const names = new Set(['Puertas']); for (const id of ['C10F', 'C7F', 'C8F', 'C8BF', 'L2F']) for (const s of (await getRoute(id)).stations) { names.add(s.name); names.add(`Destino ${s.name}`); } const keys = [...names].map(voiceKey).sort((a, b) => b.length - a.length), lost: string[] = [];
+    const names = new Set(['Puertas']); for (const id of ['C10F', 'C7F', 'C8F', 'C8SF', 'C8BF', 'L2F']) for (const s of (await getRoute(id)).stations) { names.add(s.name); names.add(`Destino ${s.name}`); } const keys = [...names].map(voiceKey).sort((a, b) => b.length - a.length), lost: string[] = [];
     for (const f of inp.files ?? []) { const w = voiceKey(f.name.replace(/\.[^.]+$/, '')), k = keys.find(k => k === w) ?? (w.length > 8 ? keys.filter(k => k.startsWith(w) || w.startsWith(k))[0] : undefined); if (!k) { lost.push(f.name); continue; } try { const c = new AudioContext(); await c.decodeAudioData(await f.arrayBuffer()); await c.close(); await recordings.save(k, f); } catch { lost.push(f.name); } }
     await draw(); if (lost.length) document.querySelector('dialog [role=alert]')!.textContent = `Couldn't match or read: ${lost.join(', ')}. Name each file after its station.`;
   };

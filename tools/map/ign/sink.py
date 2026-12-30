@@ -8,7 +8,7 @@ def tiles():
     Hs={}
     for f in glob.glob(D+'packs/*.json'):
         for k,t in json.load(open(f)).items(): Hs[tuple(map(int,k.split('_')))]=(U(t['h'],'<u2').reshape(65,65)[::2,::2]/20+500).astype(np.float32)
-    P=np.vstack([np.array(json.load(open(D+k+'.json'))['xyz'],float).reshape(-1,3)[::2]/100 for k in('C7F','C7R','C10F','C10R','C8F','C8R','C8BF','C8BR')]);PT=cKDTree(P[:,:2])
+    P=np.vstack([np.array(json.load(open(D+k+'.json'))['xyz'],float).reshape(-1,3)[::2]/100 for k in('C7F','C7R','C10F','C10R','C8F','C8R','C8BF','C8BR','C8SF','C8SR')]);PT=cKDTree(P[:,:2])
     for (i,j),h in Hs.items():
         gx,gy=np.meshgrid(np.arange(33)*16.+i*512,np.arange(33)*16.+j*512);d,q=PT.query(np.c_[gx.ravel(),gy.ravel()],distance_upper_bound=45);ok=d<45;z=np.full(d.shape,9e9);z[ok]=P[q[ok],2]-3
         c=h[::2,::2];w=np.zeros((33,33));w[::2,::2]=c;w[1::2,::2]=(c[1:]+c[:-1])/2;w[:,1::2]=(w[:,:-2:2]+w[:,2::2])/2;Hs[i,j]=np.minimum(np.minimum(h,w-.5),z.reshape(33,33))
@@ -28,8 +28,9 @@ def net(n):
                 if not xi.any() or not yi.any(): continue
                 gx,gy=np.meshgrid(x[xi],y[yi]);a1=((p[1,1]-p[2,1])*(gx-p[2,0])+(p[2,0]-p[1,0])*(gy-p[2,1]))/D_;b1=((p[2,1]-p[0,1])*(gx-p[2,0])+(p[0,0]-p[2,0])*(gy-p[2,1]))/D_;c1=1-a1-b1;ins=(a1>-.02)&(b1>-.02)&(c1>-.02)
                 if ins.any(): m=max(m,float((a1*z[t[0]]+b1*z[t[1]]+c1*z[t[2]]-Hs[i,j][np.ix_(yi,xi)])[ins].max()))
-        if hit: deep=max(deep,m);snk[t]=np.maximum(snk[t],min(m+1.5,63))
-    o['d']=b64(np.ceil(snk*4),'u1');json.dump(o,open(D+n,'w'),separators=(',',':'));return n,'raised',int((snk>old+.3).sum()),'most',round(float((snk-old).max()),1),'deepest',round(deep,1)
+        if hit: deep=max(deep,m);snk[t]=np.maximum(snk[t],m+1.5)
+    over=np.maximum(snk-63,0);v[:,2]-=np.ceil(over*10) # steeper than the sink can say: the corner itself comes down
+    snk=np.minimum(snk,63);o['v']=b64(v,'<u2');o['d']=b64(np.ceil(snk*4),'u1');json.dump(o,open(D+n,'w'),separators=(',',':'));return n,'raised',int((snk>old+.3).sum()),'most',round(float((snk-old).max()),1),'deepest',round(deep,1)
 def far():
     Hs=tiles();W=json.load(open(D+'world.json'));w=W['far'];H=U(w['h'],'<u2').reshape(w['ny'],w['nx']).astype(float).copy();n=0;s=w['step']
     G={}

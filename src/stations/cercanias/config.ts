@@ -68,8 +68,8 @@ const REF: Record<string, Partial<Record<string, [number, number]>>> = {
   'San Yago': { C8F: [5.6, 0], C8R: [4.5, -3.17] }, 'Las Zorreras-Navalquejigo': { C8F: [39.35, 0], C8R: [39.2, -3.45] }, 'El Escorial': { C8F: [1.4, 0], C8R: [-46.85, -5.8] },
   'Los Negrales': { C8R: [1.19, 0] }, Alpedrete: { C8R: [.97, 0] }, 'Collado Mediano': { C8R: [0, 0] }, 'Los Molinos-Guadarrama': { C8R: [-.76, 0] }, Cercedilla: { C8R: [-1.52, 0] },
 };
-/** C-8b has the same track as C-8a as far as Villalba; the stations beyond are drawn in its own frame. */
-const trunk = (r: string) => r.replace('C8B', 'C8');
+/** C-8b, and C-8a to Santa María, have the same track as C-8a as far as Villalba or El Escorial; the stations beyond are drawn in its own frame. */
+const trunk = (r: string) => r.replace(/C8[BS]/, 'C8');
 /** C-8a runs over tracks of the other lines, out of Madrid like C7F and then against C10F: the route whose frame it shares at a station. */
 export function twin(name: string, route0: string) {
   const route = trunk(route0);
