@@ -7,12 +7,12 @@ import { floor } from './floors';
  * Soto del Henares. From the press and the open map: opened in 2015 for the hospital and the new quarter of Torrejón, two platforms of 210 by 5 m with roofs of 80 m,
  * a main house on the north side and a smaller one opposite, an underpass with two lifts. The aerial photograph gives the roofs (a 4 to 84) and both houses. After Renfe's
  * photographs: ochre upright slats before white translucent sheet on a dark grey base, the name in tall pale letters, red sign over a grey door frame, dark grey roofs with
- * bare ribs and lamps across, thin blue-grey posts at the back, screens of pierced grey metal behind the platforms. Frame: C-7 towards Madrid, a ahead, d to the right.
+ * bare ribs and lamps across, thin blue-grey posts at the back, brick-red paving before the door. Frame: C-7 towards Madrid, a ahead, d to the right.
  */
 export function* soto(e: Env): Generator<void, void> {
   const w = east(e, { name: 'Soto del Henares', lines: ['C2', 'C7'], way: 'Hospital  Aparcamiento', decal: g => { g.clearRect(0, 0, 512, 400); g.fillStyle = '#f1f5f6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 66px Arial, sans-serif'; g.fillText('Soto del Henares', 256, 52, 500); } }), { b, tf, q } = e, { span, rbox, sign, G, plant } = w, H = .68;
   yield;
-  const OCHRE = rgb(0xcf9a35), GREY = rgb(0x454b50), POST = rgb(0x7f8c95), SHEET = rgb(0xb7c2c5), right = platAt(e, 4.2), left = platAt(e, -9.4);
+  const OCHRE = rgb(0xcf9a35), GREY = rgb(0x454b50), POST = rgb(0x7f8c95), SHEET = rgb(0x8d989b), right = platAt(e, 4.2), left = platAt(e, -9.4);
   floor(e, { kerb: '#cfccc4', stud: ['#d9d2bd', .4], line: ['#e0c24a', .85], pave: [150, 151, 152], size: [.4, .2], all: true });
   // roofs that rise towards the track from one row of posts near the back
   yield;
@@ -39,7 +39,7 @@ export function* soto(e: Env): Generator<void, void> {
     w.solid([65.6, 80.4], [6, 14.4]); yield* house([66, 80], [6.35, 14], 4.3, 'NSEW', [['N', 73]]); sign(['N', 5.95, H + 3.72, 77.8, 3.6, .43], V.red, .8);
     // ---- forecourt with young trees, benches, bicycles and the bus stop
     yield;
-    w.sheet('wsl', [44, 104], [-32.4, -26.2], rgb(0xc08e78), .55, { up: .08 }); w.totem(-30.8, 50.6); w.board(-28.6, 55, 'N', V.map); w.racks(-27.6, 90, q ? 8 : 5); w.bench(-29.6, 68, -1); w.bench(-29.6, 80, -1); w.bin(-27.2, 66); for (let a = 65; a < 104; a += 8) w.tree(-31.2, a, .8, rgb(0x7d9a4a)); for (const a of [54, 72, 88, 102]) w.lamp(-31.9, a, undefined, 5.6, 'arm', -1); w.shelter(-31, 97.6, -1); w.bollards([-32.2, 52], [-32.2, 64], 1.7);
+    w.sheet('wsl', [44, 104], [-32.4, -26.2], rgb(0xc08e78), .55, { up: .08 }); w.totem(-30.8, 50.6); w.board(-28.6, 55, 'N', V.map); w.racks(-27.6, 90, q ? 8 : 5); w.bench(-29.6, 68, -1); w.bench(-29.6, 80, -1); w.bin(-27.2, 66); for (const a of [46, 99]) w.tree(-31.2, a, .8, rgb(0x7d9a4a)); for (const a of [54, 72, 88, 102]) w.lamp(-31.9, a, undefined, 5.6, 'arm', -1); w.shelter(-31, 97.6, -1); w.bollards([-32.2, 52], [-32.2, 64], 1.7);
     yield;
     w.folk(-28.6, G(-28.6, 72) + .1, 72, 2); w.folk(-30, G(-30, 84) + .1, 84, 0, [-30, 60]); w.folk(-29.4, G(-29.4, 66) + .1, 66, 1);
   });
