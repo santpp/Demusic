@@ -1,41 +1,44 @@
 import { type P3, rgb } from './geo';
 import type { Env } from './furnish';
 import { P, V, east, platAt, roof } from './east';
+import { floor, guide } from './floors';
 import { rodT } from './west';
 
 /*
  * Vicálvaro. From the open map: the stepped outline of the station house on the south side, the roofs of the two islands (a -57 to 62), the high footbridge
  * with its spiral stair, which passes over the platforms without touching them, the car parks, the bus loop and the bicycle stands of Puerta de Arganda (Metro line 9).
- * Materials and colours are estimates: no photograph was at hand. Frame: C-7 towards Madrid, a ahead, d to the right.
+ * After Renfe's photographs: grey steel roofs that rise towards both edges on posts with four slanting arms, grey slabs with wide pale studs and a dark guide
+ * strip, a house of brown-grey concrete with a deep band over dark glass, its upper storey standing out at the west end, a tall slim red column. Frame: C-7 towards Madrid, a ahead, d to the right.
  */
 export function* vicalvaro(e: Env): Generator<void, void> {
   const w = east(e, { name: 'Vicálvaro', lines: ['C2', 'C7'], way: 'Metro  Puerta de Arganda  L9', shops: [['Café Café', '#3f2a20', '#f2e2c4'], ['Belivan', '#e4d3ae', '#5a3320'], ['Prensa  Libros', '#2e5a49', '#ffffff'], ['ONCE', '#1f7a43', '#ffffff']] }), { b, tf, q } = e, { span, rbox, sign, G, plant, pipe } = w, H = .68;
   yield;
-  const GREEN = rgb(0x4f7a63), CREAM = rgb(0xe9e4d6), CONC = rgb(0xc4c0b6), one = platAt(e, 3.4), two = platAt(e, 14.4);
-  // thick flat roofs on mushroom columns
+  const GREEN = rgb(0x5a5f62), CREAM = rgb(0xb5a99b), STEEL = rgb(0x8f979b), CONC = rgb(0xc4c0b6), one = platAt(e, 3.4), two = platAt(e, 14.4);
+  floor(e, { kerb: '#c9c4b8', stud: ['#dcc677', .6], pave: [150, 146, 141], size: [.6, .4], all: true }); for (const p of [one, two]) guide(e, p, 1.3);
+  // butterfly roofs of grey steel on tree-like posts
   yield;
-  for (const p of [one, two]) roof(e, p, [-57, 62], { prof: [[0, 4.5], [.1, 4.68], [.9, 4.68], [1, 4.5]], th: .24, post: 'cone', t: [.5], pitch: 8.5, paint: CREAM, edge: GREEN, edgeH: .05, topCol: rgb(0xb6b8b1), bot: 'paint', botCol: rgb(0xf1efe7), light: 'line', rib: 0 });
+  for (const p of [one, two]) roof(e, p, [-57, 62], { prof: [[0, 4.95], [.5, 4.45], [1, 4.95]], th: .1, post: 'tree', t: [.5], pitch: 8.5, paint: STEEL, edge: rgb(0xa9b0b3), edgeH: .16, topCol: rgb(0xb3b7b8), bot: 'corr', botCol: rgb(0x8b8f91), light: 'line', rib: .18, ribs: 1 });
   yield;
   yield* b.sp.rigidly(tf.a(0), function* () {
     // ---- station house: a long front along the tracks, a deeper middle and the hall on the square, with a raised lantern of glass
     const Y = 1.25, FR = GREEN, blk = { mat: 'wbk', col: CREAM, us: .5, frame: FR, roof: CREAM, low: -1.8 } as const;
     yield;
-    w.hall({ ...blk, a: [-39, 32.9], d: [20.7, 28], y: Y, h: 3.4, sides: { N: 'band', S: 'glass', E: 'wall', W: 'wall' }, over: [.35, .1, .35, .35], seed: 3, bay: 2.4 });
+    w.hall({ ...blk, a: [-39, 32.9], d: [20.7, 28], y: Y, h: 3.4, sides: { N: 'band', S: 'glass', E: 'wall', W: 'wall' }, over: [.35, .1, .35, .35], seed: 3, bay: 2.4, th: 1.1 });
     yield;
-    w.hall({ ...blk, a: [-26.2, 22.8], d: [28, 36.1], y: Y, h: 4.1, sides: { N: 'open', S: 'open', E: 'wall', W: 'wall' }, over: [0, 0, .3, .3], seed: 5 });
+    w.hall({ ...blk, a: [-26.2, 22.8], d: [28, 36.1], y: Y, h: 4.1, sides: { N: 'open', S: 'open', E: 'wall', W: 'wall' }, over: [0, 0, .3, .3], seed: 5, th: .5 });
     yield;
-    w.hall({ ...blk, a: [-20.7, 37.4], d: [36.1, 45.9], y: Y, h: 4.1, sides: { N: 'wall', S: 'glass', E: 'glass', W: 'glass' }, over: [.1, 2.6, .6, .6], seed: 8, doors: [{ dir: 'S', at: 4, w: 3.4 }, { dir: 'S', at: 12, w: 3.4 }] }); w.hall({ ...blk, a: [37.4, 42], d: [34.6, 39.4], y: Y, h: 3.2, sides: { N: 'wall', S: 'wall', E: 'wall', W: 'open' }, over: [.2, .2, .2, 0], plant: false });
+    w.hall({ ...blk, a: [-20.7, 37.4], d: [36.1, 45.9], y: Y, h: 4.1, sides: { N: 'wall', S: 'glass', E: 'glass', W: 'glass' }, over: [.1, 2.6, .6, .6], seed: 8, th: 1.3, doors: [{ dir: 'S', at: 4, w: 3.4 }, { dir: 'S', at: 12, w: 3.4 }] }); w.hall({ ...blk, a: [37.4, 42], d: [34.6, 39.4], y: Y, h: 3.2, sides: { N: 'wall', S: 'wall', E: 'wall', W: 'open' }, over: [.2, .2, .2, 0], plant: false });
     yield;
-    { const L: [number, number][] = [[29, -6], [29, 22], [44, 22], [44, -6]], y = Y + 4.55; w.prism(L, y, y + .35, 'paint', CREAM); w.glaze(L, y + .35, y + 1.95, FR, { bay: 1.75, seed: 21 }); w.prism(L, y + 1.95, y + 2.3, 'paint', CREAM, { out: 1.1, top: ['conc', rgb(0xa7aaa5), 1], bot: ['paint', rgb(0xefeee8), 1] }); }
+    { const y = Y + 5.4, O: [number, number][] = [[29.5, 17], [29.5, 36.4], [47.4, 36.4], [47.4, 17]]; w.prism(O, y, y + 1.1, 'paint', GREEN, { out: -1.3 }); w.prism(O, y + 1.1, y + 3, 'wbk', CREAM, { top: ['conc', rgb(0xa7aaa5), 1], bot: ['conc', rgb(0xb0a89c), 1] }); for (const a of [-14, 2]) rbox('conc', 40, y, a, 2.6, 1.5, 2.2, CREAM, .04); rbox('wbk', 48.6, Y - .5, 11.6, .5, 6.6, 4.4, CREAM, .03); for (const a of [10.5, 12.7]) { w.face('win', 'S', 48.88, Y + 1.5, a, 1.8, 2.9, { col: rgb(0x20262a) }); w.add('paint', rodT, 48.83, Y + 2.95, a, { sc: [.05, .9, .9], col: rgb(0x20262a) }); } }
     yield;
-    for (let a = -19; a < 37; a += 6.9) w.add('paint', rodT, 48.1, Y - .4, a, { sc: [.1, 4.5, .1], col: P.white }); sign(['S', 48.55, Y + 4.36, 8, 11.6, .5], V.red, .95); sign(['N', 20.28, Y + 3.62, -3, 9.6, .5], V.name, .75); sign(['E', 24.6, Y + 3.62, 33.3, 6, .5], V.name, .6); sign(['W', 24.6, Y + 3.62, -39.4, 6, .5], V.name, .6);
+    for (let a = -19; a < 37; a += 6.9) w.add('paint', rodT, 48.1, Y - .4, a, { sc: [.1, 4.5, .1], col: P.white }); sign(['S', 48.55, Y + 4.72, 4.6, 6.6, .79], V.red, .95); sign(['S', 48.57, Y + 4.7, -10, 1.9, 1.25], V.metro, 1); sign(['N', 20.28, Y + 3.62, -3, 9.6, .5], V.name, .75); sign(['E', 24.6, Y + 3.62, 33.3, 6, .5], V.name, .6); sign(['W', 24.6, Y + 3.62, -39.4, 6, .5], V.name, .6);
     yield;
-    for (const [i, a] of [[0, -9.4], [1, 28.6], [2, -16.4], [3, 20]] as const) w.shop('S', 45.95, a, i > 1 ? 4.6 : 6.4, Y, i, [rgb(0x7a3b2a), rgb(0xc9a25a), rgb(0x2e5a49), rgb(0x1f7a43)][i]);
+    for (const [i, a] of [[0, -9.4], [1, 28.6], [2, -16.4], [3, 20]] as const) w.shop('S', 45.95, a, i > 1 ? 4.6 : 6.4, Y, i, rgb(0x45484a));
     yield;
     for (const [d, a] of [[24.5, -39.03], [24.5, 32.93]] as const) { const D = a < 0 ? 'W' : 'E'; for (const x of [-2, 2]) w.face('win', D, d + x, Y + 1.9, a, 1.5, 1.5, { col: rgb(0x34424a) }); }
     // ---- square: paving, trees, bus stop, bicycle stands, totem and taxi sign
     yield;
-    w.sheet('wsl', [-24, 56], [45.9, 49.4], rgb(0xcdc6b6), .55, { up: .07 }); w.kerb([49.4, -4], [49.4, 40], (d, a) => G(d, a) + .02); w.totem(48.8, -22.4); w.racks(47.6, -3.4, q ? 8 : 5); w.shelter(48.7, 19, 1); w.board(48.9, 27, 'S', V.map); w.board(49.1, 33, 'E', V.taxi, 1.1, .5); for (const a of [-12, 14, 40, 47]) w.bin(48.8, a); for (const a of [40, 47, 54]) w.tree(47.8, a, .9); w.bench(47, 43.5, 1); w.bench(47, 50.5, 1); for (const a of [-20, 36, 52]) w.lamp(49, a, undefined, 5.4);
+    w.sheet('wsl', [-24, 56], [45.9, 49.4], rgb(0xcdc6b6), .55, { up: .07 }); w.kerb([49.4, -4], [49.4, 40], (d, a) => G(d, a) + .02); w.totem(50.4, 25.4, undefined, 13); w.racks(47.6, -3.4, q ? 8 : 5); w.shelter(48.7, 19, 1); w.board(48.9, 27, 'S', V.map); w.board(49.1, 33, 'E', V.taxi, 1.1, .5); for (const a of [-12, 14, 40, 47]) w.bin(48.8, a); for (const a of [40, 47, 54]) w.tree(47.8, a, .9); w.bench(47, 43.5, 1); w.bench(47, 50.5, 1); for (const a of [-20, 36, 52]) w.lamp(49, a, undefined, 5.4);
     yield;
     w.sheet('wsl', [-46, -40], [21.4, 30], rgb(0xcdc6b6), .55, { up: .07 }); { const d = 52.2, a = -17; rbox('conc', d, G(d, a) - .3, a, .9, .45, .9, P.pale, .03); rbox('paint', d, G(d, a), a, .22, 4.6, .22, P.dark, .03); for (const s of ['S', 'N'] as const) sign([s, d + (s === 'S' ? .16 : -.16), G(d, a) + 4.4, a, 1.7, 1.12], V.metro, 1, P.dark, .1); }
     // ---- high footbridge of concrete with a spiral stair at the south end

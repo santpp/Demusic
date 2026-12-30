@@ -1,42 +1,57 @@
 import { type RGB, rgb, rng } from './geo';
-import { C, K } from './kit';
+import { K } from './kit';
 import { U } from './signs';
 import type { Env } from './furnish';
-import { type Front, nw } from './noroeste';
+import { floor } from './floors';
+import { platAt, roof } from './east';
+import { rodT } from './west';
+import { type Front, type Hole, nw } from './noroeste';
 
 /*
- * Mirasierra-Paco de Lucía, opened in February 2018 above the underground station (written source). Two side platforms in a cutting; the building
- * lies across the tracks at the west end, on the outline of the open map, with a park and a street on its low northern side and a higher street
- * in the south. Its glass, fins, doors, base, both forecourts and all heights are estimated. Reference frame: C-7 towards Madrid.
+ * Mirasierra-Paco de Lucía, opened in February 2018 beside the underground station. Outlines from the aerial photograph: roofs of 84 m over both platforms (a -104 to -20),
+ * a house on each side with the open tracks between them, the larger one in the north with a paved roof, a skylight and a hipped glass porch towards the square,
+ * a court in the south joined to the path by steps. From two small press photographs: dark grey steel, posts leaning apart in pairs, ribbed grey walls below a smooth band,
+ * two red marks at the corner. Heights, doors and the inside of the houses are estimated. Reference frame: C-7 towards Madrid.
  */
-const STEEL = rgb(0x4a5157), ALU = rgb(0xc3c8c9), CONC = rgb(0xcac8c1), GREY = rgb(0x9aa1a4), WHITE = rgb(0xeceeec), PAVE = rgb(0xd0ccc2), LEAF = rgb(0x74914a), OLIVE = rgb(0x8c9150), PINE = rgb(0x5d7440);
+const H = .68, ANTH = rgb(0x3b4044), BAND = rgb(0x4a4f53), RIB = rgb(0x7f878b), ROOF = rgb(0x5a646b), PALE = rgb(0xd5d2ca), CONC = rgb(0xc4c1b8), GRAVEL = rgb(0xb9a68c), GREY = rgb(0x9aa1a4), PAVE = rgb(0xcdc8bd), LEAF = rgb(0x74914a), OLIVE = rgb(0x8c9150), PINE = rgb(0x5d7440);
 
 export function* mirasierra(e: Env): Generator<void, void> {
-  const { b, tf, q } = e, r = rng(37), [a0, a1] = tf.ra([-124, -19]);
-  // panel walls behind both platforms as far as the roofs reach
+  const { b, tf, q } = e, r = rng(37), w = nw(e, []), { F, front, poly, sheet, cutq, glaze, G, plant, rail, folk, lamp, totem, bench, pit, add } = w;
   yield;
-  for (const p of e.plats) { if (p.island) continue; const f = p.f, W = (a: number) => (f < 0 ? p.R(a) + .02 : p.L(a) - .02), x0 = Math.max(a0, p.a0), x1 = Math.min(a1, p.a1), sw = (m: string, y0: number, y1: number, col: RGB, o = 0) => b.sweep(m, a => { const d = W(a) + f * o; return f < 0 ? [[d, y0], [d, y1]] : [[d, y1], [d, y0]]; }, x0, x1, { col, wall: true, vs: .42 });
-    b.addLamp({ d: p.line(0), y: 4.4, a0: x0, a1: x1, i: 1.2 }); sw('panel', p.h, 3.9, rgb(0xe4e5e2)); sw('paint', 3.0, 3.18, C.blue, .02); b.sweep('conc', a => { const d = W(a); return f < 0 ? [[d - .08, 3.9], [d - .08, 4.05], [d + .3, 4.05], [d + .3, -1]] : [[d - .3, -1], [d - .3, 4.05], [d + .08, 4.05], [d + .08, 3.9]]; }, x0, x1, { col: rgb(0xb8b4aa), vs: .25 }); e.solid.push({ a0: x0, a1: x1, d0: W(0) - .5, d1: W(0) + .5 }); }
+  floor(e, { kerb: '#cbc8c0', stud: ['#d6cfbc', .4], line: ['#dfc04a', .85], pave: [168, 166, 161], size: [.6, .3], all: true });
+  for (const p of [platAt(e, 4.4, -60), platAt(e, -7.4, -60)]) roof(e, p, [-104, -20], { prof: [[0, 4.75], [1, 4.45]], th: .1, post: 'lean', t: [p?.island ? .5 : .7], pitch: 9.3, paint: ANTH, edge: ANTH, edgeH: .22, topCol: rgb(0xdfe2e1), bot: 'corr', botCol: rgb(0x9a9ea0), light: 'line', rib: .26, ribs: 2 });
+  // low wall with a dark railing behind both platforms: the cutting is seen over it
   yield;
-  const w = nw(e, []), { F, front, prism, sheet, cutq, glaze, G, pipe, add, plant, hedge, rail, folk, lamp, totem, bench, pit } = w, Y = 6.8, T = 12.2;
+  for (const p of e.plats) { if (p.island) continue; const f = p.f, W = (a: number) => (f < 0 ? p.R(a) + .12 : p.L(a) - .12); for (const [a0, a1] of [[p.a0, tf.ra([-113, -83])[0]], [tf.ra([-113, -83])[1], p.a1]]) { if (a1 - a0 < 1) continue; b.sweep('conc', a => { const d = W(a); return [[d - .1, -1], [d - .1, 1.45], [d + .1, 1.45], [d + .1, -1]]; }, a0, a1, { col: CONC, vs: .3 }); for (const y of [1.9, 2.35]) b.tube('paint', a => W(a), y, a0, a1, .025, { col: ANTH }); const n = Math.max(1, Math.round((a1 - a0) / 2)); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; b.box('paint', W(a), 1.45, a, .05, .92, .05, { col: ANTH }); } } }
   yield;
-  yield* b.sp.rigidly(tf.a(-104), function* () {
-    // ---- upright fins before the glass and a dark edge above and below
-    const N = -28.5, S = 19.1, sides: Front[] = [front([S, -124], [S, -84]), front([S, -84], [N, -84]), front([N, -84], [N, -124]), front([N, -124], [S, -124])];
+  yield* b.sp.rigidly(tf.a(-98), function* () {
+    /** Walls along an outline: ribbed sheet, smooth band, base down to the ground, flat roof. */
+    const block = (Q: [number, number][], top: number, roofC: RGB, cap: number, face: (f: Front, i: number) => { base: number; holes?: Hole[]; rib?: number } | null) => { poly('conc', Q.map(([d, a]) => [d, top, a] as [number, number, number]), roofC, .25); return Q.map((p, i) => { const f = front(p, Q[(i + 1) % Q.length]); f.box('paint', -.05, f.L + .05, top - 1.1, top + cap, -.2, .07, BAND); const k = face(f, i); if (k) { f.wall('corr', k.rib ?? H - .1, top - 1.1, RIB, .8, k.holes ?? [], { frame: ANTH, sill: null }); f.wall('conc', k.base, k.rib ?? H - .1, CONC, .3); } return f; }); };
+    // ---- south house along the platform; its court is reached from the path by steps
     yield;
-    for (const [i, f] of sides.entries()) { f.box('paint', -.3, f.L + .3, Y - .42, Y - .02, 0, .38, STEEL, { r: .02 }); f.box('paint', -.3, f.L + .3, T - .5, T + .1, 0, .38, STEEL, { r: .02 }); const p = q > 1 ? 1.2 : q ? 2.4 : 4.8, n = Math.round(f.L / p); for (let k = 0; k <= n; k++) { const u = f.L * k / n; if (i === 0 && Math.abs(u - 21) < 5) continue; f.box('paint', u - .035, u + .035, Y, T - .5, .1, .36, ALU); } }
-    // ---- south: the street is nearly level with the floor; base, doors, forecourt
+    block([[18.7, -113], [18.7, -83], [7.7, -83], [7.7, -113]], 5.25, ROOF, .2, (f, i) => ({ base: -1.5, holes: i === 2 ? [7, 15, 23].map((u, k) => ({ u, w: k === 1 ? 4.6 : 3.2, y0: H, y1: 3.4, k: 'shop' as const, n: 4 })) : i === 1 || i === 3 ? [{ u: f.L / 2, w: 4.4, y0: H, y1: 3.4, k: 'shop' as const, n: 4 }] : [{ u: 6, w: 5, y0: 2.2, y1: 3.8 }, { u: 23, w: 5, y0: 2.2, y1: 3.8 }] }));
+    e.solid.push(...[[7.6, 18.8], [-20, -9.2]].map(d => { const A = tf.ra([-113, -83]), D = tf.rd(d as [number, number]); return { a0: A[0], a1: A[1], d0: D[0], d1: D[1], at: tf.a(-98) }; }));
     yield;
-    { const f = sides[0], u = 21; f.box('conc', 0, f.L, 2.4, Y - .4, -1.2, .1, CONC, { us: .3 }); sides[1].box('conc', 0, 9, -.5, Y - .4, -.6, .1, CONC, { us: .3 }); sides[3].box('conc', sides[3].L - 9, sides[3].L, -1, Y - .4, -.6, .1, CONC, { us: .3 }); f.box('paint', u - 4.6, u + 4.6, Y + 2.9, Y + 3.12, 0, 3, STEEL, { r: .03 }); for (const x of [u - 4.3, u + 4.3]) f.box('paint', x - .07, x + .07, Y - .1, Y + 2.9, 2.7, 2.84, STEEL); for (const x of [u - 2.4, u, u + 2.4]) { f.box('paint', x - 1, x + 1, Y + 2.84, Y + 2.9, 1.4, 1.55, [1, 1, .97], { lit: 2.4 }); f.box('paint', x - 1.15, x + 1.15, Y + 2.3, Y + 2.42, .02, .12, STEEL); for (const z of [-1.1, 0, 1.1]) f.box('paint', x + z - .04, x + z + .04, Y, Y + 2.4, .02, .12, STEEL); }
-      const y = (d: number, a: number) => { const g = G(d, a), t = Math.max(0, Math.min(1, (27.4 - d) / 6)); return g + (Y - g) * t + .02; }; sheet('wsl', -122, -80, () => 19.15, () => 27.6, y, PAVE, .8, 1.5, 1.5); cutq(-121.7, -80.3, () => 19.3, () => 27.2); for (const [a, k] of [[-122, 1], [-80, 0]] as const) { const D = [19.2, 23.4, 27.6]; for (let i = 0; i < 2; i++) { const p = D[i], z = D[i + 1]; w.wall('conc', k ? [z, a] : [p, a], k ? [p, a] : [z, a], 2, k ? [y(z, a) + .1, y(p, a) + .1] : [y(p, a) + .1, y(z, a) + .1], CONC, .3); if (q) rail([[p, y(p, a) + .1, a], [z, y(z, a) + .1, a]], 1, F ? [.15, .6, 1] : [.5, 1], 1.6, GREY, .02); } }
-      totem(24.8, y(24.8, -95), -95, 'S'); for (const a of [-116, -86]) lamp(25.6, y(25.6, a), a, 6.4, [-Math.PI / 2], GREY); for (const [d, a] of [[25.6, -119], [25.8, -109.5], [25.8, -90.6], [25.6, -82.6]] as const) pit(d, y(d, a), a, r() < .5 ? LEAF : OLIVE, .9); for (const a of [-112.8, -87.6]) bench(24, y(24, a), a, Math.PI / 2, 'granite'); add('paint', K.bin, 21, y(21, -97), -97, {}); if (q) for (let i = 0; i < 6; i++) { const a = -119 + i * .8; pipe([[21, y(21, a), a], [21, y(21, a) + .78, a], [21.8, y(21.8, a) + .78, a], [21.8, y(21.8, a), a]], .024, GREY, 8); }
-      if (q) for (const [d, a, h, to] of [[22, -103, 1.5, [26.4, -112]], [23.4, -99.4, -.6], [24.2, -100.2, 2.2], [21.2, -106, 1.6]] as [number, number, number, [number, number]?][]) folk(d, y(d, a) + .01, a, h, to); }
-    // ---- north: a lower hall on the level of the park, with the way up inside
+    { const n = 22, y1 = 4.55, at = (i: number) => 13 + i * .33; w.span('wsl', [7.6, 13.1], [H - .4, H], [-82.9, -73.6], PAVE, { us: .5 }); for (let i = 0; i < n; i++) w.span('wsl', [at(i), 20.4], [H + (y1 - H) * i / n - .3, H + (y1 - H) * (i + 1) / n], [-82.9, -73.6], PAVE, { us: .5, skip: 'd' }); w.span('conc', [7.6, 20.6], [-1.4, y1 + .5], [-73.6, -73.2], CONC, { us: .3 }); if (q) for (const a of [-82.6, -78.3, -73.9]) rail([[13, H, a], [at(n), y1, a]], 1, F ? [.6, 1] : [1], 1.6, ANTH, .022); cutq(-82.8, -73.3, () => 7.8, () => 20.4);
+      const y = (d: number, a: number) => { const g = G(d, a) + .05, t = Math.max(0, Math.min(1, (22.6 - d) / 2)) * (a > -83.5 && a < -73 ? 1 : 0); return g + (y1 - g) * t; }; sheet('wsl', -117, -73, () => 18.9, () => 23.2, y, PAVE, .5, 2, 1.5); cutq(-116.7, -73.4, () => 19.1, () => 22.9); totem(21.6, y(21.6, -84.6), -84.6, 'S'); for (const a of [-112, -92]) lamp(22.6, y(22.6, a), a, 5.6, [-Math.PI / 2], GREY); bench(9.4, H, -75.2, Math.PI, 'granite'); add('paint', K.bin, 9.2, H, -81.6, {}); if (q) { folk(10.4, H, -79, 1.4); folk(12, H, -76.6, 0, [9.6, -82]); folk(21, y(21, -90) + .01, -90, 0, [21.4, -112]); } }
+    // terrace above the street that passes under the line
+    cutq(-123.8, -83.2, a => a < -113 ? 5.2 : 7.8, () => 18.6); cutq(-123.8, -83.2, a => a < -92.8 ? -27.8 : -19.8, a => a < -113 ? -8.4 : -9.6);
+    { w.span('conc', [5, 18.9], [-6.6, H + .35], [-124, -113.1], CONC, { us: .3 }); w.span('wsl', [5.3, 18.6], [H + .3, H + .37], [-123.7, -113.1], PAVE, { us: .5 }); w.span('corr', [11, 17.4], [H + .35, H + 2.7], [-122.4, -120.2], rgb(0x7a3a34), { us: 1 }); if (q) rail([[5.2, H + .37, -113.4], [5.2, H + .37, -123.8], [18.7, H + .37, -123.8]], 1, F ? [.15, .6, 1] : [.5, 1], 1.7, ANTH, .022); }
+    // ---- north house: a wing along the platform and a paved hall that reaches the street far below
     yield;
-    { const g = Math.min(G(-29, -92), G(-29, -112)) + .15, X = prism([[-15, -112], [-15, -91], [-28.1, -91], [-28.1, -112]], Y - .42, .02, STEEL); X.forEach((f, i) => { if (!i) { f.wall('conc', -1.4, Y - .42, CONC, .3); return; } f.wall('conc', -1.4, g + .3, CONC, .3); if (i !== 2) { f.wall('panel', g + .3, Y - .42, rgb(0xe0e1de), .42); f.box('paint', 0, f.L, 4.9, 5.05, -.02, .04, C.blue); return; } glaze(f, 0, f.L, g + .3, Y - .42, { rails: [g + 2.5], room: g, col: STEEL, pitch: 1.5 }); const u = f.L / 2; f.box('paint', u - 3.2, u + 3.2, g + 2.7, g + 2.9, 0, 2.2, STEEL, { r: .03 }); f.box('paint', u - 1.8, u + 1.8, g + 3.05, g + 4.02, .08, .22, WHITE, { r: .03 }); f.sign(U.facade, u, g + 3.1, 3.3, .876, .226, .95, 'sign'); for (const x of [u - 1.5, u + 1.5]) f.box('paint', x - .7, x + .7, g + 2.63, g + 2.7, 1, 1.14, [1, 1, .97], { lit: 2.4 }); });
-      const y = (d: number, a: number) => { const G0 = G(d, a), t = Math.max(0, Math.min(1, (d + 37) / 5)) * Math.max(0, Math.min(1, (a + 116) / 3, (-87 - a) / 3)); return G0 + (g - G0) * t + .02; }; sheet('wsl', -116, -87, () => -37, () => -28.05, y, PAVE, .8, 1.5, 1.5); cutq(-115.7, -87.3, () => -36.6, () => -28.2); totem(-32, y(-32, -95), -95, 'S', 4); lamp(-34.6, y(-34.6, -106), -106, 6, [Math.PI / 2], GREY); bench(-33.6, y(-33.6, -109.6), -109.6, -Math.PI / 2, 'granite'); add('paint', K.bin, -30, y(-30, -98), -98, {}); for (const [d, a] of [[-34.8, -112.6], [-34.8, -90.4]] as const) pit(d, y(d, a), a, LEAF, .85); if (q) { folk(-31.4, y(-31.4, -102), -102, -1.5, [-35, -92]); folk(-32.6, y(-32.6, -104), -104, 1.2); } }
+    block([[-9.4, -113], [-9.4, -83], [-20, -83], [-20, -113]], 5.25, ROOF, .2, (f, i) => i === 3 ? null : ({ base: -1.5, holes: i === 0 ? [7, 15, 23].map((u, k) => ({ u, w: k === 1 ? 4.6 : 3.2, y0: H, y1: 3.4, k: 'shop' as const, n: 4 })) : [{ u: f.L / 2, w: 3.6, y0: H + 1.2, y1: 3.8 }] }));
+    yield;
+    { const X = block([[-8.2, -124], [-8.2, -113.05], [-20.05, -113.05], [-20.05, -93], [-28, -93], [-28, -124]], 4.85, GRAVEL, .35, (f, i) => { const m = i === 5; return i === 1 || i === 2 ? null : { base: -6.9, rib: m ? -1.4 : H - .1, holes: m ? [{ u: f.L * .3, w: 5, y0: 1.2, y1: 3.4 }, { u: f.L * .72, w: 5, y0: 1.2, y1: 3.4 }] : f.L > 25 ? [{ u: 11, w: 6, y0: H, y1: 3.4, k: 'shop' as const, n: 5 }] : [] }; });
+      const t = X[0]; for (const u of [t.L - 1.4, t.L - 2.9]) { const c = t.at(u, 4.32, .1); w.face('sign', 'S', c[0], c[1], c[2], 1.2, 1.2, { uv: U.mark, lit: .9 }); }
+      w.span('paint', [-26.6, -20.6], [4.8, 5.45], [-112.6, -107.4], rgb(0xe6e7e4)); w.span('paint', [-26.3, -20.9], [5.44, 5.5], [-112.3, -107.7], rgb(0x55656d)); for (let i = 1; i < 4; i++) { w.box('paint', -23.6, 5.46, -112.3 + i * 1.15, 5.4, .08, .12, rgb(0xe6e7e4)); w.box('paint', -26.3 + i * 1.35, 5.46, -110, .12, .08, 4.6, rgb(0xe6e7e4)); } }
+    // ---- glass porch with a hipped roof of pale sheet towards the square
+    yield;
+    { const P0: [number, number][] = [[-28.1, -113], [-28.1, -92.6], [-37.4, -92.6], [-37.4, -113]], T = 4.3, g = Math.max(H, G(-39, -102) + .1); P0.map((p, i) => front(p, P0[(i + 1) % 4])).forEach((f, i) => { if (!i) return; f.wall('conc', -1.2, g, CONC, .3); glaze(f, 0, f.L, g, T, { rails: [g + 2.4], room: g, col: ANTH, pitch: 1.7 }); });
+      const o = .7, d0 = -37.4 - o, d1 = -28.1, a0 = -113 - o, a1 = -92.6 + o, R = T + 1.35, m = (d0 + d1) / 2, C = rgb(0xc9d0d2), Q = [[d1, T, a0], [d1, T, a1], [d0, T, a1], [d0, T, a0]] as [number, number, number][], A: [number, number, number] = [m, R, a0 + 5], B: [number, number, number] = [m, R, a1 - 5]; for (const p of [[Q[0], Q[1], B, A], [Q[1], Q[2], B], [Q[2], Q[3], A, B], [Q[3], Q[0], A]]) poly('corr', p, C, .5); poly('panel', [...Q].reverse(), PALE, .4); for (const [p, z] of [[Q[0], Q[1]], [Q[1], Q[2]], [Q[2], Q[3]], [Q[3], Q[0]]]) w.beam('paint', p, z, .14, .3, ANTH);
+      const y = (d: number, a: number) => { const G0 = G(d, a) + .03, t = Math.max(0, Math.min(1, (d + 44) / 5)); return G0 + (g - G0) * t; }; sheet('wsl', -124, -88, () => -44, () => -36.9, y, PAVE, .5, 2, 1.5); cutq(-123.6, -88.4, () => -43.6, () => -37.1); totem(-41.6, y(-41.6, -90.4), -90.4, 'S'); lamp(-42.4, y(-42.4, -117), -117, 5.6, [Math.PI / 2], GREY); bench(-41.4, y(-41.4, -108), -108, -Math.PI / 2, 'granite'); add('paint', K.bin, -39.4, y(-39.4, -112), -112, {}); if (q) { folk(-39.6, y(-39.6, -101) + .01, -101, -1.5, [-42, -92]); folk(-40.6, y(-40.6, -105) + .01, -105, 1.2); } for (const a of [-120, -96]) pit(-42.6, y(-42.6, a), a, LEAF, .85); }
   });
-  // ---- banks: shrubs behind the walls, a hedge along the southern top
+  // ---- banks of the cutting: dry shrubs, a few trees at the top
   yield;
-  b.sp.rigid(tf.a(0), () => { for (let i = 0; i < (q ? 44 : 14); i++) { const a = -78 + r() * 176, s = i % 2, d = s ? 11.6 + r() * 5 : -14 - r() * 5; plant('bush', d, G(d, a) - .1, a, [OLIVE, PINE, LEAF][i % 3], .7 + r() * .7); } for (const [d, a] of [[16.8, -70], [17.4, -46], [17, -20], [17.4, 8], [17.2, 34], [-19.6, 26], [-20, 50], [-19.6, 78]] as const) plant('tree', d, G(d, a) - .1, a, r() < .5 ? LEAF : OLIVE, .9 + r() * .2); if (q) hedge([19.6, -78], [19.6, 40], (d, a) => G(d, a), 1, .9, PINE); });
+  b.sp.rigid(tf.a(0), () => { for (let i = 0; i < (q ? 46 : 14); i++) { const a = -70 + r() * 168, s = i % 2, d = s ? 11.6 + r() * 5 : -14 - r() * 5; plant('bush', d, G(d, a) - .1, a, [OLIVE, PINE, LEAF][i % 3], .6 + r() * .6); } for (const [d, a] of [[17.4, -46], [17, -20], [17.4, 8], [17.2, 34], [-19.6, 26], [-20, 50], [-19.6, 78], [-17, -78], [-22, -84], [-24, -88]] as const) plant('tree', d, G(d, a) - .1, a, r() < .5 ? LEAF : OLIVE, .8 + r() * .2); });
+  void rodT;
 }
