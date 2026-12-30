@@ -28,7 +28,7 @@ const AT = {
   brake: { t: [[0, 11.15], [1.2, 10.05], [3.46, 6.4], [5.3, 1.4], [6, .75], [30, .75]] as [number, number][], f: [[0, 1000], [1.4, 957], [6.4, 897], [10.05, 828], [11.2, 300]] as [number, number][] },
 };
 const HOP = .055, LEN = HOP * 2, WIN = Float32Array.from({ length: 65 }, (_, i) => .5 - .5 * Math.cos(i / 64 * 2 * Math.PI));
-/** A recording of the real train read at the speed of this one: short overlapping pieces, taken from where that train ran as fast. It is the machine's own voice, but it goes wherever the driver goes. */
+/** The inverter's voice out of a recording of the real train (tools/sound/voice.py leaves the cab and the hiss behind), read at the speed of this one: short overlapping pieces, taken from where that train ran as fast. It is the machine's own voice, but it goes wherever the driver goes. */
 class Reel {
   private next = 0; private pos = -1; private g: GainNode; private d: Float32Array; private r: number;
   constructor(private ctx: BaseAudioContext, dest: AudioNode, private b: AudioBuffer, private at: { t: [number, number][]; f: [number, number][] }) { this.g = ctx.createGain(); this.g.gain.value = 0; this.g.connect(dest); this.d = b.getChannelData(0); this.r = b.sampleRate; }
@@ -52,14 +52,19 @@ class Reel {
 
 interface Voice { o: OscillatorNode; g: GainNode; /** Slow wandering of its level: the sound reaches the ear by many ways. */ w: number }
 export class Inverter {
-  private part: Voice[] = []; private twin: Voice[] = []; private step: Voice[] = []; /** How hard the motors work, as heard: quick to come, slow to go. */ load = 0; private owed = 0; private mix = 0; private reel: { pull: Reel; brake: Reel } | null = null; private sync = false; private out: GainNode; private tone: BiquadFilterNode; private grit: GainNode; private gritF: BiquadFilterNode; private body: GainNode; private bodyF: BiquadFilterNode; private hiss: GainNode; private nodes: AudioScheduledSourceNode[] = [];
+  private part: Voice[] = []; private twin: Voice[] = []; private step: Voice[] = []; /** How hard the motors work, as heard: quick to come, slow to go. */ load = 0; private owed = 0; private mix = 0; private reel: { pull: Reel; brake: Reel } | null = null; private sync = false; private out: GainNode; private tone: BiquadFilterNode; private grit: GainNode; private gritF: BiquadFilterNode; private body: GainNode; private bodyF: BiquadFilterNode; private hiss: GainNode; private beat: OscillatorNode; private beatG: GainNode; private roar: { f: BiquadFilterNode; g: GainNode }[] = []; private cog: Voice; private cogF: BiquadFilterNode; private wob = 0; private nodes: AudioScheduledSourceNode[] = [];
   constructor(ctx: BaseAudioContext, dest: AudioNode, noise: AudioBuffer) {
     this.out = ctx.createGain(); this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 7000; this.tone.Q.value = .3; this.tone.connect(this.out).connect(dest);
     const v = (): Voice => { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(this.tone); o.start(); this.nodes.push(o); return { o, g, w: 0 }; };
     this.part = PART.map(v); this.twin = [0, 2, 6].map(v); this.step = STEP.map(v);
+    // steel: the pull of the motors is never even, so everything they sound beats with their turning
+    this.beat = ctx.createOscillator(); this.beat.type = 'triangle'; this.beatG = ctx.createGain(); this.beatG.gain.value = 0; this.beat.connect(this.beatG).connect(this.out.gain); this.beat.start(); this.nodes.push(this.beat);
+    // the teeth of the gears, rough rather than pure
+    { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; g.gain.value = 0; this.cogF = ctx.createBiquadFilter(); this.cogF.type = 'bandpass'; this.cogF.Q.value = .9; o.connect(this.cogF).connect(g).connect(this.tone); o.start(); this.nodes.push(o); this.cog = { o, g, w: 0 }; }
     // the magnetic rush under the tones
     const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; this.gritF = ctx.createBiquadFilter(); this.gritF.type = 'bandpass'; this.gritF.Q.value = 1.1; this.grit = ctx.createGain(); this.grit.gain.value = 0; s.connect(this.gritF).connect(this.grit).connect(this.tone);
     // the motors' own body, below 450 Hz the loudest part of the recording, and the cooling air above
+    for (let i = 0; i < 4; i++) { const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 16; g.gain.value = 0; s.connect(f).connect(g).connect(this.tone); this.roar.push({ f, g }); }
     this.bodyF = ctx.createBiquadFilter(); this.bodyF.type = 'bandpass'; this.bodyF.Q.value = .8; this.body = ctx.createGain(); this.body.gain.value = 0; s.connect(this.bodyF).connect(this.body).connect(this.tone);
     const h = ctx.createBiquadFilter(); h.type = 'bandpass'; h.frequency.value = 2900; h.Q.value = .45; this.hiss = ctx.createGain(); this.hiss.gain.value = 0; s.connect(h).connect(this.hiss).connect(this.tone); s.start(); this.nodes.push(s);
   }
@@ -69,15 +74,19 @@ export class Inverter {
   tick(now: number, dt: number, o: { v: number; effort: number; live: boolean; level: number; cut: number; dop: number }) {
     /* thirty times a second is plenty for the ear and light on a tablet */ if ((this.owed += dt) < .028) return; dt = this.owed; this.owed = 0;
     const e = Math.abs(o.effort), v = o.v, run = o.live && e > .03 && (o.effort > 0 || v > .12); const goal = run ? e : 0; this.load += (goal - this.load) * Math.min(1, dt * (goal > this.load ? 11 : v < .12 ? 5 : 3.2)); if (e > .03) this.mix += ((o.effort < 0 ? 1 : 0) - this.mix) * Math.min(1, dt * 6);
-    if (this.sync ? v < 9.8 : v > 10.2) this.sync = !this.sync; const f0 = pulse(v) * o.dop, load = Math.min(1, this.load), loud = load < .004 ? 0 : Math.pow(load, .55) * o.level * (this.reel ? .85 : 1.25), real = !!this.reel, A = loud * (real ? .22 : 1), T = .02;
+    if (this.sync ? v < 9.8 : v > 10.2) this.sync = !this.sync; const f0 = pulse(v) * o.dop, load = Math.min(1, this.load), loud = load < .004 ? 0 : Math.pow(load, .55) * o.level * (this.reel ? 1.35 : 1.25), real = !!this.reel, A = loud * (real ? .42 : 1), N = loud * (real ? .8 : 1), T = .02;
     const put = (x: Voice, f: number, a: number) => { x.w += (Math.random() * 2 - 1) * Math.sqrt(dt) * 2.6 - x.w * Math.min(1, dt * 5); x.o.frequency.setTargetAtTime(f * (1 + x.w * .0011), now, T); x.g.gain.setTargetAtTime(a * Math.exp(x.w * .42), now, T); };
-    if (this.reel) { const far = Math.max(0, Math.min(1, (13 - v) / 4)); this.reel.pull.tick(now, v, o.dop, loud * (1 - this.mix) * far * (1 - .3 * Math.max(0, Math.min(1, (v - 4) / 4)))); this.reel.brake.tick(now, v, o.dop, loud * this.mix * Math.max(0, Math.min(1, (11 - v) / 5)) * (v < 2.2 ? 1.25 : 1)); }
+    if (this.reel) { const far = Math.max(0, Math.min(1, (13 - v) / 4)); this.reel.pull.tick(now, v, o.dop, loud * (1 - this.mix) * far * (1 - .3 * Math.max(0, Math.min(1, (v - 4) / 4)))); this.reel.brake.tick(now, v, o.dop, loud * this.mix * Math.max(0, Math.min(1, (11 - v) / 5)) * (v < 2.2 ? 1.5 : 1)); }
+    this.wob += (Math.random() * 2 - 1) * Math.sqrt(dt) * 2 - this.wob * Math.min(1, dt * 3); this.beat.frequency.setTargetAtTime(Math.max(5, Math.min(46, 7 + v * 3.8)) * (1 + this.wob * .05), now, .05); this.beatG.gain.setTargetAtTime(Math.min(.34, (.13 + .13 * this.mix + this.wob * .05) * (v < 3 ? 1.3 : 1)), now, .05);
+    this.cog.o.frequency.setTargetAtTime(Math.max(20, 43 * v * o.dop), now, T); this.cogF.frequency.setTargetAtTime(Math.max(60, 95 * v), now, .05); this.cog.g.gain.setTargetAtTime(N * .011 * Math.min(1, v / 5) * Math.exp(this.wob * .5), now, .05);
+    // the last metres of the brake: air and iron rasping round the pulses
+    const last = this.mix * Math.max(0, Math.min(1, (3.6 - v) / 1.6)) * Math.min(1, v / .35); [3, 4, 4.5, 5].forEach((q, i) => { this.roar[i].f.frequency.setTargetAtTime(f0 * q, now, T); this.roar[i].g.gain.setTargetAtTime(N * last * [.09, .1, .06, .08][i] * Math.exp(this.wob * .4), now, .04); });
     // light running leaves the high multiples weak
     this.part.forEach((x, i) => { const n = PART[i], a = this.sync ? 0 : (gain(PULL, v, i) * (1 - this.mix) + gain(BRAKE, v, i) * this.mix) * Math.pow(load, n * .3); put(x, f0 * n, a * A); });
     this.twin.forEach((x, j) => { const i = [0, 2, 6][j], a = this.sync ? 0 : gain(PULL, v, i) * .5; put(x, f0 * PART[i] * (1.0035 + .0011 * j), a * A); }); // the second motor bogie, a hair off
     const far = Math.max(0, 1 - Math.max(0, v - 12) / 14); this.step.forEach((x, i) => put(x, Math.max(40, STEP[i][0] * v * o.dop), this.sync ? Math.pow(10, STEP[i][1] / 20) * A * far * (real ? .5 : 1) : 0));
-    this.gritF.frequency.setTargetAtTime((this.sync ? 420 + v * 38 : f0 * 1.25), now, .04); this.grit.gain.setTargetAtTime(A * .013 * Math.min(1, .35 + v / 6), now, .04); // it gives way to the motor recordings, which start at 4 m/s
-    const own = 1 - .5 * Math.max(0, Math.min(1, (v - 4) / 4)); this.bodyF.frequency.setTargetAtTime(120 + Math.min(v, 8) * 22, now, .05); this.body.gain.setTargetAtTime(A * own * (.2 + .1 * this.mix) * Math.min(1, .5 + v / 5), now, .05); this.hiss.gain.setTargetAtTime(A * own * (.03 + .02 * this.mix), now, .05);
+    this.gritF.frequency.setTargetAtTime((this.sync ? 420 + v * 38 : f0 * 1.25), now, .04); this.grit.gain.setTargetAtTime(N * .013 * Math.min(1, .35 + v / 6), now, .04); // it gives way to the motor recordings, which start at 4 m/s
+    const own = 1 - .5 * Math.max(0, Math.min(1, (v - 4) / 4)); this.bodyF.frequency.setTargetAtTime(120 + Math.min(v, 8) * 22, now, .05); this.body.gain.setTargetAtTime(N * own * (.2 + .1 * this.mix) * Math.min(1, .5 + v / 5), now, .05); this.hiss.gain.setTargetAtTime(N * own * (.03 + .02 * this.mix), now, .05);
     this.tone.frequency.setTargetAtTime(o.cut, now, .1);
   }
   dispose() { for (const n of this.nodes) try { n.stop(); } catch { /* ended */ } this.out.disconnect(); }

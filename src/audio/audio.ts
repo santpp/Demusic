@@ -41,7 +41,7 @@ export class TrainAudio {
   }
   async loadRecordings() { for (const s of Object.keys(SLOTS) as Slot[]) try { const b = await recordings.get(recordings.key(this.train, s)); if (b) this.rec[s] = await this.ctx.decodeAudioData(await b.arrayBuffer()); } catch { /* unreadable recording: keep the synthesised sound */ } }
   /** The player's own recordings of the real train, if this copy of the game has them. */
-  async loadReal(light: boolean) { this.sms = await SmsPlayer.load(this.train, this.ctx, this.real, light, this.train === 'civia465' ? /iniciocaf|frenadocaf/ : undefined); if (this.sms && this.train === 'civia465') { this.sms.lively = true; const v = this.inv = new Inverter(this.ctx, this.real, this.noise); void Promise.all([this.sms.take('r463_iniciocaf.wav'), this.sms.take('r463_frenadocaf.wav')]).then(([a, b]) => { if (a && b) v.voice(this.ctx, a, b); }); } return this.sms?.credit ?? null; }
+  async loadReal(light: boolean) { this.sms = await SmsPlayer.load(this.train, this.ctx, this.real, light, this.train === 'civia465' ? /iniciocaf|frenadocaf/ : undefined); if (this.sms && this.train === 'civia465') { this.sms.lively = true; const v = this.inv = new Inverter(this.ctx, this.real, this.noise); void Promise.all([this.sms.take('voice-pull.wav'), this.sms.take('voice-brake.wav')]).then(([a, b]) => { if (a && b) v.voice(this.ctx, a, b); }); } return this.sms?.credit ?? null; }
   get hasReal() { return !!this.sms?.ready; }
   /** Turn changes in the train's systems into the sound events the recordings were scripted for. */
   systems(y: TrainSystems, o: { live: boolean; emergency: boolean; braking: boolean; aspect: string }) {
