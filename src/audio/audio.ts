@@ -132,7 +132,7 @@ export class TrainAudio {
   }
   private hush() { this.turn++; this.talk?.disconnect(); this.talk = undefined; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
   /** The sound before a message; returns how long to wait for the voice. */
-  private chime() { if (this.shot('chime', .7)) return 1.1; if (this.train[0] !== 'm') { playJingle(this.ctx, this.out, this.ctx.currentTime + .03, .7); return JINGLE_LENGTH + .25; } [659, 523].forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); return 1.1; }
+  private chime() { if (this.shot('chime', .7)) return 1.1; if (this.train[0] !== 'm') { playJingle(this.ctx, this.out, this.ctx.currentTime + .03); return JINGLE_LENGTH + .25; } [659, 523].forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); return 1.1; }
   private speak(text: Phrase[]) {
     this.hush(); const me = this.turn, wait = this.chime(); if (nativeVoice) { this.tannoy(text, this.ctx.currentTime + wait).catch(() => { /* this device has no voice */ }); return; } if (!('speechSynthesis' in window)) return;
     const say = (i: number) => { if (me !== this.turn || i >= text.length) return; const u = new SpeechSynthesisUtterance(text[i][0]); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; u.onend = () => setTimeout(say, text[i][1] * 600, i + 1); speechSynthesis.speak(u); }; setTimeout(say, wait * 1000, 0);
