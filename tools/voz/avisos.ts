@@ -23,7 +23,7 @@ function links(name: string, line: string) {
 /** One phrase and the silence that follows it, in seconds. */
 export type Phrase = [string, number];
 export function nextStop(name: string, line: string, last: boolean, metro: boolean): Phrase[] {
-  if (metro) return [[`Próxima estación: ${said(name)}.`, .35], ...(METRO[name] ? [[`Correspondencia con ${METRO[name]}.`, .3] as Phrase] : []), ...(last ? [['Final de trayecto.', 0] as Phrase] : [])];
-  const l = links(name, line); return [['Próxima parada:', .45], [`${said(name)}.`, .55], ...(l.length ? [[`Correspondencia con ${list(l)}.`, .5] as Phrase] : []), ...(last ? [['Final de trayecto.', 0] as Phrase] : [])];
+  if (metro) return [[`Próxima estación: ${said(name)}.`, .35], ...(METRO[name] ? [['Correspondencia con', .04] as Phrase, [`${METRO[name]}.`, .3] as Phrase] : []), ...(last ? [['Final de trayecto.', 0] as Phrase] : [])];
+  const l = links(name, line); return [['Próxima parada:', .45], [`${said(name)}.`, .55], ...(l.length ? [['Correspondencia con', .04] as Phrase, ...l.map((x, i): Phrase => [`${i && i === l.length - 1 ? 'y ' : ''}${x}${i === l.length - 1 ? '.' : ','}`, i === l.length - 1 ? .5 : .16])] : []), ...(last ? [['Final de trayecto.', 0] as Phrase] : [])];
 }
 export const leaving = (dest: string): Phrase[] => [[`Tren con destino ${said(dest)}.`, 1.1]];
