@@ -21,6 +21,19 @@ export function cells(n: number, f: number, seed: number) {
   return { d1, d2, v };
 }
 const sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Turf seen from above, 2 m square: height of the topmost blade at each point and a value per blade. Clumps lie one over another; the ground shows between them. */
+function blades(n: number) {
+  const gr = new Float32Array(n * n), gt = new Float32Array(n * n), q = n / 512, r = rng(77), put = (x: number, y: number, a: number, L: number, t: number, lift: number) => { const bend = (r() - .5) * .16, steps = Math.ceil(L); for (let s = 0; s < steps; s++) { const wd = (1.05 * (1 - s / steps) + .3) * q, z = lift * (.3 + .7 * s / steps), m = Math.ceil(wd); for (let o = -m; o <= m; o++) { if (Math.abs(o) > wd) continue; const X = ((Math.round(x - Math.sin(a) * o) % n) + n) % n, Y = ((Math.round(y + Math.cos(a) * o) % n) + n) % n, i = Y * n + X; if (z > gr[i]) { gr[i] = z; gt[i] = t; } } x += Math.cos(a); y += Math.sin(a); a += bend / q; } };
+  for (let k = 0; k < 9000; k++) put(r() * n, r() * n, r() * 6.28, (8 + r() * 14) * q, r(), .2 + r() * .4);
+  for (let k = 0; k < 420; k++) { const x = r() * n, y = r() * n, t = r() * .6, m = 12 + r() * 18, h = .6 + r() * .4; for (let i = 0; i < m; i++) { const a = r() * 6.28, e = r() * 5 * q; put(x + Math.cos(a) * e, y + Math.sin(a) * e, a + (r() - .5) * .8, (11 + r() * 17) * q, t + r() * .4, h * (.75 + r() * .25)); } }
+  return { gr, gt };
+}
+/** For the lowest level: brightness of turf and of bare earth, broad patches and small ones, all in one picture. */
+export function turfTex(n: number) {
+  const { gr } = blades(n), A = perlin(n, 4, 41, 5), D = perlin(n, 22, 71, 3), agg = cells(n, 90, 3), d = new Uint8Array(n * n * 4); let m = 0; for (const v of gr) m += v; m /= n * n;
+  for (let i = 0; i < n * n; i++) { d[i * 4] = Math.min(255, (.3 + .7 * gr[i] / m) * 110); d[i * 4 + 1] = Math.min(255, (.74 + .5 * D[i] * agg.v[i] + (1 - sm(.1, .6, agg.d1[i])) * (agg.v[i] - .3) * .7) * 110); d[i * 4 + 2] = A[i] * 255; d[i * 4 + 3] = D[i] * 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 type Surf = { rgb: Float32Array; h: Float32Array };
 /** Surfaces, brightness about 1 on average: 0 asphalt, 1 paving, 2 grass, 3 dry earth and gravel. */
 function surfaces(n: number): Surf[] {
@@ -29,15 +42,15 @@ function surfaces(n: number): Surf[] {
   const asphalt = mk(i => { const s = 1 - sm(.15, .62, agg.d1[i]), k = agg.v[i], c = .62 + s * (.22 + k * .5) + (soft[i] - .5) * .35, cr = sm(.0, .022, crack.d2[i] + (fine[i] - .5) * .05 + (big[i] > .56 ? 1 : 0)), v = c * (.55 + .45 * cr); return [v * 1.0, v * .99, v * .965, s * (.5 + k * .5) * cr]; });
   // hydraulic paving, 20 cm tiles with four studs each, as on Madrid's streets
   const paving = mk((i, x, y) => { const T = n / 8, u = x % T / T, w = y % T / T, a = (x / T) | 0, b = (y / T) | 0, tone = .92 + .16 * ((Math.sin(a * 12.99 + b * 78.2) * 43758.5) % 1 + 1) % 1 * .9, j = sm(.0, .035, Math.min(u, 1 - u, w, 1 - w)), su = Math.abs((u * 3) % 1 - .5), sw = Math.abs((w * 3) % 1 - .5), stud = sm(.44, .36, Math.max(su, sw)), v = tone * (.55 + .45 * j) * (.93 + .07 * stud) * (.9 + .2 * soft[i]) * (.94 + .12 * fine[i]); return [v * 1.01, v, v * .97, j * .6 + stud * .25 + fine[i] * .06]; });
-  const gr = new Float32Array(n * n).fill(.0), gt = new Float32Array(n * n); { const r = rng(77); for (let k = 0; k < 15000; k++) { let x = r() * n, y = r() * n, a = r() * 6.28; const L = (9 + r() * 16) * q, t = r(), lift = .35 + r() * .65, bend = (r() - .5) * .12, steps = Math.ceil(L); for (let s = 0; s < steps; s++) { const wd = (1.15 * (1 - s / steps) + .35) * q, z = lift * (.35 + .65 * s / steps); for (let o = -Math.ceil(wd); o <= Math.ceil(wd); o++) { const X = ((Math.round(x - Math.sin(a) * o) % n) + n) % n, Y = ((Math.round(y + Math.cos(a) * o) % n) + n) % n, i = Y * n + X; if (Math.abs(o) <= wd && z > gr[i]) { gr[i] = z; gt[i] = t; } } x += Math.cos(a); y += Math.sin(a); a += bend / q; } } }
-  const grass = mk(i => { const z = gr[i], t = gt[i], v = .28 + z * 1.0 + (soft[i] - .5) * .25, dry = t > .72 ? 1 : 0; return [v * (dry ? 1.3 : .92 + t * .16), v * (dry ? 1.12 : 1.04), v * (dry ? .95 : .82), z]; });
+  const { gr, gt } = blades(n);
+  const grass = mk(i => { const z = gr[i], t = gt[i], v = .2 + z * 1.12 + (soft[i] - .5) * .3, dry = t > .82 ? 1 : 0; return [v * (dry ? 1.4 : .86 + t * .2), v * (dry ? 1.16 : 1.04), v * (dry ? .9 : .78), z]; });
   const earth = mk(i => { const g = 1 - sm(.1, .6, agg.d1[i]), k = agg.v[i], on = peb.v[i] > .86 ? sm(.36, .12, peb.d1[i] + (fine[i] - .5) * .35) : 0, v = .82 + (soft[i] - .5) * .8 + (fine[i] - .5) * .55 + g * (k - .35) * .5 + on * .3; return [v * 1.03, v, v * .94, on * .3 + g * k * .22 + soft[i] * .7 + fine[i] * .3]; });
   return [asphalt, paving, grass, earth];
 }
 const BUMP = [2.2, 2.5, 3.2, 2.6];
 /** Photographic replacements for the drawn surfaces. */
 export type Photo = (i: number) => { c: Uint8ClampedArray; n: Uint8ClampedArray } | null;
-export function layers(n: number, photo: Photo = i => pixels(i, n)) {
+export function layers(n: number, photo: Photo = i => (i === 2 ? null : pixels(i, n)) /* the scan of grass is grey litter: turf is drawn */) {
   const S = surfaces(n), col = new Uint8Array(n * n * 4 * S.length), nor = new Uint8Array(n * n * 4 * S.length);
   S.forEach(({ rgb, h }, k) => {
     const P = photo?.(k), o = n * n * 4 * k; if (P) { let m = 0; const lin = (v: number) => (v / 255) ** 2.2; for (let i = 0; i < n * n; i++) m += lin(P.c[i * 4 + 1]); m /= n * n; for (let i = 0; i < n * n; i++) { for (let c = 0; c < 3; c++) col[o + i * 4 + c] = Math.min(255, lin(P.c[i * 4 + c]) / m * 100); col[o + i * 4 + 3] = 255; nor[o + i * 4] = P.n[i * 4]; nor[o + i * 4 + 1] = 255 - P.n[i * 4 + 1]; nor[o + i * 4 + 2] = P.n[i * 4 + 2]; nor[o + i * 4 + 3] = 255; } return; }
@@ -86,23 +99,35 @@ export const noField = () => { const t = new THREE.DataTexture(new Uint8Array([2
 
 /** The aerial photo was taken in summer. Dry grass turns to the green it has in spring; roads, roofs and bare rock keep their colour. */
 export const SPRING = 'vec3 spring(vec3 c,float n){float l=dot(c,vec3(.3,.59,.11)),s=(c.r-c.b)/max(c.r,.001),k=smoothstep(.1,.3,s)*(1.-smoothstep(.62,.78,s))*(1.-smoothstep(.42,.62,l))*step(c.b,c.g*1.05);return mix(c,l*mix(vec3(.86,1.1,.46),vec3(.68,1.12,.4),n),k*(.55+.4*n));}';
-export const GROUND_HEAD = SPRING + `uniform float uPh;uniform sampler2D uField,uNz;uniform highp sampler2DArray uLay,uLan;vec3 gNor;float gRough;
+/** The photo has one point per metre, with the shadows and colour smears of the day it was taken. Near the eye it only says how light and how green the ground is; the grain comes from the surfaces.
+ *  `n` broad patches 0..1, `k` 1 near and 0 far, `g` receives how much turf there is. */
+export const SOIL = SPRING + `
+vec3 soil(vec3 c,float n,float m,float k,out float g){c=spring(c,smoothstep(.3,.7,n*.6+m*.4));float l=max(dot(c,vec3(.3,.59,.11)),.004),v=(c.g-max(c.r,c.b*1.12))/l;g=smoothstep(-.16,.1,v+(n-.5)*.5+(m-.5)*.34-smoothstep(.2,.5,l)*.3);
+float t=mix(.2,.115,g);vec3 e=c*pow(t/l,.55),a=mix(vec3(.235,.225,.085),vec3(.105,.165,.04),smoothstep(.3,.7,n*.5+m*.5-v*.1))*pow(l/t,.4)*1.15;e.b=min(e.b,e.g*.86);e.r=max(e.r,e.g*1.02);return mix(c,mix(e,a,g*.8),k);}`;
+export const GROUND_HEAD = SOIL + `uniform float uPh;uniform sampler2D uField,uNz;uniform highp sampler2DArray uLay,uLan;vec3 gNor;float gRough;
 vec3 lay(vec2 p,float i){return texture(uLay,vec3(p,i)).rgb*2.55;}vec2 lan(vec2 p,float i){return texture(uLan,vec3(p,i)).rg*2.-1.;}`;
-// Every scale divides the tile evenly, so neighbouring tiles meet without a seam.
+// Every scale divides the tile evenly, so neighbouring tiles meet without a seam. Turf and earth come in two sizes, 2 m close by and 8 m further off, with patches of noise beyond.
 export const GROUND_MAP = `{vec2 P=vG/512.;vec4 za=texture2D(uNz,P*7.),zb=texture2D(uNz,P*61.);float dist=length(vViewPosition),near=1.-smoothstep(45.,190.,dist);
-vec3 base=texture2D(map,vMapUv+((za.rg-.5)*3.2+(zb.rg-.5)*1.4)*(1.-uPh*.86)/512.).rgb;if(uPh>.5)base=spring(base,smoothstep(.3,.7,za.g*.6+zb.r*.4));vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,pa=(F.b-.5)*8.+(zb.r-.5)*.7,cx=F.a*2.55*.5;
-float ae=max(fwidth(e),.012),as=max(fwidth(sw),.02);
-float gr=smoothstep(-.065,-.005,base.g-base.r+(zb.b-.5)*.09+(za.b-.5)*.07);
-vec3 g1=mix(lay(P*256.,2.),lay(P.yx*109.,2.),smoothstep(.35,.65,za.r)),s1=mix(lay(P*203.,3.),lay(P.yx*83.,3.),smoothstep(.35,.65,zb.g));
-vec3 c=base*mix(s1*vec3(1.02,.99,.93),g1,gr)*mix((.72+.56*za.g)*(.84+.32*zb.r),1.,uPh);if(uPh>.5){float pl=dot(c,vec3(.3,.59,.11));c=mix(c*vec3(1.75,1.5,1.2),c,smoothstep(.015,.11,pl));}vec2 nn=mix(lan(P*203.,3.),lan(P*256.,2.),gr);
+vec3 base=texture2D(map,vMapUv+((za.rg-.5)*mix(3.2,1.3,uPh)+(zb.rg-.5)*mix(1.4,1.7,uPh))/512.).rgb;float gr;if(uPh>.5)base=soil(base,za.g,zb.r,1.-smoothstep(90.,420.,dist),gr);else gr=smoothstep(-.065,-.005,base.g-base.r+(zb.b-.5)*.09+(za.b-.5)*.07);
+vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,pa=(F.b-.5)*8.+(zb.r-.5)*.7,cx=F.a*2.55*.5;
+float ae=max(fwidth(e),.012),as=max(fwidth(sw),.02),lv=smoothstep(4.,24.,dist);
+vec3 g1=mix(lay(P*256.,2.),lay(P.yx*61.,2.),.25+.6*lv),s1=mix(lay(P*203.,3.),lay(P.yx*53.,3.),.25+.6*lv);
+gr=mix(gr,smoothstep(.3,.7,gr+(g1.g-1.)*.3),near);
+vec3 c=base*mix(s1*vec3(1.02,.99,.93),g1,gr)*(.72+.56*mix(za.g,za.a,uPh*.6))*(.84+.32*zb.r);vec2 nn=mix(lan(P*203.,3.),lan(P*256.,2.)*1.25,gr);
 float draw=1.-uPh*smoothstep(150.,420.,dist),ip=(1.-smoothstep(-.12,.12,pa))*(1.-uPh);c=mix(c,vec3(.43,.375,.285)*mix(vec3(1.),s1,.75)*(.85+.3*za.r),ip);
-float iw=(1.-smoothstep(-as,as,sw))*draw;vec3 pv=lay(P*320.,1.);c=mix(c,vec3(.375,.352,.315)*pv*(.8+.4*zb.r)*(.9+.2*za.b),iw);nn=mix(nn,lan(P*320.,1.),iw);
+float iw=(1.-smoothstep(-as,as,sw))*draw;vec2 G=dFdx(P),K=dFdy(P);if(iw>0.){
+vec3 pv=textureGrad(uLay,vec3(P*320.,1.),G*320.,K*320.).rgb*2.55;c=mix(c,vec3(.375,.352,.315)*pv*(.8+.4*zb.r)*(.9+.2*za.b),iw);nn=mix(nn,textureGrad(uLan,vec3(P*320.,1.),G*320.,K*320.).rg*2.-1.,iw);
 float kb=(1.-smoothstep(.15,.15+ae,e))*draw;c=mix(c,vec3(.47,.455,.43)*(.86+.28*zb.a),kb);nn*=1.-kb;
-float ir=(1.-smoothstep(-ae,ae,e))*draw;vec3 as1=mix(lay(P*256.,0.),lay(P.yx*151.,0.),step(.5,za.b)*.5);
+float ir=(1.-smoothstep(-ae,ae,e))*draw;vec3 as1=mix(textureGrad(uLay,vec3(P*256.,0.),G*256.,K*256.).rgb,textureGrad(uLay,vec3(P.yx*151.,0.),G.yx*151.,K.yx*151.).rgb,step(.5,za.b)*.5)*2.55;
 vec3 rd=vec3(.115,.113,.112)*as1*(.78+.44*za.r)*(1.-.13*smoothstep(.16,.0,abs(abs(cx-.42)-.16)))*(1.-.2*smoothstep(.52,.6,zb.b));
 rd=mix(rd,vec3(.27,.262,.25)*(.85+.3*zb.a),smoothstep(-.34-ae,-.34+ae,e)*.85);rd*=1.-.45*smoothstep(-.09,0.,e);
-c=mix(c,rd,ir);nn=mix(nn,lan(P*256.,0.)*.8,ir);c*=1.-.3*ir*0.;
-gNor=vec3(nn.x,0.,nn.y)*near;gRough=mix(1.,.86,ir);diffuseColor.rgb*=c;}`;
+c=mix(c,rd,ir);nn=mix(nn,(textureGrad(uLan,vec3(P*256.,0.),G*256.,K*256.).rg*2.-1.)*.8,ir);gRough=mix(1.,.86,ir);}else gRough=1.;
+gNor=vec3(nn.x,0.,nn.y)*near;diffuseColor.rgb*=c;}`;
+/** Ground of the lowest level: the same colours, with grain from one picture at two sizes. */
+export const PLAIN_HEAD = SOIL + 'uniform sampler2D uTurf;uniform float uPh;';
+export const PLAIN_MAP = `{vec2 P=vG/512.;vec4 a=texture2D(uTurf,P*211.),b=texture2D(uTurf,P.yx*31.);float dist=length(vViewPosition),k=1.-smoothstep(120.,420.,dist),gr;
+vec3 base=texture2D(map,vMapUv+((b.ba-.5)*2.4+(a.ba-.5)*.7)*uPh/512.).rgb;if(uPh>.5)base=soil(base,b.b,b.a,k,gr);else gr=smoothstep(-.05,.02,base.g-base.r+(b.a-.5)*.08);
+float d=mix(mix(a.g,a.r,gr),mix(b.g,b.r,gr),.2+.5*smoothstep(4.,30.,dist))*2.318;diffuseColor.rgb*=base*mix(1.,d*(.72+.56*b.b)*(.84+.32*b.a),k);}`;
 
 /** Painted lines as flat strips lying on the ground, so they stay crisp from the platform. */
 export class Paint {
