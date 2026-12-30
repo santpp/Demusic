@@ -6,12 +6,12 @@ import type { Env } from './furnish';
 
 /*
  * The hall that vía 1 crosses on its way to Pirámides: the south end of the old train sheds, open down to the platforms
- * of the Metro. After photographs: blue lattice girders, the V-shaped concrete footbridge with its escalators, the ticket
+ * of the Metro. After photographs: dark lattice girders, the V-shaped concrete footbridge with its escalators, the ticket
  * hall half way up, white walls with the blue name band, the red and the grey façade and the glass front of the shopping centre.
  */
 export type Word = (s: string, at: (u: number, v: number) => P3, c: number, rows: number, col: RGB, lit?: number) => void;
 export interface Kit { P(d: number, y: number, a: number): P3; B(m: string, d0: number, d1: number, y0: number, y1: number, a0: number, a1: number, col: RGB, o?: { lit?: number; us?: number }): void; bar(A: P3, Z: P3, w: number, col: RGB, h?: number): void; two(m: string, A: P3, C: P3, D: P3, E: P3, o: { col?: RGB; lit?: number; uv?: [number, number, number, number] }): void; rail(A: P3, Z: P3, col?: RGB, h?: number): void }
-const WHITE = rgb(0xe9e8e3), CONC = rgb(0x99958b), STEEL = rgb(0x5f7894), BLUE = rgb(0x1f56a8), POST = rgb(0x2f7fd0), ARM = rgb(0x6e2130), DARK = rgb(0x26282a), RUST = rgb(0x4d2f27), RED = rgb(0xc4161c), BRICK = rgb(0xb0432f), TRIM = rgb(0xefebe2), GREY = rgb(0xcfd0cd), FLOOR = rgb(0xa9abaa), SILVER = rgb(0x9a9d9e), YELLOW = rgb(0xd9c63a);
+const WHITE = rgb(0xe9e8e3), CONC = rgb(0x99958b), STEEL = rgb(0x3d444b), BLUE = rgb(0x1f56a8), POST = rgb(0x2f7fd0), ARM = rgb(0x6e2130), DARK = rgb(0x26282a), RUST = rgb(0x4d2f27), RED = rgb(0xc4161c), BRICK = rgb(0xb0432f), TRIM = rgb(0xefebe2), GREY = rgb(0xcfd0cd), FLOOR = rgb(0xa9abaa), SILVER = rgb(0x9a9d9e), YELLOW = rgb(0xd9c63a);
 /** North and south walls of the hall, metres along the line; the tunnel mouth is in the south one. */
 export const HALL_A = [95, 163] as const;
 const HALLRED = rgb(0x9c8068), GAL = [20.4, 26.3] as const, ringT = latheT([[1.02, 0], [1.03, .01], [1.03, .1], [1.02, .11]], 24);
@@ -85,7 +85,7 @@ export function* pioHall(e: Env, K: Kit, V: Kit, Z: number, up: number, eave: nu
     yield;
     // lattice girders of the bridge, tubes 60 and 40 cm thick, with the concrete trough of the track
     const n = 8, A0 = 99, A1 = 162.4, x = (i: number) => A0 + 1 + (A1 - A0 - 2) * i / n, T0 = -1.15, T1 = 6.35, G = fine ? 14 : 8, tube = (A: P3, C: P3, w: number) => b.pipe('paint', [P(...A), P(...C)], w, { col: STEEL, seg: G });
-    for (const k of [-1, 1]) { const d = 15.9 + k * 2.55; for (const y of [T0, T1]) tube([d, y, A0], [d, y, A1], .3); for (let i = 0; i < n; i++) { tube([d, T0, x(i)], [d, T1, x(i + 1)], .2); tube([d, T1, x(i)], [d, T0, x(i + 1)], .2); } B('paint', d - k * .6 - .08, d - k * .6 + .08, -1.3, -.05, 100.6, 162.5, rgb(0x57524c)); }
+    for (const k of [-1, 1]) { const d = 15.9 + k * 2.55; for (const y of [T0, T1]) tube([d, y, A0], [d, y, A1], .3); for (let i = 0; i < n * 2; i++) { const u = x(i / 2), v = x((i + 1) / 2); bar([d, i % 2 ? T1 : T0, u], [d, i % 2 ? T0 : T1, v], .34, STEEL, .42); } B('paint', d - k * .6 - .08, d - k * .6 + .08, -1.3, -.05, 100.6, 162.5, rgb(0x57524c)); }
     for (let i = 0; i <= n; i++) tube([13.35, T0, x(i)], [18.45, T0, x(i)], .2); for (const a of [x(0), x(n)]) tube([13.35, T1, a], [18.45, T1, a], .22); B('conc', 13.8, 18, -1.35, -.6, 100.6, 162.6, rgb(0x6d6860), { us: .3 }); for (const d of [13.35, 18.45]) for (const a of [99.2, 161.2]) B('conc', d - .7, d + .7, low, T0 - .3, a, a + 1.4, CONC);
     yield;
     // ticket hall half way up on the hill side: white floor, booth, gates, machines, signs
