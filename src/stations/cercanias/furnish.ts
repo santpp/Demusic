@@ -2,20 +2,20 @@ import type * as THREE from 'three';
 import type { Uniforms } from './tex';
 import type { StationCtx } from '../../types';
 import { type Builder, type P3, type RGB, type Tmpl, rgb } from './geo';
-import { C, K, ad, face, focus, led, nameBoard, occupied, signBox } from './kit';
-import { LU, U } from './signs';
+import { BAND, C, K, ad, band, face, focus, led, nameBoard, occupied, signBox } from './kit';
+import { LU, U, destFor, plain } from './signs';
 import type { Cfg, Tf } from './config';
 import type { Hole, Plat } from './platforms';
 import type { Spot } from './people';
 import type { Stand } from '../../trains/standing';
 
 export interface Floor { a0: number; a1: number; lo(a: number): number; hi(a: number): number }
-export interface Cover { p: Plat; a0: number; a1: number; y: number; /** Clocks with a round lit face. */ round?: boolean }
+export interface Cover { p: Plat; a0: number; a1: number; y: number; /** Underside of the roof over one place, where it is not level at y. */ at?(d: number, a: number): number; /** Clocks with a round lit face. */ round?: boolean }
 export interface Env {
   /** Trains that stand in the station. */ yard: Stand[]; /** More people, drawn with lighter figures. */ folk?: Spot[]; /** Materials only this station uses, by part name. */ own?: (u: Uniforms) => Record<string, THREE.Material>;
   b: Builder; c: StationCtx; cfg: Cfg; tf: Tf; plats: Plat[]; tr(a: number): number[]; q: number; r(): number; ug: boolean; ground(d: number, a: number): number;
   /** Roofed stretches with the height things can hang from. */
-  /** Real track numbers, where they cannot be counted off. */ num?: (p: Plat, side: number, a: number) => number; covers: Cover[]; clear: [number, number, number, number][]; solid: (Hole & { over?: boolean; /** Stands on straight axes through this point. */ at?: number })[]; /** Paved areas, where the ground must not show. */ floors: Floor[]; shell: [number, number] | null; /** Real number of the driver's track, 0 if unknown. */ via: number; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
+  /** Real track numbers, where they cannot be counted off. */ num?: (p: Plat, side: number, a: number) => number; covers: Cover[]; /** False where the station's own file hangs the name bands. */ bands?: boolean; clear: [number, number, number, number][]; solid: (Hole & { over?: boolean; /** Stands on straight axes through this point. */ at?: number })[]; /** Paved areas, where the ground must not show. */ floors: Floor[]; shell: [number, number] | null; /** Real number of the driver's track, 0 if unknown. */ via: number; benches: { d: number; a: number; y: number; ry: number }[]; wall: { p: Plat; a: number; w: number }[];
 }
 const FAR = (q: number) => (q > 1 ? 42 : q ? 34 : 26);
 const wAt = (p: Plat, a: number) => p.R(a) - p.L(a);
@@ -26,7 +26,10 @@ const drumT = ringOf(28, [.08, -.08], false), dialT = ringOf(28, [0], true);
 const hang = (e: Env, d: number, a: number, y: number, top: number, w: number, lr = false) => { for (const s of [-1, 1]) e.b.rbox('paint', d + (lr ? 0 : s * w * .4), y, a + (lr ? s * w * .4 : 0), .04, Math.max(.05, top - y), .04, { col: C.dark }); };
 const shadow = (e: Env, d: number, y: number, a: number, w: number, l: number) => { if (e.q) e.b.panel('ao', d, y + .008, a, w, l, 'U', {}); };
 /** Tracks are numbered from the left in the reference direction, the same whichever way the train runs. */
-const viaOf = (e: Env, p: Plat, s: number, a: number) => { if (e.num) return U.via[e.num(p, s, a) - 1]; const T = [...e.tr(a)].sort((x, y) => x - y), g = s < 0 ? p.L(a) : p.R(a); let k = 0; T.forEach((t, i) => { if (Math.abs(t - g) < Math.abs(T[k] - g)) k = i; }); return U.via[Math.min(15, viaNo(k, T, e.tf.s, e.via) - 1)]; };
+const viaOf = (e: Env, p: Plat, s: number, a: number) => U.via[numOf(e, p, s, a) - 1];
+function numOf(e: Env, p: Plat, s: number, a: number) { if (e.num) return e.num(p, s, a); const T = [...e.tr(a)].sort((x, y) => x - y), g = s < 0 ? p.L(a) : p.R(a); let k = 0; T.forEach((t, i) => { if (Math.abs(t - g) < Math.abs(T[k] - g)) k = i; }); return Math.min(16, viaNo(k, T, e.tf.s, e.via)); }
+/** Destinations for the face of a band that looks to the left or the right of a platform; without a track there, those of the other side. */
+const wayAt = (e: Env, p: Plat, s: number, a: number) => { if (!(s < 0 ? p.snapL : p.snapR)) s = -s; const g = s < 0 ? p.L(a) : p.R(a); return destFor(e.c, numOf(e, p, s, a), Math.abs(Math.abs(g) - 1.65) < .5 && Math.sign(g) === -s); };
 /** Number of the k-th track. Counted across the station, from whichever side agrees with the real number of the driver's track. */
 export function viaNo(k: number, T: number[], s: number, real: number) { let o = 0; T.forEach((t, i) => { if (Math.abs(t) < Math.abs(T[o])) o = i; }); const n = T.length, a = o + 1 === real, b = n - o === real, up = a === b ? s > 0 : a;
   if (!a && !b && n < 6 && (real === 1 || real === 2)) { if (k === o) return real; const m = T.map((t, i) => [Math.abs(t), i]).sort((x, y) => x[0] - y[0]).findIndex(x => x[1] === k); return m === 1 ? 3 - real : m + 1; } // running lines are 1 and 2, sidings follow
@@ -37,7 +40,7 @@ export function furnish(e: Env, p: Plat, idx: number) {
   focus(e.b, p); const { b, q, cfg } = e, f = p.f, h = p.h, len = p.a1 - p.a0, ry = face(f), dark = cfg.accent, via = (s: number, a: number) => viaOf(e, p, s, a), back = (a: number) => p.line(a) - (p.island ? 0 : 0);
   const off = Math.abs(p.mid((p.a0 + p.a1) / 2)); if (off > FAR(q)) return; let k = idx * 2; const step = q < 1 ? 13 : off > 24 ? 13 : q > 1 ? 6.6 : 8.5;
   const put = (t: string, a: number, off = 0, r = ry, w = .9, l = 1.2) => { const d = p.line(a) + f * off; r -= Math.atan((p.line(a + 1.5) - p.line(a - 1.5)) / 3); if (t === 'bench') { e.benches.push({ d, a, y: h, ry: r }); if (q < 1 || q < 2 && Math.abs(p.mid(a)) > 9) t = 'benchLow'; } b.add('paint', K[t], d, h, a, { ry: r }); shadow(e, d, h, a, w * 1.5, l * 1.35); p.busy.push({ a0: a - l / 2, a1: a + l / 2, d0: d - w / 2, d1: d + w / 2 }); };
-  const help: number[] = [], poles = [...p.busy], low = (a: number, m = .75) => signAt(e, p, a, m);
+  const near0 = Math.abs(p.L(0)) < Math.abs(p.R(0)) ? -1 : 1, help: number[] = [], poles = [...p.busy], low = (a: number, m = .75) => signAt(e, p, a, m);
   for (let a = p.a0 + 8 + (idx % 3); a < p.a1 - 7; a += step) {
     if (occupied(p, a, 1.7)) { let ok = false; for (const x of [1.8, -1.8, 2.8]) if (!occupied(p, a + x, 1.5)) { a += x; ok = true; break; } if (!ok) continue; }
     if (!e.ug && low(a, 1.2)) continue; const cv = cover(e, p, a), core = !!cv || Math.abs(a) < 45, i = k++;
@@ -55,17 +58,22 @@ export function furnish(e: Env, p: Plat, idx: number) {
   // hanging signs, departure boards, clock, loudspeakers and cameras
   for (const cv of e.covers.filter(c => c.p === p)) {
     if (off > 30 && q < 2) continue;
-    const L = cv.a1 - cv.a0, n = Math.max(1, Math.round(L / (q < 1 ? 45 : off > 24 ? 60 : 32))), top = cv.y, md = (x: number) => (p.island ? p.mid(x) : (p.L(x) + p.R(x)) / 2), y = Math.min(top - .5, h + 3.05);
+    const L = cv.a1 - cv.a0, n = Math.max(1, Math.round(L / (q < 1 ? 45 : off > 24 ? 60 : 32))), top = cv.y, up = (d: number, x: number) => cv.at?.(d, x) ?? top, md = (x: number) => (p.island ? p.mid(x) : (p.L(x) + p.R(x)) / 2), y = Math.min(top - .5, h + 3.05);
     // keep hanging signs off the columns
     const Z = (x: number, d = md(x)) => { for (const o of [0, .9, -.9, 1.7, -1.7]) if (!poles.some(k => k.a1 - k.a0 < 1.3 && Math.abs((k.a0 + k.a1) / 2 - x - o) < (k.a1 - k.a0) / 2 + .25 && Math.abs((k.d0 + k.d1) / 2 - d) < 1.5)) return x + o; return x; }, fit = (x: number) => x > cv.a0 + 1.2 && x < cv.a1 - 1.2;
     for (let i = 0; i < n; i++) {
       // one item every nine metres or more: board or clock, way out, track number; names sit between them
       const a = cv.a0 + (L * (i + .5)) / n, k = Math.max(.72, Math.min(1, L / n / 32)), zb = Z(a - 11 * k), ze = Z(a - 1), zv = a + 9 * k;
-      if (fit(zb) && wAt(p, zb) > 2.6) { if (i % 2 && cv.round) { const m = md(zb); b.add('paint', drumT, m, y, zb, { sc: [.44, .44, 1], col: C.dark }); for (const s of [0, Math.PI]) b.add('led', dialT, m, y, zb + (s ? .085 : -.085), { ry: s, sc: [.4, .4, 1], col: [.8, .92, 1.15], lit: 1.9 }); hang(e, m, zb, y + .4, top, .3); } else if (i % 2) { const m = md(zb); b.rbox('paint', m, y - .4, zb, .78, .8, .16, { col: C.dark }); b.both('led', m, y, zb, .7, .7, 'B', { uv: LU.clock, lit: 1 }, .18); hang(e, m, zb, y + .4, top, .5); } else { const m = md(zb), wd = Math.min(1.8, wAt(p, zb) - 1.2), Y = Math.min(y, top - .62); led(b, m, Y, zb, wd, p.main ? (p.island && (i >> 1) % 2 ? 1 : 0) : 1 + e.plats.filter(x => !x.main).indexOf(p) % 3); hang(e, m, zb, Y + wd * .28, top, wd); } }
-      if ((q || !i) && fit(ze) && wAt(p, ze) > 2.6) { const m = md(ze), w = Math.min(1.7, wAt(p, ze) - 1.4); signBox(b, m, y - .1, ze, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, ze, y + .1, top, w); }
-      if (q && fit(zv)) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { if (wAt(p, zv) <= (j ? 5 : 2)) return; const d = s < 0 ? p.L(zv) + 1.1 : p.R(zv) - 1.1, z = Z(zv, d); signBox(b, d, y + .1, z, .56, .5, 'B', via(s, z), { back: via(s, z), lit: .8 }); hang(e, d, z, y + .35, top, .5); }); }
-      if (q) { const m = md(a); b.add('paint', K.cctv, m, top, a + 13 * k, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, top, a - 6 * k, { ry: i % 2 ? Math.PI : 0 }); }
-      const nb = [4, 5.2, 2.8, 6.2, 1.8].map(o => a + o * k).find(x => { const d = p.island ? p.mid(x) : p.line(x) + f * .25; return !poles.some(o => o.a1 - o.a0 < 1.3 && Math.abs((o.a0 + o.a1) / 2 - x) < 1.5 && Math.abs((o.d0 + o.d1) / 2 - d) < .45) && ![-5, -2.5, 0, 2.5, 5].some(o => low(x + o)); }) ?? NaN; if (nb === nb && (!e.ug || p.island) && L > 12 && wAt(p, nb) > 1.8 && !(p.island && p.w < 4.4 && occupied(p, nb, .5))) { const d = p.island ? p.mid(nb) : p.line(nb) + f * .25, yn = Math.min(top - .4, h + 2.75); nameBoard(b, p, d, yn, nb, .86); hang(e, d, nb, yn + .28, top, 2.6, true); }
+      if (fit(zb) && wAt(p, zb) > 2.6) { if (i % 2 && cv.round) { const m = md(zb); b.add('paint', drumT, m, y, zb, { sc: [.44, .44, 1], col: C.dark }); for (const s of [0, Math.PI]) b.add('led', dialT, m, y, zb + (s ? .085 : -.085), { ry: s, sc: [.4, .4, 1], col: [.8, .92, 1.15], lit: 1.9 }); hang(e, m, zb, y + .4, up(m, zb), .3); } else if (i % 2) { const m = md(zb); b.rbox('paint', m, y - .4, zb, .78, .8, .16, { col: C.dark }); b.both('led', m, y, zb, .7, .7, 'B', { uv: LU.clock, lit: 1 }, .18); hang(e, m, zb, y + .4, up(m, zb), .5); } else { const m = md(zb), wd = Math.min(1.8, wAt(p, zb) - 1.2), Y = Math.min(y, top - .62); led(b, m, Y, zb, wd, p.main ? (p.island && (i >> 1) % 2 ? 1 : 0) : 1 + e.plats.filter(x => !x.main).indexOf(p) % 3); hang(e, m, zb, Y + wd * .28, up(m, zb), wd); } }
+      if ((q || !i) && fit(ze) && wAt(p, ze) > 2.6) { const m = md(ze), w = Math.min(1.7, wAt(p, ze) - 1.4); signBox(b, m, y - .1, ze, w, w * .226, 'B', U.exit, { back: U.exit, lit: .8 }); hang(e, m, ze, y + .1, up(m, ze), w); }
+      if (q && fit(zv)) { const v = p.snapL && p.snapR ? [-1, 1] : [f]; v.forEach((s, j) => { if (wAt(p, zv) <= (j ? 5 : 2)) return; const d = s < 0 ? p.L(zv) + 1.1 : p.R(zv) - 1.1, z = Z(zv, d); signBox(b, d, y + .1, z, .56, .5, 'B', via(s, z), { back: via(s, z), lit: .8 }); hang(e, d, z, y + .35, up(d, z), .5); }); }
+      if (q) { const m = md(a); b.add('paint', K.cctv, m, up(m, a + 13 * k), a + 13 * k, { ry: i % 2 ? Math.PI : 0 }); b.add('paint', K.horn, m, up(m, a - 6 * k), a - 6 * k, { ry: i % 2 ? Math.PI : 0 }); }
+if (plain(e.c.station.name) || e.bands === false) { const nb = [4, 5.2, 2.8, 6.2, 1.8].map(o => a + o * k).find(x => { const d = p.island ? p.mid(x) : p.line(x) + f * .25; return !poles.some(o => o.a1 - o.a0 < 1.3 && Math.abs((o.a0 + o.a1) / 2 - x) < 1.5 && Math.abs((o.d0 + o.d1) / 2 - d) < .45) && ![-5, -2.5, 0, 2.5, 5].some(o => low(x + o)); }) ?? NaN; if (nb === nb && (!e.ug || p.island) && L > 12 && wAt(p, nb) > 1.8 && !(p.island && p.w < 4.4 && occupied(p, nb, .5))) { const d = p.island ? p.mid(nb) : p.line(nb) + f * .25, yn = Math.min(top - .4, h + 2.75); nameBoard(b, p, d, yn, nb, .86); hang(e, d, nb, yn + .28, up(d, nb), 2.6, true); } }
+      else if (e.ug && !p.island || wAt(p, a) <= 1.8) { /* the wall has the names */ }
+      else { // the long band hangs beside the columns, in the free stretch up to the next board
+        const lo = Math.max(cv.a0 + .6, fit(ze) ? ze + .5 : 0), hi = Math.min(cv.a1 - .6, i < n - 1 ? a + L / n - 11 * k - 2.1 : 1e9), S = BAND.reduce((x, y) => x + y, 0), m = hi - lo > S ? 3 : hi - lo > BAND[0] + BAND[1] ? 2 : hi - lo > BAND[0] ? 1 : 0, l = BAND.slice(0, m).reduce((x, y) => x + y, 0), yn = Math.min(top - .32, h + 2.86), D = (x: number) => { const o = p.snapL && p.snapR ? (near0 < 0 ? -.34 : .34) : f * .34; return (p.island ? p.mid(x) : p.line(x)) + o; }, hits = (x: number) => poles.some(o => o.a1 > x - .15 && o.a0 < x + l + .15 && Math.abs((o.d0 + o.d1) / 2 - D((o.a0 + o.a1) / 2)) < (o.d1 - o.d0) / 2 + .02) || !e.ug && !p.island && [0, .25, .5, .75, 1].some(t => low(x + l * t, .4));
+        if (m) for (let x = lo + Math.min(1.2, (hi - lo - l) / 2); x < hi - l + .01; x += .5) if (!hits(x)) { band(b, D, yn, x, [wayAt(e, p, -1, x), wayAt(e, p, 1, x)], m); for (let z = x + .5; z < x + l; z += (l - 1) / (m > 1 ? 2 : 1)) b.rbox('paint', D(z), yn + .24, z, .04, Math.max(.05, up(D(z), z) - yn - .24), .04, { col: C.dark }); break; }
+      }
     }
   }
   // an end where another piece of the same platform goes on is no end
@@ -75,7 +83,10 @@ export function furnish(e: Env, p: Plat, idx: number) {
     if (goes(dir === 'F' ? -1 : 1) || len < 60 || e.ug && Math.abs(p.mid(a)) > 40) continue; const w = Math.min(2.9, Math.min(p.w, wAt(p, a)) - 1.9); if (w < 1.3 || occupied(p, a, 1)) continue; const d = p.island ? p.mid(a) : p.line(a) + f * (w / 2 - .1);
     for (const s of [-1, 1]) b.rbox('paint', d + s * w * .42, h, a, .08, 2.7, .08, { col: C.steel }); signBox(b, d, h + 2.35, a, w, w * .1465, 'B', U.name, { back: U.name, lit: .8 }); void dir;
   }
-  if (!e.ug && cfg.lamp !== 'own') for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); }
+  if (!e.ug && cfg.lamp !== 'own') for (let a = p.a0 + 20; a < p.a1 - 15; a += 30) { if (cover(e, p, a) || occupied(p, a, 1.8) || wAt(p, a) < 2.2 || low(a, 2.4)) continue; if (plain(e.c.station.name)) { const d = p.line(a); for (const s of [-1.6, 1.6]) b.rbox('paint', d, h, a + s, .08, 2.8, .08, { col: C.steel }); nameBoard(b, p, d, h + 2.45, a); p.busy.push({ a0: a - 2, a1: a + 2, d0: d - .1, d1: d + .1 }); continue; }
+    // name, destinations and way out, each on its own pair of steel posts with a red inner edge
+    for (const [i, o, l] of [[0, 0, 3], [1, 3.7, 2.9], [2, -3.4, 1.94]] as const) { const x = a + o * (f < 0 ? -1 : 1); if (i && (!q || Math.abs(p.mid(a)) > 26 || x < p.a0 + 6 || x > p.a1 - 6 || occupied(p, x, l / 2 + .2) || cover(e, p, x) || low(x, 1.6))) continue; const d = p.line(x), k = h + 2.42; for (const s of [-1, 1]) { b.rbox('paint', d, h, x + s * l / 2, .1, 2.66, .11, { col: C.steel }); b.rbox('paint', d, h, x + s * (l / 2 - .075), .07, 2.64, .04, { col: rgb(0xc81c2a) }); }
+      const uv = (s: number) => i === 0 ? U.name : i === 1 ? U.dest[wayAt(e, p, s, x)] : U.exit, own = f < 0 ? -1 : 1; signBox(b, d, k, x, l - .15, i === 2 ? .42 : .43, f < 0 ? 'L' : 'R', uv(own), { back: uv(-own), lit: .75, t: .06 }); p.busy.push({ a0: x - l / 2, a1: x + l / 2, d0: d - .1, d1: d + .1 }); } }
   // help posts come last, at the nearest spot clear of every name board
   for (const a of help) for (let i = 0; i < 37; i++) { const x = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .5, d = p.line(x) + f * .1; if (x < p.a0 + 4 || x > p.a1 - 4 || wAt(p, x) < 2.9 || occupied(p, x, .7) || !e.ug && low(x, 1.2) || b.names.some(n => Math.abs(n[0] - d) < 2.6 && Math.abs(n[1] - x) < n[2] + 1.7)) continue; put('help', x, .1, ry, .4, .4); break; }
   // stopping points and door-check monitors for the driver

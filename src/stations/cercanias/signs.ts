@@ -10,9 +10,15 @@ const INK = '#1d2126', RED = CERC_RED;
 type G = CanvasRenderingContext2D;
 const R = (x: number, y: number, w: number, h: number): UV => [(x + 1) / 1024, (y + 1) / 1024, (x + w - 1) / 1024, (y + h - 1) / 1024];
 export const U = {
-  name: R(0, 0, 1024, 150), map: R(0, 152, 1024, 216), exit: R(0, 370, 512, 116), via: Array.from({ length: 16 }, (_, i) => R(512 + (i % 8) * 64, 370 + (i >> 3) * 58, 64, 58)), stop5: R(0, 490, 128, 136), stop10: R(128, 490, 128, 136), lift: R(256, 490, 128, 136), nocross: R(384, 490, 128, 136),
-  facade: R(512, 490, 512, 136), mark: R(3, 3, 144, 137), poster: R(0, 630, 256, 392), zone: R(256, 630, 256, 392), vend: R(512, 630, 256, 392), tick: R(768, 630, 256, 392),
+  /** Red plate with the name: a board on its own, or the first part of a band. */ name: R(0, 0, 1024, 150), /** White part of a band, with the destinations ahead, behind, or just the lines. */ dest: [0, 1, 2].map(i => R(0, 152 + i * 72, 512, 72)), exit: R(0, 370, 512, 116), via: Array.from({ length: 16 }, (_, i) => i < 6 ? R(664 + (i % 3) * 120, 152 + (i > 2 ? 108 : 0), 120, 108) : R(512 + (i % 8) * 64, 370 + (i >> 3) * 58, 64, 58)), stop5: R(0, 490, 128, 136), stop10: R(128, 490, 128, 136), lift: R(256, 490, 128, 136), nocross: R(384, 490, 128, 136),
+  facade: R(512, 490, 512, 136), mark: R(518, 156, 138, 138), poster: R(0, 630, 256, 392), zone: R(256, 630, 256, 392), vend: R(512, 630, 256, 392), tick: R(768, 630, 256, 392),
 };
+/** Stations whose photographs show other signs than the red bands, or that are kept as the player approved them. */
+export const plain = (n: string) => /^(Atocha|Príncipe Pío|Nuevos Ministerios|Delicias)/.test(n);
+/** Where trains from here go next in one direction, busiest destination first, with every line that serves it. */
+function ways(all: Dep[], next: string) { const m = new Map<string, { n: number; l: Set<string> }>(); if (next) for (const d of all) if (d.stops[0][1] === next) { const x = m.get(d.dest) ?? { n: 0, l: new Set() }; x.n++; x.l.add(d.line); m.set(d.dest, x); } return [...m].sort((a, b) => b[1].n - a[1].n).slice(0, 2); }
+/** Which white part belongs to a track: 0 towards the driver's next stop, 1 towards the last one, 2 when the timetable does not tell. */
+export function destFor(c: StationCtx, via: number, own: boolean) { if (own) return c.index < c.count - 1 ? 0 : 2; const C = codeOf(c.route, c.index - 1), F = codeOf(c.route, c.index + 1); let f = 0, b = 0, n = 0; for (const d of departures(codeOf(c.route, c.index))) if (d.plat === String(via)) { n++; if (d.stops[0][1] === F) f++; else if (d.stops[0][1] === C) b++; } return c.index && b > n / 2 ? 1 : f > n / 2 ? 0 : 2; }
 export const roundel = (g: G, x: number, y: number, r: number, bg = RED, fg = '#ffffff') => emblem(g, x, y, r, bg, fg);
 /** Real line badge, fitted in height. */
 export const badge = (g: G, l: string, x: number, y: number, _w: number, h: number) => { g.textBaseline = 'alphabetic'; const w = pill(g, l.replace('-', ''), x, y, h); g.textBaseline = 'middle'; return w; };
@@ -26,18 +32,23 @@ function netMap(g: G, x: number, y: number) {
 }
 function fit(g: G, t: string, size: number, w: number, weight = 700) { let s = size; do g.font = `${weight} ${s}px ${face()}`; while (g.measureText(t).width > w && (s -= 2) > 10); }
 export function signAtlas(c: StationCtx, lines: string[], scale: number) {
-  const nm = c.station.name;
+  const nm = c.station.name, old = plain(nm), black = '#36393d';
   return canvasTex(1024 * scale, 1024 * scale, g => {
     g.scale(scale, scale); g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024); g.textBaseline = 'middle';
     // station name
-    g.fillStyle = RED; g.fillRect(0, 0, 150, 150); emblem(g, 75, 75, 54, '#ffffff', RED); g.fillStyle = INK; g.textAlign = 'left'; fit(g, nm, 92, 826); g.fillText(nm, 176, 82);
-    // line map
-    g.fillStyle = '#fff'; g.fillRect(0, 152, 1024, 216); const col = LINE_COL[c.line] ?? RED, N = c.stationNames, n = N.length, x0 = 66, dx = (1024 - 156) / (n - 1), y = 330;
-    badge(g, c.line, 12, 160, 74, 36); g.fillStyle = col; g.fillRect(x0, y - 5, dx * (n - 1), 10);
-    N.forEach((s, i) => { const X = x0 + i * dx, here = i === c.index; g.fillStyle = here ? RED : '#fff'; g.strokeStyle = here ? RED : INK; g.lineWidth = 3; g.beginPath(); g.arc(X, y, here ? 10 : 7, 0, 7); g.fill(); g.stroke(); g.save(); g.translate(X, y - 14); g.rotate(-.92); g.fillStyle = here ? RED : INK; g.textAlign = 'left'; g.font = `${here ? 700 : 500} 17px ${face()}`; g.fillText(s, 0, 0, 176); g.restore(); });
+    g.fillStyle = RED; if (old) { g.fillRect(0, 0, 150, 150); emblem(g, 75, 75, 54, '#ffffff', RED); g.fillStyle = INK; g.textAlign = 'left'; fit(g, nm, 92, 826); g.fillText(nm, 176, 82); }
+    else { const q = g.createLinearGradient(0, 0, 0, 150); q.addColorStop(0, '#d8202e'); q.addColorStop(1, '#c71826'); g.fillStyle = q; g.fillRect(0, 0, 1024, 150); g.fillStyle = '#fff'; g.textAlign = 'center'; fit(g, nm, 88, 930); g.fillText(nm, 512, 80); }
+    g.fillStyle = RED; g.fillRect(514, 152, 146, 146); emblem(g, 587, 225, 54, '#ffffff', RED);
+    // destinations: line badges and names, two rows
+    { const all = departures(codeOf(c.route, c.index)), C = [c.index + 1, c.index - 1].map(i => i < 0 || i >= c.count ? '' : codeOf(c.route, i)); for (let k = 0; k < 3; k++) { const y = 152 + k * 72, W = k < 2 ? ways(all, C[k]) : []; g.fillStyle = '#eceeec'; g.fillRect(0, y, 512, 72);
+      if (W.length) W.forEach(([d, x], i) => { const h = W.length > 1 ? 25 : 32, Y = y + (W.length > 1 ? 21 + i * 31 : 37); let X = 22; for (const l of [...x.l].sort()) { X += badge(g, l, X, Y - h / 2, 0, h) + 5; } g.fillStyle = '#43484d'; g.textAlign = 'left'; g.font = `500 ${h * 1.06}px ${face()}`; g.fillText(nameOf(d), X + 6, Y + 1, 498 - X); });
+      else { let X = 22; for (const l of lines.slice(0, 7)) { X += badge(g, l, X, y + 21, 0, 30) + 8; } } } }
     // way out
-    g.fillStyle = '#2b3036'; g.fillRect(0, 370, 512, 116); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.moveTo(96, 428); g.lineTo(28, 428); g.moveTo(56, 400); g.lineTo(28, 428); g.lineTo(56, 456); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `700 58px ${face()}`; g.fillText('Salida', 126, 414); g.font = `400 30px ${face()}`; g.fillStyle = '#c9ced4'; g.fillText('Way out', 128, 460); pict(g, 'stairs', 340, 384, 80); pict(g, 'lift', 424, 384, 80);
-    for (let i = 0; i < 16; i++) { const x = 512 + (i % 8) * 64, y = 370 + (i >> 3) * 58; g.fillStyle = '#2b3036'; g.fillRect(x, y, 64, 58); g.fillStyle = '#c9ced4'; g.textAlign = 'center'; g.font = `500 13px ${face()}`; g.fillText('Vía', x + 32, y + 11); g.fillStyle = '#fff'; g.font = `700 38px ${face()}`; g.fillText(String(i + 1), x + 32, y + 38, 54); }
+    if (old) { g.fillStyle = '#2b3036'; g.fillRect(0, 370, 512, 116); g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.moveTo(96, 428); g.lineTo(28, 428); g.moveTo(56, 400); g.lineTo(28, 428); g.lineTo(56, 456); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `700 58px ${face()}`; g.fillText('Salida', 126, 414); g.font = `400 30px ${face()}`; g.fillStyle = '#c9ced4'; g.fillText('Way out', 128, 460); pict(g, 'stairs', 340, 384, 80); pict(g, 'lift', 424, 384, 80); }
+    else { g.fillStyle = black; g.fillRect(0, 370, 512, 116); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.moveTo(80, 428); g.lineTo(26, 428); g.moveTo(48, 406); g.lineTo(26, 428); g.lineTo(48, 450); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `700 50px ${face()}`; g.fillText('Salida/', 100, 431); const w = g.measureText('Salida/').width; g.font = `italic 300 50px ${face()}`; g.fillText('Exit', 102 + w, 431, 276 - w); disc(g, 'stairs', 412, 428, 26, black); disc(g, 'lift', 474, 428, 26, black); }
+    // track numbers
+    for (let i = 0; i < 16; i++) { const [x0, y0, x1, y1] = U.via[i], w = i < 6 ? 120 : 64, h = i < 6 ? 108 : 58, x = Math.round(x0 * 1024) - 1, y = Math.round(y0 * 1024) - 1, m = x + w / 2; void x1; void y1; if (old) { g.fillStyle = '#2b3036'; g.fillRect(x, y, w, h); g.fillStyle = '#c9ced4'; g.textAlign = 'center'; g.font = `500 ${h * .22}px ${face()}`; g.fillText('Vía', m, y + h * .19); g.fillStyle = '#fff'; g.font = `700 ${h * .66}px ${face()}`; g.fillText(String(i + 1), m, y + h * .66, w * .84); continue; }
+      const dark = /^(Coslada|Pitis)/.test(nm), M = y + h * (dark ? .58 : .5), r = h * (dark ? .39 : .45); g.fillStyle = dark ? black : '#cfd2d1'; g.fillRect(x, y, w, h); g.fillStyle = '#d3202e'; g.fillRect(x, y, w * .07, h); g.beginPath(); g.moveTo(m, M - r); g.lineTo(m + r, M); g.lineTo(m, M + r); g.lineTo(m - r, M); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; if (dark) { g.font = `italic 500 ${h * .13}px ${face()}`; g.fillText('Vía/Platform', m, y + h * .11, w * .8); } g.font = `700 ${r * 1.12}px ${face()}`; g.fillText(String(i + 1), m, M + r * .05, r * 1.1); }
     // stopping markers
     for (const [i, t] of [[0, String(c.coaches ?? (c.train === 's446' ? 3 : 5))], [1, '10']] as [number, string][]) { const x = i * 128; g.fillStyle = INK; g.fillRect(x, 490, 128, 136); g.fillStyle = '#fff'; g.fillRect(x + 7, 497, 114, 122); g.fillStyle = INK; g.textAlign = 'center'; g.font = `700 78px ${face()}`; g.fillText(t, x + 64, 548); g.font = `700 22px ${face()}`; g.fillText('COCHES', x + 64, 603, 104); }
     pict(g, 'lift', 256, 490, 128, 136); g.fillStyle = '#fff'; g.fillRect(384, 490, 128, 136); g.strokeStyle = RED; g.lineWidth = 11; g.beginPath(); g.arc(448, 546, 44, 0, 7); g.moveTo(418, 516); g.lineTo(478, 576); g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(448, 520, 7, 0, 7); g.fill(); g.fillRect(442, 529, 12, 26); g.fillRect(436, 554, 7, 22); g.fillRect(453, 554, 7, 22); g.font = `700 13px ${face()}`; g.fillText('PROHIBIDO EL PASO', 448, 612, 118);
@@ -60,6 +71,8 @@ export function signAtlas(c: StationCtx, lines: string[], scale: number) {
       g.fillStyle = '#31373b'; g.beginPath(); g.roundRect(806, 930, 180, 60, 8); g.fill(); g.fillStyle = '#0b0d0e'; g.beginPath(); g.roundRect(814, 938, 164, 44, 5); g.fill(); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(818, 942, 156, 12); }
   }, { repeat: false, aniso: 8 });
 }
+/** White round pictogram of the way-out signs, cut out in the colour of the sign. */
+function disc(g: G, k: 'lift' | 'stairs', x: number, y: number, r: number, ink: string) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = ink; g.lineWidth = r * .16; g.lineCap = 'round'; g.beginPath(); if (k === 'stairs') { g.moveTo(x - r * .6, y + r * .42); g.lineTo(x - r * .3, y + r * .42); g.lineTo(x + r * .3, y - r * .34); g.lineTo(x + r * .62, y - r * .34); g.stroke(); g.beginPath(); g.arc(x - r * .08, y - r * .42, r * .15, 0, 7); g.fill(); } else { g.strokeRect(x - r * .5, y - r * .38, r, r * .86); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(x + s * r * .25 - r * .14, y - r * .02 * s); g.lineTo(x + s * r * .25, y - r * .2 * s); g.lineTo(x + s * r * .25 + r * .14, y - r * .02 * s); g.moveTo(x + s * r * .25, y - r * .18 * s); g.lineTo(x + s * r * .25, y + r * .22 * s); } g.stroke(); } g.lineCap = 'butt'; }
 function pict(g: G, k: 'lift' | 'stairs', x: number, y: number, s: number, h = s) {
   g.fillStyle = '#1f5fa8'; g.fillRect(x, y, s, h); const q = s / 80; g.save(); g.translate(x, y + (h - s) / 2); g.scale(q, q); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = 5;
   if (k === 'stairs') { g.beginPath(); g.moveTo(10, 66); for (let i = 0; i < 4; i++) { g.lineTo(10 + i * 14 + 6, 66 - i * 13); g.lineTo(10 + i * 14 + 6, 53 - i * 13); } g.lineTo(70, 14); g.stroke(); }
