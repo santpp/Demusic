@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { prepareFan } from './atochafan';
-import { prepareThroat } from './chamartinthroat';
+import { fanHas, prepareFan } from './atochafan';
+import { prepareThroat, throatPlace } from './chamartinthroat';
 import { loadJson } from './load';
 import type { Frame, PlatformRect, StationData } from '../types';
 export interface RouteJson {
@@ -10,6 +10,8 @@ export interface RouteJson {
 }
 const NAMES: Record<string, string> = { 'Atocha-Cercanías': 'Atocha', 'Madrid-Chamartín-Clara Campoamor': 'Chamartín-Clara Campoamor', 'Madrid-Príncipe Pío': 'Príncipe Pío', 'El Barrial-Centro Comercial Pozuelo': 'El Barrial-C.C. Pozuelo', 'Mirasierra - Paco de Lucía': 'Mirasierra-Paco de Lucía', 'Galapagar - La Navata': 'Galapagar-La Navata', 'Villalba de Guadarrama': 'Villalba' };
 const UP = new THREE.Vector3(0, 1, 0);
+/** Half the distance between the middles of the rails of Iberian gauge, and the places where the cant is worked out. */
+export const HALF = .86; const CS = 5;
 /** Remove duplicate mapped platforms and keep edges clear of the train. */
 function cleanPlatforms(p: PlatformRect[], metro: boolean): PlatformRect[] {
   const near = (a: PlatformRect) => (a[2] <= 0 && a[3] >= 0 ? 0 : Math.min(Math.abs(a[2]), Math.abs(a[3]))), out: PlatformRect[] = [], edge = metro ? 1.32 : 1.62;
@@ -64,6 +66,28 @@ export class Route {
   }
   /** Signed curvature (1 / radius, positive to the right) averaged over a car length. */
   curve(s: number) { const a = this.at(Math.max(0, s - 12)), m = this.at(s), b = this.at(Math.min(this.length, s + 12)), ux = m.x - a.x, uz = m.z - a.z, vx = b.x - m.x, vz = b.z - m.z; return Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz) / 12; }
+  private tilt?: Float32Array;
+  /** Superelevation in millimetres, positive when the train leans to the right: what the speed of the line asks for less an allowed deficiency, eased in and out. */
+  private bank(): Float32Array {
+    const n = Math.ceil(this.length / CS) + 1, t = new Float32Array(n); if (this.metro) return t; const cap = new Float32Array(n).fill(140), hold = new Float32Array(n), G = 2 * HALF * 1000 / 9.81;
+    for (const st of this.stations) for (const p of st.plats) if (Math.min(Math.abs(p[2]), Math.abs(p[3])) < 3.2) for (let i = Math.max(0, Math.floor(p[0] / CS)); i <= Math.min(n - 1, p[1] / CS); i++) { hold[i] = 1; cap[i] = st.ug ? 60 : 100; }
+    for (let i = 0; i < n; i++) { const s = i * CS; if (this.tunnel(s)) cap[i] = Math.min(cap[i], 80); }
+    // points beside or in our track: less
+    for (const k of this.d.tracks) for (const e of [0, k.p.length - 3]) { const x = k.p[e] / 100, z = -k.p[e + 1] / 100, s0 = Math.min(this.n - 1, Math.max(0, Math.round(k.s[e ? 1 : 0] / this.d.step))); let b = 9, w = -1; for (let j = Math.max(0, s0 - 6); j <= Math.min(this.n - 1, s0 + 6); j++) for (let u = 0; u < 1 && j + 1 < this.n; u += .1) { const q = Math.hypot(this.X[j] + (this.X[j + 1] - this.X[j]) * u - x, this.Z[j] + (this.Z[j + 1] - this.Z[j]) * u - z); if (q < b) { b = q; w = (j + u) * this.d.step; } } if (b < 1.2) for (let i = Math.max(0, Math.floor((w - 35) / CS)); i <= Math.min(n - 1, (w + 35) / CS); i++) cap[i] = Math.min(cap[i], 60); }
+    for (let i = 0; i < n; i++) { const s = Math.min(this.length, i * CS), c = this.curve(s), r = 1 / Math.max(1e-6, Math.abs(c)); if (r > 5000) continue; const v = this.limit(s) / 3.6; let e = hold[i] ? 5e4 / r * THREE.MathUtils.clamp((3e3 - r) / 1e3, 0, 1) : .7 * G * v * v / r; /* by a platform trains stop: from the radius alone */ const q = this.at(s); if (fanHas(q.x, q.z) || throatPlace(q) !== null) e = cap[i] = 0; t[i] = Math.sign(c) * Math.min(150, e); }
+    for (let k = 0; k < 2; k++) { const b = t.slice(); for (let i = 0; i < n; i++) { let a = 0; for (let j = -4; j <= 4; j++) a += b[Math.max(0, Math.min(n - 1, i + j))]; t[i] = a / 9; } }
+    const lim = CS * 2; for (let i = 1; i < n; i++) cap[i] = Math.min(cap[i], cap[i - 1] + lim); for (let i = n - 2; i >= 0; i--) cap[i] = Math.min(cap[i], cap[i + 1] + lim); // at most 2 mm a metre
+    for (let i = 0; i < n; i++) { t[i] = Math.sign(t[i]) * Math.min(cap[i], Math.max(0, Math.abs(t[i]) - 5)); }
+    const by = (v: number, o: number) => THREE.MathUtils.clamp(v, o > 0 ? 0 : o - lim, o < 0 ? 0 : o + lim); for (let i = 1; i < n; i++) t[i] = by(t[i], t[i - 1]); for (let i = n - 2; i >= 0; i--) t[i] = by(t[i], t[i + 1]);
+    return t;
+  }
+  /** Cant of the player's track as a slope across the rails, positive when it falls to the right. The inner rail keeps the height of the route, the outer one is raised. */
+  cant(s: number) { const t = (this.tilt ??= this.bank()), u = Math.max(0, Math.min(t.length - 1.001, s / CS)), i = Math.floor(u); return (t[i] + (t[i + 1] - t[i]) * (u - i)) / (2000 * HALF); }
+  /** The same for a track beside it that runs along (tx, tz), positive when it falls to its own right: level again 9 to 14 m off, or on another level. */
+  lean(p: { x: number; y: number; z: number; s: number }, tx: number, tz: number) {
+    if (!(p.s >= 0 && p.s <= this.length)) return 0; const c = this.cant(p.s); if (!c) return 0; const f = this.frame(p.s), dx = p.x - f.p.x, dz = p.z - f.p.z, h = Math.hypot(f.t.x, f.t.z), k = (tx * f.t.x + tz * f.t.z) / h;
+    if (Math.abs(p.y - f.p.y) > .8) return 0; return c * Math.sign(k) * THREE.MathUtils.clamp((14 - Math.abs(dx * f.r.x + dz * f.r.z)) / 5, 0, 1) * THREE.MathUtils.clamp((Math.abs(k) - .94) / .04, 0, 1);
+  }
   frame(s: number, origin?: THREE.Vector3): Frame {
     const p = this.at(s), a = this.at(Math.max(0, s - 1)), t = this.at(Math.min(this.length, s + 1)).sub(a).normalize();
     const r = new THREE.Vector3().crossVectors(t, UP).normalize(); if (origin) p.sub(origin); return { p, t, r };

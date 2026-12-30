@@ -5,13 +5,13 @@ import { aveFleet, aveLength, type Fleet, type LineKind } from '../trains/ave';
 import { TRAINS } from '../trains/index';
 import { loadCiviaPack } from '../trains/pack/civia';
 import { loadM6000Pack, m6000FromPack } from '../trains/pack/m6000';
-import { type Shells, shells } from '../trains/shells';
+import { lean, type Shells, shells } from '../trains/shells';
 import { R450_LENGTH } from '../trains/r450';
 import { fanHeight } from './atochafan';
 import { throatFast } from './chamartinthroat';
 import { along, type Kind, type Lane, lanes, type Nb, Plan } from './lanes';
 import { loadJson } from './load';
-import type { Route } from './route';
+import { HALF, type Route } from './route';
 
 type V3 = THREE.Vector3;
 export interface TrafficView { s: number; v: number; time: number; night: number; under: number; /** In the scene's space, relative to its origin. */ camera: V3; playerLength: number }
@@ -49,8 +49,8 @@ export class Traffic {
     for (const s of this.bodies.values()) { s.eye.copy(w.camera); s.begin(); } for (const f of this.fleets.values()) f.begin(); const cx = w.camera.x + o.x, cz = w.camera.z + o.z, near = new Set<Kind>(); let pass = 0; const tr = r.frame(Math.max(0, Math.min(r.length, w.s))).r, B = this.bell; B.k = 0; B.ahead = 999;
     const show = (l: Lane, kind: Kind, units: number, len: number, d: number, dir: 1 | -1, hint: { hint: number }) => {
       const e0 = Math.hypot(l.x[hint.hint] - cx, l.z[hint.hint] - cz); if (e0 > 1700 + len) return false; along(l, d, P, hint); const e = Math.hypot(P.x - cx, P.z - cz); if (e < 160 + len) near.add(kind);
-      const at = { hint: hint.hint }, p = (b: number, v: V3) => { const u = d - dir * b; along(l, u, P, at); /* still inside the tunnel it comes out of */ return v.set(P.x - o.x, P.y - o.y - (l.hs && u < 0 ? 80 : 0), P.z - o.z); }, s = this.bodies.get(kind);
-      if (s) for (let i = 0; i < units; i++) s.put(p, i * s.len, i > 0, i === 0, i === units - 1); else this.fleets.get(kind)?.put(p, 0, -1); return true;
+      const at = { hint: hint.hint }, p = (b: number, v: V3) => { const u = d - dir * b; const g = along(l, u, P, at), K = l.k ? l.k[g] + (l.k[g + 1] - l.k[g]) * Math.max(0, Math.min(1, (u - l.d[g]) / (l.d[g + 1] - l.d[g] || 1))) : 0, tx = l.x[g + 1] - l.x[g], tz = l.z[g + 1] - l.z[g], q = K / (Math.hypot(tx, tz) || 1); lean.set(-tz * q, 1, tx * q); P.y += Math.abs(K) * HALF; /* still inside the tunnel it comes out of */ return v.set(P.x - o.x, P.y - o.y - (l.hs && u < 0 ? 80 : 0), P.z - o.z); }, s = this.bodies.get(kind);
+      if (s) for (let i = 0; i < units; i++) s.put(p, i * s.len, i > 0, i === 0, i === units - 1); else this.fleets.get(kind)?.put(p, 0, -1); lean.set(0, 1, 0); return true;
     };
     for (const t of this.plan.runs) { show(t.lane, t.kind, t.units, t.len, t.d, t.dir, t); const k = this.beside(t.lane, t.d, t.d - t.dir * t.len, h, t.v, w.v, t.dir), S = this.spot; if (S.near && (k > B.k || (k === B.k && S.out < B.ahead))) { B.k = k; B.ahead = S.out; B.rel = S.rel; B.u = S.u; B.side = S.x * tr.x + S.z * tr.z > 0 ? 1 : -1; B.car = t.len / Math.max(1, Math.round(t.len / 19)); } pass = Math.max(pass, k); } this.meeting = B.k > 0 || B.ahead < 90 ? B : null;
     for (const t of this.plan.parked) show(t.lane, t.kind, t.units, t.len, t.d, t.dir, t); this.passing += (pass - this.passing) * Math.min(1, dt * 7);

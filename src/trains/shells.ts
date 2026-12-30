@@ -7,7 +7,9 @@ import { r450, r450Sheet, R450_LENGTH } from './r450';
 
 type Place = (d: number, o: THREE.Vector3) => THREE.Vector3;
 type G = THREE.BufferGeometry;
-const A = new THREE.Vector3(), B = new THREE.Vector3(), F = new THREE.Vector3(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), I4 = new THREE.Matrix4();
+/** What is up for the car being placed: whoever gives its places tilts it where the track is canted, and sets it back. */
+export const lean = new THREE.Vector3(0, 1, 0);
+const A = new THREE.Vector3(), B = new THREE.Vector3(), F = new THREE.Vector3(), M = new THREE.Matrix4(), I4 = new THREE.Matrix4();
 /** Panes: dark by day; at night a row of lit windows, some with people in them. */
 const LIT = 'float zb = vPz * .58, wn = fract(sin(floor(zb) * 12.99 + 4.1) * 437.5), wf = fract(zb); vec3 winLight = vec3(1., .8, .54) * step(1.12, vPx) * (.3 + .5 * wn) * smoothstep(.02, .08, wf) * smoothstep(.98, .92, wf);';
 function paneMat(night: { value: number }) {
@@ -50,7 +52,7 @@ export class Shells {
   /** p(d): point d metres behind the front of the train; the unit starts at s. rev: coupled the other way round. first, last: whether its ends are those of the train. */
   put(p: Place, s: number, rev = false, first = true, last = true) {
     const C = this.k.cars, n = C.length; if (this.lots.some(l => l.n + n > l.b.instanceCount)) return; for (let i = 0; i < n; i++) {
-      const c = C[rev ? n - 1 - i : i], [a, b] = c.piv, h = c.length / 2, w = rev ? -1 : 1; p(s + h + a * w, A); p(s + h + b * w, B); M.lookAt(B, A, UP); F.subVectors(B, A).normalize(); A.add(B).multiplyScalar(.5).addScaledVector(F, -(a + b) / 2); M.setPosition(A); s += c.length;
+      const c = C[rev ? n - 1 - i : i], [a, b] = c.piv, h = c.length / 2, w = rev ? -1 : 1; p(s + h + a * w, A); p(s + h + b * w, B); M.lookAt(B, A, lean); F.subVectors(B, A).normalize(); A.add(B).multiplyScalar(.5).addScaledVector(F, -(a + b) / 2); M.setPosition(A); s += c.length;
       const e = A.distanceTo(this.eye), lod = e < this.reach[0] ? 0 : e < this.reach[1] ? 1 : 2, k = rev ? n - 1 - i : i, lamp = k === 0 ? (rev ? (last ? 1 : 2) : first ? 0 : 2) : k === n - 1 ? (!rev && last ? 0 : rev && first ? 1 : 2) : 0;
       for (const l of this.lots) { const G = l.ids[k], L = G.length / 3, id = G[lamp * L + Math.min(lod, L - 1)]; if (id < 0 || l.n >= l.b.instanceCount) continue; l.b.setGeometryIdAt(l.n, id); l.b.setMatrixAt(l.n, M); l.b.setVisibleAt(l.n, true); l.n++; }
     }

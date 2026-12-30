@@ -17,7 +17,7 @@ export interface Plat {
   /** Furniture and column line. */
   line(a: number): number; mid(a: number): number;
   openL: boolean; openR: boolean; // free outer edge: needs a fence
-  holes: Hole[]; busy: Hole[]; main: boolean; vends?: number;
+  holes: Hole[]; busy: Hole[]; main: boolean; vends?: number; /** Ends (-1 first, 1 last) from which it ramps down to a foot crossing: open, without a barrier. */ ramps?: number[];
 }
 const ST = 2.5;
 /** Tracks beside the platforms. Lines crossing at a steep angle run at another level (C-5 at Méndez Álvaro) and are left out. */

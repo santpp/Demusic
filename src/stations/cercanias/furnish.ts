@@ -97,7 +97,7 @@ if (plain(e.c.station.name) || e.bands === false) { const nb = [4, 5.2, 2.8, 6.2
   } }
   // passengers stop at a barrier at each end; relay cabinets stand behind it
   if (!e.ug) for (const s of [-1, 1]) {
-    if (goes(s)) continue; const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
+    if (goes(s) || p.ramps?.includes(s)) continue; const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
     const n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) b.rbox('paint', l + (w * i) / n, h, a, .06, 1.1, .06, { col: C.steel }); for (const y of [.14, 1.08]) b.pipe('paint', [[l, h + y, a], [R, h + y, a]], .024, { col: C.steel });
     b.panel('mesh', m, h + .6, a, w, .92, 'B', { col: C.steel, uv: [0, 0, w, 1] }); b.rbox('paint', m, h, a, .06, 1.95, .06, { col: C.steel }); signBox(b, m, h + 1.72, a, .46, .49, 'B', U.nocross, { back: U.nocross, lit: .5, t: .04 });
   }

@@ -1,3 +1,4 @@
+import { dip } from './dips';
 import { rgb, rng } from './geo';
 import { U } from './signs';
 import type { Env } from './furnish';
@@ -14,7 +15,7 @@ const Z = 150, paint = (g: CanvasRenderingContext2D) => { tiles(g, 0, 768, 760, 
 const GREEN = rgb(0x1f5a3c), DGREEN = rgb(0x233a30), STONE = rgb(0xb7a283);
 export function* losMolinos(e: Env): Generator<void, void> {
   const { b, tf, q } = e, r = rng(71), w = nw(e, WORDS, paint), z = sierra(e, w), { F, G, front, block, sheet, cutq, edge, box, rbox, beam, pipe, plant, car, folk, face } = w, { hole, frame, P } = z, num = (i: number) => area(800 + i * 160, 870, Z, Z);
-  yield; paving(e, 'grey');
+  yield; paving(e, 'grey'); dip(e, w, 119, rgb(0xa7a49b));
   const N = edge(-4, -1), S = edge(6.7, 1), S0 = edge(6.7, -1), cl = (a: number) => Math.max(-122, Math.min(121, a));
   yield* b.sp.rigidly(tf.a(0), function* () {
     // ---- the house

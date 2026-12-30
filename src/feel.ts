@@ -33,14 +33,14 @@ class Spring { x = 0; private v = 0; constructor(private w: number, private z: n
 export class Motion {
   readonly pos = new THREE.Vector3(); readonly rot = new THREE.Euler(0, 0, 0, 'YXZ');
   private t = 0; private z = new Spring(7, .32); private y = new Spring(13, .2); private x = new Spring(6, .3); private roll = new Spring(5, .3); private pitch = new Spring(8, .3); private next = 0; private seen = false; private side = 1; private last2 = 0; /** Called when the wheels meet a joint. */ onJoint?: (v: number, hard: boolean) => void; private last = 0;
-  update(dt: number, o: { s: number; v: number; accel: number; power: number; bend: number; /** The other train beside this one: pressed away from it at its bow, drawn to it at its tail. */ meet: { k: number; side: number; rel: number } | null; metro: boolean }) {
+  update(dt: number, o: { s: number; v: number; accel: number; power: number; bend: number; /** Cant of the track, a slope to the right. */ cant: number; /** The other train beside this one: pressed away from it at its bow, drawn to it at its tail. */ meet: { k: number; side: number; rel: number } | null; metro: boolean }) {
     if (dt <= 0) return; this.t += dt; const t = this.t, k = o.v * 3.6, run = Math.min(1.25, k / 90), n = (f: number, p: number) => Math.sin(t * f * 6.283 + p);
     // joints, crossings and dips in the track
     if (Math.abs(o.s - this.last) > 60) this.next = o.s; this.last = o.s;
     if (o.s >= this.next || this.next - o.s > 120) { const hard = Math.random() < .22, a = Math.min(1, k / 50) * (hard ? 1 : .4) * (o.metro ? 1.25 : 1); this.next = o.s + 18 + Math.random() * 50; if (k > 4) { this.y.hit(-.05 * a); this.roll.hit((Math.random() - .5) * .03 * a); this.x.hit((Math.random() - .5) * .045 * a); haptics.tick(hard ? 14 : 7); this.onJoint?.(o.v, hard); } }
     const by = o.meet && o.meet.k > .25 ? o.meet : null, blow = by ? Math.min(1.3, by.rel / 45) ** 2 : 0;
     if (by && !this.seen) { this.side = by.side; this.x.hit(-by.side * (.03 + .13 * blow)); this.roll.hit(-by.side * (.01 + .05 * blow)); haptics.tick(24 + 26 * blow); this.last2 = blow; } else if (!by && this.seen) { this.x.hit(this.side * (.02 + .08 * this.last2)); this.roll.hit(this.side * (.008 + .03 * this.last2)); haptics.tick(14); } this.seen = !!by; const buffet = blow * .0034;
-    const lat = THREE.MathUtils.clamp(o.v * o.v * o.bend, -1.6, 1.6), hum = o.power * Math.max(0, 1 - k / 35) * .0006, r = run * run;
+    const lat = THREE.MathUtils.clamp(o.v * o.v * o.bend - 9.81 * o.cant, -1.6, 1.6), hum = o.power * Math.max(0, 1 - k / 35) * .0006, r = run * run;
     this.pos.set(this.x.step(dt, -lat * .018) + r * .0022 * (n(1.3, 0) + .5 * n(2.9, 2)) + buffet * (n(4.7, 1) + .6 * n(8.3, 0)), this.y.step(dt) + r * .0023 * (n(7.3, 1) + .7 * n(11.9, 3)) + hum * n(23, 0), this.z.step(dt, o.accel * .022));
     this.rot.set(this.pitch.step(dt, o.accel * .006) + r * .001 * n(6.1, 2), 0, this.roll.step(dt, lat * .009) + r * .0016 * (n(.9, 1) + .5 * n(2.3, 0)));
   }

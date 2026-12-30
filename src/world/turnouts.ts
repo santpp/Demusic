@@ -117,7 +117,7 @@ export class Turnouts {
   }
 
   /** Level with the other track as far as the frog, then gradually at its own height. */
-  private level(j: Joint) { const l = j.line, P = j.end ? [...l.p].reverse() : l.p, o = P[0]; let h = this.beside(j.on, o.x, o.z).i, m = 0, far = -1; for (let i = 0; i < P.length; i++) { const p = P[i]; if (i) m += hyp(p.x - P[i - 1].x, p.z - P[i - 1].z); const b = this.beside(j.on, p.x, p.z, h); h = b.i; if (far < 0 && Math.abs(b.lat) > 2.2) far = m; const w = far < 0 ? 1 : 1 - (m - far) / 24; if (w <= 0) break; p.y += (b.y - p.y) * w; } }
+  private level(j: Joint) { const l = j.line, P = j.end ? [...l.p].reverse() : l.p, o = P[0]; let h = this.beside(j.on, o.x, o.z).i, m = 0, far = -1; for (let i = 0; i < P.length; i++) { const p = P[i]; if (i) m += hyp(p.x - P[i - 1].x, p.z - P[i - 1].z); const b = this.beside(j.on, p.x, p.z, h); h = b.i; if (far < 0 && Math.abs(b.lat) > 2.2) far = m; const w = far < 0 ? 1 : 1 - (m - far) / 24; if (w <= 0) break; const y = b.y - b.lat * this.route.lean({ x: p.x + b.tz * b.lat, y: b.y, z: p.z - b.tx * b.lat, s: b.s }, b.tx, b.tz); /* in the plane of its rails where they lie canted */ p.y += (y - p.y) * w; } }
 
   private rail(l: Line, side: number, a: number, b: number, l0: number, r0: number, l1: number, r1: number, h = 0, bare = 0) { if (a > b) { [a, b] = [b, a]; [l0, l1] = [l1, l0]; [r0, r1] = [r1, r0]; } l.parts[side > 0 ? 1 : 0].push({ a, b, l0: Math.min(l0, r0), r0: Math.max(l0, r0), l1: Math.min(l1, r1), r1: Math.max(l1, r1), h, full: false, bare }); }
   private cut(l: Line, side: number, a: number, b: number) { l.cuts[side > 0 ? 1 : 0].push([Math.min(a, b), Math.max(a, b)]); }

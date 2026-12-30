@@ -6,6 +6,7 @@ export interface Nb { pts: Pt[]; tunnel: boolean; /** Metre gauge: none of the t
 export interface Lane {
   n: number; x: Float64Array; y: Float64Array; z: Float64Array; /** Route metres beside each point. */ s: Float64Array; /** Metres along the lane. */ d: Float64Array; tun: Uint8Array; /** Metres right of the player's track. */ lat: Float32Array; len: number;
   /** 1: trains run the way the player does, -1: the other way. */ dir: 1 | -1; hs: boolean; /** Fastest the curves allow, m/s. */ v: Float32Array;
+  /** Cant of the track as a slope to its right. */ k: Float32Array | null;
   /** Platforms: middle and length, in lane metres. */ stops: { d: number; len: number }[];
 }
 /** Least distance between middles of tracks for two trains to pass, and what a lane is moved out to where the map draws it closer. */
@@ -30,9 +31,10 @@ export function lanes(r: Route, nb: Nb[], keep: { x: number; y: number; z: numbe
   const L = S.map((_, i) => link(i)), run: Lane[] = [], side: Lane[] = [], order = S.map((_, i) => i).sort((a, b) => S[b].p[0].s - S[a].p[0].s);
   const flat = (p: Pt) => { const f = r.frame(Math.max(0, Math.min(r.length, p.s))); return (p.x - f.p.x) * f.r.x + (p.z - f.p.z) * f.r.z; };
   const make = (P: (Pt & { t: boolean })[], still = false): Lane => {
-    const n = P.length, o: Lane = { n, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), s: new Float64Array(n), d: new Float64Array(n), tun: new Uint8Array(n), lat: new Float32Array(n), v: new Float32Array(n), len: 0, dir: -1, hs: false, stops: [] };
+    const n = P.length, o: Lane = { n, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), s: new Float64Array(n), d: new Float64Array(n), tun: new Uint8Array(n), lat: new Float32Array(n), v: new Float32Array(n), len: 0, dir: -1, hs: false, k: null, stops: [] };
     /* a few centimetres outwards where the map has the pair too close */ if (!still) { const by = P.map(p => { const w = flat(p); return Math.abs(w) < room + .02 ? (room + .02 - Math.abs(w)) * Math.sign(w) : 0; }); if (by.some(b => b)) { const top = by.map((_, i) => { let m = 0; for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++) if (Math.abs(by[j]) * (1 - Math.abs(j - i) / 9) > Math.abs(m)) m = by[j] * (1 - Math.abs(j - i) / 9); return m; }); P = P.map((p, i) => { const f = r.frame(Math.max(0, Math.min(r.length, p.s))); return { ...p, x: p.x + f.r.x * top[i], z: p.z + f.r.z * top[i] }; }); } }
     P.forEach((p, i) => { o.x[i] = p.x; o.y[i] = p.y; o.z[i] = p.z; o.s[i] = p.s; o.tun[i] = p.t ? 1 : 0; o.lat[i] = flat(p); if (i) o.d[i] = o.d[i - 1] + Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); }); o.len = o.d[n - 1];
+    if (!still && !r.metro) { const k = new Float32Array(n); for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], h = Math.hypot(b.x - a.x, b.z - a.z) || 1; k[i] = r.lean(P[i], (b.x - a.x) / h, (b.z - a.z) / h); } if (k.some(v => v)) o.k = k; }
     for (let i = 0; i < n; i++) { let a = i, b = i; while (a > 0 && o.d[i] - o.d[a] < 25) a--; while (b < n - 1 && o.d[b] - o.d[i] < 25) b++; const w = (j: number, k: number) => Math.atan2(o.z[k] - o.z[j], o.x[k] - o.x[j]), c = a < i && b > i ? Math.abs(((w(i, b) - w(a, i) + 9.4248) % 6.2832) - 3.1416) / ((o.d[b] - o.d[a]) / 2) : 0; o.v[i] = Math.min(75, Math.sqrt(1.3 / Math.max(1e-5, c))); }
     return o;
   };
