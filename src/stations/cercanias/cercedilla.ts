@@ -1,3 +1,4 @@
+import { taper } from './dips';
 import { type P3, type RGB, rgb, rng } from './geo';
 import { U } from './signs';
 import type { Env } from './furnish';
@@ -26,6 +27,7 @@ const BR: RGB = [.8, .74, .68], STONE: RGB = [1.55, 1.4, 1.2], PALE: RGB = [1.75
 export function* cercedilla(e: Env): Generator<void, void> {
   const { b, tf, q } = e, r = rng(89), w = nw(e, WORDS, paint), z = sierra(e, w), { F, G, front, block, sheet, cutq, edge, box, rbox, span, beam, pipe, rail, plant, car, folk, poly, face, sign, table } = w, { hole, arch, frame, shut, gable, P } = z;
   yield; paving(e, 'dashes');
+  taper(e, -1, 80, 107, .45); taper(e, 1, -132, -149, .06); // the left one runs out in a point, the right one begins as a wedge behind the buffer
   const S = edge(5, 1), N = edge(-8.5, -1), N1 = edge(-8.5, 1), cl = (a: number) => Math.max(-140, Math.min(140, a)), Y = P + .02;
   yield* banks(e, w, z, q); // along the track, not on the straight axes
   yield* b.sp.rigidly(tf.a(0), function* () {

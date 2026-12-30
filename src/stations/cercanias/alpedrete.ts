@@ -1,3 +1,4 @@
+import { dip } from './dips';
 import { rgb, rng } from './geo';
 import type { Env } from './furnish';
 import { type Word, area, nw, word } from './noroeste';
@@ -13,7 +14,7 @@ const paint = (g: CanvasRenderingContext2D) => { tiles(g, 0, 768, 760, 200, ['MA
 const GREEN = rgb(0x1f4a3c), SLATE = rgb(0x7c838a), STONE = rgb(0xc2ad8c);
 export function* alpedrete(e: Env): Generator<void, void> {
   const { b, tf, q } = e, r = rng(57), w = nw(e, WORDS, paint), z = sierra(e, w), { F, G, front, block, sheet, cutq, edge, box, rbox, beam, rail, plant, car, folk, poly, bench } = w, { hole, frame, P } = z;
-  yield; paving(e, 'dashes');
+  yield; paving(e, 'dashes'); dip(e, w, -39, rgb(0xa9a59b));
   const S = edge(4, 1), S0 = edge(4, -1), N = edge(-7.5, -1), N1 = edge(-7.5, 1), cl = (a: number) => Math.max(-150, Math.min(150, a));
   yield* b.sp.rigidly(tf.a(0), function* () {
     const Y = P + .02, W3: [string, typeof WHITE, number] = ['plaster', WHITE, .33], FR: typeof WHITE = rgb(0x27423a);

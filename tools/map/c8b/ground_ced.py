@@ -47,9 +47,9 @@ u=way(aa,dd);T[u]=Z[u]-9.45;w[u]=20;cap[u]=False
 st=(aa>-12)&(aa<150)&(dd<-17.5)&(dd>-26);w[st]=4 # the street
 S=[(Q,T,w,cap)]
 BED=[]
-# rail beds: never above the foot of the ballast
+# rail beds: never above the foot of the ballast, nor inside the line's own tunnels
 def bed(p,skip):
-    n=len(p);f=np.arange(0,n-1.001,.12);i=f.astype(int);v=(f-i)[:,None];q=p[i]*(1-v)+p[i+1]*v;t=p[i+1,:2]-p[i,:2];t/=np.maximum(np.hypot(*t.T),1e-6)[:,None];r=np.c_[t[:,1],-t[:,0]];m=~skip(i);q,r=q[m],r[m];s,_,_=ad(q[:,:2]);BED.append(q[np.abs(s)<300]);k=(s>A0+5)&(s<A1-6)&(np.hypot(*(q[:,:2]-c0).T)<460)&(np.abs(s-162.3)>13);q,r=q[k],r[k]
+    n=len(p);f=np.arange(0,n-1.001,.12);i=f.astype(int);v=(f-i)[:,None];q=p[i]*(1-v)+p[i+1]*v;t=p[i+1,:2]-p[i,:2];t/=np.maximum(np.hypot(*t.T),1e-6)[:,None];r=np.c_[t[:,1],-t[:,0]];m=~skip(i);q,r=q[m],r[m];s,_,zo=ad(q[:,:2]);o=~(tn[((s+s0)//10).astype(int)]&(np.abs(q[:,2]-zo)<3));q,r,s=q[o],r[o],s[o];BED.append(q[np.abs(s)<300]);k=(s>A0+5)&(s<A1-6)&(np.hypot(*(q[:,:2]-c0).T)<460)&(np.abs(s-162.3)>13);q,r=q[k],r[k]
     for e in(0,-1.6,1.6,-2.8,2.8): S.append((q[:,:2]+r*e,q[:,2]-1.0,np.full(len(q),3.),np.ones(len(q),bool)))
 fl=lambda s:[b for a,b in j['flags'] if a<=max(0,s)][-1]
 tn=np.array([bool(fl(i*10)&1) for i in range(len(P))]);bed(P,lambda i:tn[i]|tn[np.minimum(i+1,len(P)-1)])

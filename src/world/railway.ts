@@ -250,8 +250,8 @@ export class Railway {
     }
     // foot crossings between platforms: panels flush with the rails, inside and beside them
     for (const [s, d0, d1, w, pale] of R.d.walks ?? []) if (s >= s0 && s < s1) {
-      const p = pt(s), m = pale ? M.conc : M.dark, T = R.tracksAt(s).filter(d => d > d0 && d < d1), g = this.gauge, slab = (a: number, b: number) => { if (b - a > .1) box(m, p, (a + b) / 2, -.09, b - a, .17, w); }; let x = d0;
-      for (const d of T) { slab(x, d - g - .045); slab(d - g + .1, d + g - .1); x = d + g + .045; } slab(x, d1);
+      const p = pt(s), m = pale ? M.conc : M.dark, T = R.tracksAt(s).filter(d => d > d0 && d < d1), g = this.gauge, k = R.cant(s), slab = (a: number, b: number, ha: number, hb: number) => { if (b - a > .1) box(m, p, (a + b) / 2, -.09 + (ha + hb) / 2, b - a, .17, w, Math.atan2(hb - ha, b - a)); }; let x = d0, h = 0; // from rail to rail, also where they lie canted
+      for (const d of T) { const l = rise(k, -g), r = rise(k, g); slab(x, d - g - .045, h, l); slab(d - g + .1, d + g - .1, l, r); x = d + g + .045; h = r; } slab(x, d1, h, 0);
     }
     // buffers: posts of old rail on both rails, with stays, and a painted beam across
     for (const [l, p, e] of ends) {
