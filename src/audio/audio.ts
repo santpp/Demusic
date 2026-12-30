@@ -101,9 +101,9 @@ export class TrainAudio {
     const f = { clear: 'r463_asfa_via_libre.wav', caution: 'r463_asfa_pre-parada.wav', stop: 'r463_asfa1.wav', ack: '', over: '', brake: '' }[k]; if (f && this.sms?.extra(f, .45)) return;
     const T = { clear: [[1000, 0, .12]], caution: [[1200, 0, .18], [1200, .26, .18]], stop: [[1500, 0, .16], [1500, .22, .16], [1500, .44, .16]], ack: [[800, 0, .07]], over: [[1700, 0, .09], [1700, .14, .09]], brake: [[620, 0, .5]] }[k]; for (const [q, at, len] of T) this.tone(q, at, len, .07, 'square');
   }
-  private pa: { b: AudioBuffer[]; at: Record<string, AudioBuffer[]>; not?: AudioBuffer; train: Record<string, AudioBuffer> } | null = null;
+  private pa: { b: AudioBuffer[]; at: Record<string, AudioBuffer[]>; not?: AudioBuffer } | null = null;
   /** Recorded station announcements, if this copy has them. */
-  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; at?: Record<string, string[]>; noCrossing?: string; /** Said on board, by station, or station@line. */ train?: Record<string, string> }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); const b = await Promise.all(j.station.map(get)), at: Record<string, AudioBuffer[]> = {}; for (const k in j.at ?? {}) at[k] = await Promise.all(j.at![k].map(get)); const train: Record<string, AudioBuffer> = {}; for (const k in j.train ?? {}) train[k] = await get(j.train![k]); this.pa = { b, at, train, not: j.noCrossing ? b[j.station.indexOf(j.noCrossing)] : undefined }; } catch { this.pa = null; } }
+  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; at?: Record<string, string[]>; noCrossing?: string }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); const b = await Promise.all(j.station.map(get)), at: Record<string, AudioBuffer[]> = {}; for (const k in j.at ?? {}) at[k] = await Promise.all(j.at![k].map(get)); this.pa = { b, at, not: j.noCrossing ? b[j.station.indexOf(j.noCrossing)] : undefined }; } catch { this.pa = null; } }
   /** Whether a station has announcements of its own. */
   hasCalls(name: string) { return Object.keys(this.pa?.at ?? {}).some(k => name.startsWith(k)); }
   /** A station's own loudspeakers, heard through the open doors. `cross`: passengers cross the tracks here on boards, so nobody tells them not to. */
@@ -115,13 +115,22 @@ export class TrainAudio {
   brakeRelease() { if (!this.hasReal) this.burst(.9, 2800, .28); }
   warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }
   private said?: AudioBufferSourceNode;
-  /** An announcement on board: the player's own recording under any of these names, or the real one that came with the game. Without either, the jingle alone: no synthetic voice. */
+  /** Phrases of the game's own announcer, a synthetic voice of nobody in particular (tools/voz), and which of them make up each message. */
+  private voz?: Promise<{ bin: ArrayBuffer; parts: [number, number][]; says: Record<string, [number, number][]> }>;
+  private talk?: GainNode; private turn = 0;
+  private hush() { this.turn++; try { this.said?.stop(); } catch { /* already over */ } this.talk?.disconnect(); this.talk = undefined; }
+  /** An announcement on board: the player's own recording under any of these names, or the game's announcer after the jingle. */
   async announce(...names: string[]) {
-    if (this.muted) return; const c = this.ctx, play = (b: AudioBuffer, at: number, gain: number) => { try { this.said?.stop(); } catch { /* already over */ } const s = this.said = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = gain; s.connect(g).connect(this.out); s.start(at); };
-    for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (b) { play(await c.decodeAudioData(await b.arrayBuffer()), 0, .95); return; } } catch { /* unreadable */ }
-    const own = this.train[0] === 'm' ? undefined : names.map(n => this.pa?.train[n]).find(Boolean), wait = this.chime(); if (own) play(own, c.currentTime + wait, .7);
+    if (this.muted) return; this.hush(); const c = this.ctx, me = this.turn;
+    for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (!b) continue; const a = await c.decodeAudioData(await b.arrayBuffer()); if (me !== this.turn) return; const s = this.said = c.createBufferSource(), g = c.createGain(); s.buffer = a; g.gain.value = .95; s.connect(g).connect(this.out); s.start(); return; } catch { /* unreadable */ }
+    if (me !== this.turn) return; let t = c.currentTime + this.chime();
+    try {
+      const v = await (this.voz ??= (async () => { const [j, bin] = await Promise.all([fetch('data/voz/voz.json').then(r => r.json()), fetch('data/voz/voz.bin').then(r => r.arrayBuffer())]); return { ...j, bin }; })()), m = names.map(n => v.says[n]).find(Boolean); if (!m) return;
+      const b = await Promise.all(m.map(([i]: [number, number]) => c.decodeAudioData(v.bin.slice(v.parts[i][0], v.parts[i][0] + v.parts[i][1])))); if (me !== this.turn) return;
+      const g = this.talk = c.createGain(); g.gain.value = .85; g.connect(this.out); t = Math.max(t, c.currentTime + .05); b.forEach((a, i) => { const s = c.createBufferSource(); s.buffer = a; s.connect(g); s.start(t); t += a.duration + m[i][1]; });
+    } catch { this.voz = undefined; /* not loaded: the jingle alone */ }
   }
   /** The sound before a message; returns how long to wait for the voice. */
   private chime() { if (this.shot('chime', .7)) return 1.1; if (this.train[0] !== 'm') { playJingle(this.ctx, this.out, this.ctx.currentTime + .03); return JINGLE_LENGTH + .25; } [659, 523].forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); return 1.1; }
-  dispose() { this.shutting?.(); this.inv?.dispose(); this.sms?.dispose(); void this.ctx.close(); shared = undefined; }
+  dispose() { this.hush(); this.shutting?.(); this.inv?.dispose(); this.sms?.dispose(); void this.ctx.close(); shared = undefined; }
 }
