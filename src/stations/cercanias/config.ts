@@ -10,7 +10,7 @@ import { type BridgeStyle, C } from './kit';
  */
 export interface Cfg {
   lines: string[]; h?: number; pave?: RGB; canopies?: { a: [number, number]; d: number; s: string; lift?: number }[];
-  bridge?: { a: number; ext: [number, number]; style: BridgeStyle; col: RGB; lifts?: boolean; out?: boolean; /** Passes over the platforms without stairs to them. */ bare?: boolean }[]; road?: { a: number; w: number }[]; sub?: { a: number; dir: 1 | -1 }[]; shelters?: { a: number; d: number }[];
+  bridge?: { a: number; ext: [number, number]; style: BridgeStyle; col: RGB; lifts?: boolean; out?: boolean; /** Passes over the platforms without stairs to them. */ bare?: boolean }[]; road?: { a: number; w: number }[]; sub?: { a: number; dir: 1 | -1 }[]; /** True ends of the platform at d. */ reach?: { d: number; a: [number, number] }; shelters?: { a: number; d: number }[];
   bldgs?: Bldg[]; over?: (Bldg & { stair: number })[]; crowd: number; accent: RGB; lamp?: 'post' | 'fernando' | 'own'; /* own: lamps and name boards come from the station's own file */ fence?: 'mesh' | 'rail' | 'wall' | 'own'; extra?: PlatformRect[]; infer?: [number, number]; bespoke?: string;
 }
 const EAST = ['C-2', 'C-7'], WEST = ['C-7', 'C-10'], NW = ['C-7', 'C-8'], SIERRA = ['C-8', 'C-10'], CORE = ['C-1', 'C-2', 'C-7', 'C-10'];
@@ -53,6 +53,9 @@ export const CFG: Record<string, Cfg> = {
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
   // Cercedilla to Segovia: platforms as mapped; the rest waits for photographs
   Tablada: { ...RURAL, crowd: .1 }, Gudillos: { ...RURAL, crowd: .08 }, 'San Rafael': { ...RURAL, crowd: .3 }, 'El Espinar': { ...RURAL, crowd: .3 }, 'Los Ángeles de San Rafael': { ...RURAL, crowd: .12 }, 'Otero-Herreros': { ...RURAL, crowd: .12 }, 'Ortigosa del Monte': { ...RURAL, crowd: .12 }, 'Navas de Riofrío-La Losa': { ...RURAL, crowd: .15 }, Segovia: { lines: ['R'], crowd: .7, accent: C.iron, pave: rgb(0xb5b0a6) },
+  Zarzalejo: { lines: ['C-8a'], crowd: .4, accent: rgb(0x2b8a72), bespoke: 'zarzalejo', lamp: 'own', fence: 'own', pave: rgb(0xc3c0b6) },
+  'Robledo de Chavela': { lines: ['C-8a'], crowd: .3, accent: rgb(0x1f6a42), bespoke: 'robledo', reach: { d: 2.7, a: [-109, 99] }, lamp: 'own', fence: 'own', pave: rgb(0xbfb0a2) },
+  'Santa María de la Alameda-Peguerinos': { lines: ['C-8a'], crowd: .25, accent: rgb(0x2c6145), bespoke: 'santaMaria', lamp: 'own', fence: 'own', pave: rgb(0xa89a8c) },
   Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
   'Las Matas': { lines: SIERRA, crowd: .6, accent: rgb(0xe4e4e0), pave: rgb(0x977973), sub: [{ a: 36, dir: 1 }], bespoke: 'lasMatas' },
   'Pinar de Las Rozas': { lines: SIERRA, crowd: .7, accent: C.steel, bespoke: 'pinar', lamp: 'own', fence: 'rail', pave: rgb(0x9b9a95) },
@@ -70,6 +73,7 @@ const REF: Record<string, Partial<Record<string, [number, number]>>> = {
   'Príncipe Pío': { C10F: [-20.6, 14.71], C7R: [-20.4, 14.7], C10R: [-71.8, -26.28] }, Villalba: { C10R: [-1.4, -24.5], C8F: [-1.4, -14.06], C8R: [34.3, 3.9] }, 'Galapagar-La Navata': { C10R: [1.3, -3.77] }, Torrelodones: { C10R: [.4, -3.96] }, 'Las Matas': { C10R: [43.3, -20.36] }, 'Pinar de Las Rozas': { C10R: [16.6, -3.66], C8F: [16.5, -12.33], C8R: [16.3, -12.33] }, Pirámides: { C10R: [.2, -3.5] }, Delicias: { C10R: [-2.5, -3.6] }, 'Méndez Álvaro': { C10R: [.7, -3.98] },
   'San Yago': { C8F: [5.6, 0], C8R: [4.5, -3.17] }, 'Las Zorreras-Navalquejigo': { C8F: [39.35, 0], C8R: [39.2, -3.45] }, 'El Escorial': { C8F: [1.4, 0], C8R: [-46.85, -5.8] },
   'Los Negrales': { C8R: [1.19, 0] }, Alpedrete: { C8R: [.97, 0] }, 'Collado Mediano': { C8R: [0, 0] }, 'Los Molinos-Guadarrama': { C8R: [-.76, 0] }, Cercedilla: { C8R: [-1.52, 0] },
+  Zarzalejo: { C8R: [-4.47, -4.18] }, 'Robledo de Chavela': { C8R: [-82.47, -4.25] }, 'Santa María de la Alameda-Peguerinos': { C8R: [-2.27, -9.06] },
 };
 /** C-8b, and C-8a to Santa María, have the same track as C-8a as far as Villalba or El Escorial; the stations beyond are drawn in its own frame. The Regional to Segovia runs over the C-8b. */
 const trunk = (r: string) => r.replace(/C8[BS]|MS/, 'C8');

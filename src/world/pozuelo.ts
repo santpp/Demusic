@@ -44,8 +44,10 @@ export function pozueloLevel(x: number, y: number, h: number) {
   { const [a, d] = local(BAR, x, y); if (a > -128 && a < 125 && d > -46 && d < -10) { const w = sm(-126, -104, a) * (1 - sm(98, 124, a)) * sm(-45, -31, d) * (1 - sm(-20.5, -16, d)); return h + (BAR.rail + alsasua(a) - h) * w; } }
   return h;
 }
+/** Zarzalejo, whose file draws the wall along the street and round the forecourt. */
+const ZAR: Place = { x: -38809.798, y: 10979.209, ux: -.945885, uy: -.324502, rail: 979.93 };
 /** Mapped walls and fences that the station files draw themselves, by their middle. */
-export function pozueloFence(x: number, y: number) { { const [a, d] = local(POZ, x, y); if (a > -36 && a < 97 && d > 10 && d < 36) return true; } const [a, d] = local(ARV, x, y); if (a > -112 && a < 112 && d > -24 && d < 90) return true; const [A, D] = local(BAR, x, y); return A > -100 && A < 78 && D > 6 && D < 64; }
+export function pozueloFence(x: number, y: number) { { const [a, d] = local(POZ, x, y); if (a > -36 && a < 97 && d > 10 && d < 36) return true; } { const [a, d] = local(ZAR, x, y); if (a > -100 && a < 40 && d > 10 && d < 28.5) return true; } const [a, d] = local(ARV, x, y); if (a > -112 && a < 112 && d > -24 && d < 90) return true; const [A, D] = local(BAR, x, y); return A > -100 && A < 78 && D > 6 && D < 64; }
 /** Kerbs where no car stands: the platform edge below Calle Alsasua, the square of El Barrial, the street that the Aravaca file draws. */
 export function pozueloKerb(x: number, y: number) { const [a, d] = local(BAR, x, y); if ((a > -130 && a < 60 && d > -13 && d < -5) || (a > -46 && a < 8 && d > 58 && d < 74)) return true; const [A, D] = local(ARV, x, y); return (A > 60 && A < 86 && D > -36 && D < 40) || (A > -8 && A < 56 && D > -35 && D < -28); }
 /** Stretches of street whose surface and markings the station files draw. */
