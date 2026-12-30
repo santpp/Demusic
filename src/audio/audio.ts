@@ -1,5 +1,3 @@
-import type { Phrase } from './avisos';
-import { nativeVoice } from './voz';
 import { closeDoors, JINGLE_LENGTH, playJingle } from './puertas';
 import { LENGTH, playTone, speakers } from './tono';
 import type { TrainId, TrainSystems } from '../types';
@@ -31,7 +29,7 @@ export function unlockAudio() { shared ??= new AudioContext(); void shared.resum
 /** Key of a recorded announcement: station name without accents, spaces or signs. */
 export const voiceKey = (n: string) => `voice/${n.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`;
 export class TrainAudio {
-  readonly ctx = unlockAudio(); private out: GainNode; private bus: GainNode; private filter: BiquadFilterNode; private wet: GainNode; private noise: AudioBuffer; private n: Record<string, { g: GainNode; o?: OscillatorNode; f?: BiquadFilterNode }> = {}; private rec: Partial<Record<Slot, AudioBuffer>> = {}; private loops: Partial<Record<Slot, { s: AudioBufferSourceNode; g: GainNode }>> = {}; private hornOn: (() => void) | null = null; private jointS = 0; private warnT = 0;  private voice; muted = false; private real!: GainNode; private echo!: GainNode; private sms: SmsPlayer | null = null; private was: Record<string, number> = {}; private ann?: SpeechSynthesisVoice; private inv?: Inverter; private gone = 0; private dop = 1; private rub = 0; /** How this stop's brake blocks sing: never twice the same. */ private sing = { g: 0, f: 3000 }; private passG?: GainNode; private passF?: BiquadFilterNode; private passP?: StereoPannerNode; private met = false;
+  readonly ctx = unlockAudio(); private out: GainNode; private bus: GainNode; private filter: BiquadFilterNode; private wet: GainNode; private noise: AudioBuffer; private n: Record<string, { g: GainNode; o?: OscillatorNode; f?: BiquadFilterNode }> = {}; private rec: Partial<Record<Slot, AudioBuffer>> = {}; private loops: Partial<Record<Slot, { s: AudioBufferSourceNode; g: GainNode }>> = {}; private hornOn: (() => void) | null = null; private jointS = 0; private warnT = 0;  private voice; muted = false; private real!: GainNode; private echo!: GainNode; private sms: SmsPlayer | null = null; private was: Record<string, number> = {}; private inv?: Inverter; private gone = 0; private dop = 1; private rub = 0; /** How this stop's brake blocks sing: never twice the same. */ private sing = { g: 0, f: 3000 }; private passG?: GainNode; private passF?: BiquadFilterNode; private passP?: StereoPannerNode; private met = false;
   constructor(readonly train: TrainId) {
     const c = this.ctx; this.voice = VOICE[train]; this.out = c.createGain(); this.out.gain.value = .85; const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 6; this.out.connect(lim).connect(c.destination);
     this.bus = c.createGain(); this.filter = c.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.frequency.value = 5000; this.bus.connect(this.filter).connect(this.out);
@@ -41,7 +39,6 @@ export class TrainAudio {
     const nz = (k: string, type: BiquadFilterType, f0: number, q = .7) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = f0; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.bus); s.start(Math.random() * 0, Math.random() * 3); this.n[k] = { g, f }; };
     osc('car', 'square', 2600); osc('car2', 'sawtooth', 3200); osc('sideA', 'triangle'); osc('sideB', 'triangle'); osc('gear', 'triangle'); osc('gear2', 'sawtooth', 1800); osc('hum', 'sine'); osc('hum2', 'sine');
     nz('roll', 'lowpass', 220); nz('roll2', 'bandpass', 800, .8); nz('wind', 'highpass', 2200); nz('brk', 'bandpass', 2600, 3); nz('sq', 'bandpass', 3400, 22); nz('air', 'highpass', 3000); nz('vent', 'bandpass', 420, 1.1); nz('cmp', 'bandpass', 130, 5);
-    const pick = () => { const v = speechSynthesis.getVoices(); this.ann = v.find(x => x.lang === 'es-ES' && /natural|premium|enhanced|google/i.test(x.name)) ?? v.find(x => x.lang === 'es-ES') ?? v.find(x => x.lang.startsWith('es')); }; if ('speechSynthesis' in window) { pick(); speechSynthesis.addEventListener('voiceschanged', pick); }
   }
   async loadRecordings() { for (const s of Object.keys(SLOTS) as Slot[]) try { const b = await recordings.get(recordings.key(this.train, s)); if (b) this.rec[s] = await this.ctx.decodeAudioData(await b.arrayBuffer()); } catch { /* unreadable recording: keep the synthesised sound */ } }
   /** The player's own recordings of the real train, if this copy of the game has them. */
@@ -104,9 +101,9 @@ export class TrainAudio {
     const f = { clear: 'r463_asfa_via_libre.wav', caution: 'r463_asfa_pre-parada.wav', stop: 'r463_asfa1.wav', ack: '', over: '', brake: '' }[k]; if (f && this.sms?.extra(f, .45)) return;
     const T = { clear: [[1000, 0, .12]], caution: [[1200, 0, .18], [1200, .26, .18]], stop: [[1500, 0, .16], [1500, .22, .16], [1500, .44, .16]], ack: [[800, 0, .07]], over: [[1700, 0, .09], [1700, .14, .09]], brake: [[620, 0, .5]] }[k]; for (const [q, at, len] of T) this.tone(q, at, len, .07, 'square');
   }
-  private pa: { b: AudioBuffer[]; at: Record<string, AudioBuffer[]>; not?: AudioBuffer } | null = null;
+  private pa: { b: AudioBuffer[]; at: Record<string, AudioBuffer[]>; not?: AudioBuffer; train: Record<string, AudioBuffer> } | null = null;
   /** Recorded station announcements, if this copy has them. */
-  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; at?: Record<string, string[]>; noCrossing?: string }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); const b = await Promise.all(j.station.map(get)), at: Record<string, AudioBuffer[]> = {}; for (const k in j.at ?? {}) at[k] = await Promise.all(j.at![k].map(get)); this.pa = { b, at, not: j.noCrossing ? b[j.station.indexOf(j.noCrossing)] : undefined }; } catch { this.pa = null; } }
+  async loadPa() { try { const u = `${import.meta.env.BASE_URL}private/megafonia/`, r = await fetch(`${u}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return; const j = await r.json() as { station: string[]; at?: Record<string, string[]>; noCrossing?: string; /** Said on board, by station, or station@line. */ train?: Record<string, string> }, get = async (f: string) => this.ctx.decodeAudioData(await (await fetch(u + f)).arrayBuffer()); const b = await Promise.all(j.station.map(get)), at: Record<string, AudioBuffer[]> = {}; for (const k in j.at ?? {}) at[k] = await Promise.all(j.at![k].map(get)); const train: Record<string, AudioBuffer> = {}; for (const k in j.train ?? {}) train[k] = await get(j.train![k]); this.pa = { b, at, train, not: j.noCrossing ? b[j.station.indexOf(j.noCrossing)] : undefined }; } catch { this.pa = null; } }
   /** Whether a station has announcements of its own. */
   hasCalls(name: string) { return Object.keys(this.pa?.at ?? {}).some(k => name.startsWith(k)); }
   /** A station's own loudspeakers, heard through the open doors. `cross`: passengers cross the tracks here on boards, so nobody tells them not to. */
@@ -118,24 +115,13 @@ export class TrainAudio {
   brakeRelease() { if (!this.hasReal) this.burst(.9, 2800, .28); }
   warn() { if (this.warnT > 0) return; this.warnT = .5; this.tone(880, 0, .14, .1, 'square'); this.tone(660, .16, .14, .1, 'square'); }
   private said?: AudioBufferSourceNode;
-  /** Speak an announcement. A recording of the real voice is used when the player has added one under any of these names. */
-  async announce(text: Phrase[], ...names: string[]) {
-    if (this.muted) return; for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (!b) continue; const a = await this.ctx.decodeAudioData(await b.arrayBuffer()); try { this.said?.stop(); } catch { /* already over */ } this.hush(); const s = this.said = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = a; g.gain.value = .95; s.connect(g).connect(this.out); s.start(); return; } catch { /* unreadable: use the synthetic voice */ }
-    this.speak(text);
+  /** An announcement on board: the player's own recording under any of these names, or the real one that came with the game. Without either, the jingle alone: no synthetic voice. */
+  async announce(...names: string[]) {
+    if (this.muted) return; const c = this.ctx, play = (b: AudioBuffer, at: number, gain: number) => { try { this.said?.stop(); } catch { /* already over */ } const s = this.said = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = gain; s.connect(g).connect(this.out); s.start(at); };
+    for (const n of names) try { const b = await recordings.get(voiceKey(n)); if (b) { play(await c.decodeAudioData(await b.arrayBuffer()), 0, .95); return; } } catch { /* unreadable */ }
+    const own = this.train[0] === 'm' ? undefined : names.map(n => this.pa?.train[n]).find(Boolean), wait = this.chime(); if (own) play(own, c.currentTime + wait, .7);
   }
-  private turn = 0; private talk?: GainNode;
-  /** Android's own voice, played by the train's small ceiling loudspeakers. */
-  private async tannoy(text: Phrase[], at: number) {
-    const v = nativeVoice!, c = this.ctx, me = this.turn, parts = await Promise.all(text.map(p => v(p[0]).then(b => c.decodeAudioData(b)))); if (me !== this.turn) return;
-    const g = this.talk = c.createGain(), h = c.createBiquadFilter(), l = c.createBiquadFilter(), p = c.createBiquadFilter(); g.gain.value = .9; h.type = 'highpass'; h.frequency.value = 320; l.type = 'lowpass'; l.frequency.value = 5200; p.type = 'peaking'; p.frequency.value = 1900; p.Q.value = .9; p.gain.value = 4; g.connect(h).connect(p).connect(l).connect(this.out);
-    let t = Math.max(at, c.currentTime + .05); parts.forEach((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); t += b.duration + text[i][1]; });
-  }
-  private hush() { this.turn++; this.talk?.disconnect(); this.talk = undefined; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
   /** The sound before a message; returns how long to wait for the voice. */
   private chime() { if (this.shot('chime', .7)) return 1.1; if (this.train[0] !== 'm') { playJingle(this.ctx, this.out, this.ctx.currentTime + .03); return JINGLE_LENGTH + .25; } [659, 523].forEach((f, i) => { this.tone(f, i * .26, .7, .085); this.tone(f * 2, i * .26, .4, .02); }); return 1.1; }
-  private speak(text: Phrase[]) {
-    this.hush(); const me = this.turn, wait = this.chime(); if (nativeVoice) { this.tannoy(text, this.ctx.currentTime + wait).catch(() => { /* this device has no voice */ }); return; } if (!('speechSynthesis' in window)) return;
-    const say = (i: number) => { if (me !== this.turn || i >= text.length) return; const u = new SpeechSynthesisUtterance(text[i][0]); u.lang = 'es-ES'; if (this.ann) u.voice = this.ann; u.rate = .95; u.volume = .9; u.onend = () => setTimeout(say, text[i][1] * 600, i + 1); speechSynthesis.speak(u); }; setTimeout(say, wait * 1000, 0);
-  }
-  dispose() { this.shutting?.(); this.inv?.dispose(); this.sms?.dispose(); this.hush(); void this.ctx.close(); shared = undefined; }
+  dispose() { this.shutting?.(); this.inv?.dispose(); this.sms?.dispose(); void this.ctx.close(); shared = undefined; }
 }

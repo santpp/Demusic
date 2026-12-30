@@ -21,7 +21,6 @@ import { HALF, Route } from './world/route';
 import { Rain } from './world/rain';
 import { Crisp } from './world/crisp';
 import { Post } from './world/post';
-import { leaving, nextStop } from './audio/avisos';
 import { Sky } from './world/sky';
 import { Terrain } from './world/terrain';
 import { Landmarks } from './world/sierra';
@@ -129,8 +128,8 @@ export class Game {
     if (e.type === 'doorsOpen' || e.type === 'doorsClose') haptics.thud(); else if (e.type === 'emergency') haptics.emergency(); else if (e.type === 'overspeed' || e.type === 'spad' || e.type === 'wrongSide') haptics.alarm();
     if (e.type === 'doorsOpen' && !metro && (this.sim.next % 3 === 1 || this.audio?.hasCalls(this.route.stations[this.sim.next]?.name ?? ''))) setTimeout(() => { if (!this.paused && this.sim.doors[0] + this.sim.doors[1] > 0) { const t = this.route.stations[this.sim.next]; this.audio?.stationCall(this.sim.next + (this.sim.time / 600 | 0), t?.name, (this.route.d.walks ?? []).some(w => Math.abs(w[0] - (t?.s ?? -1e9)) < 200), !!t?.ug); } }, 2600);
     if (e.type === 'doorsOpen' || e.type === 'doorHeld') a?.doors(true); else if (e.type === 'doorsClose') a?.doors(false); else if (e.type === 'overspeed' || e.type === 'radio') a?.warn(); else if (e.type === 'emergency') a?.brakeRelease(); else if (e.type === 'wrongSide') { a?.doors(true); a?.warn(); }
-    else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name; a?.announce(nextStop(n, this.route.d.line, n === last, metro), `${n}@${this.route.d.line}`, n); }
-    else if (e.type === 'depart' && !metro) a?.announce(leaving(last), `Destino ${last}`);
+    else if (e.type === 'approach' && e.stop) { const n = e.stop.st.name; a?.announce(`${n}@${this.route.d.line}`, n); }
+    else if (e.type === 'depart' && !metro) a?.announce(`Destino ${last}`);
     this.onEvent?.(e);
   }
   doors() { const s = this.sim, side: Side = s.doors[0] > 0 ? -1 : s.doors[1] > 0 ? 1 : s.stopNow?.side ?? 1; return s.toggleDoors(side); }
@@ -169,7 +168,7 @@ export class Game {
       case 'horn': case 'hornLow': this.setHorn(true, a === 'hornLow'); setTimeout(() => this.setHorn(false), 600); break;
       case 'sand': y.sand = true; setTimeout(() => (y.sand = false), 4000); break;
       case 'announce': this.event({ type: 'approach', stop: s.stopNow }); break;
-      case 'announceDoors': this.audio?.announce([['Atención, cierre de puertas.', 0]], 'Puertas'); break;
+      case 'announceDoors': this.audio?.announce('Puertas'); break;
       case 'lever': break; // drag it; it springs back
       default: no = y.use(a);
     }

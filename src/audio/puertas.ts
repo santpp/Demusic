@@ -30,8 +30,8 @@ export function closeDoors(c: BaseAudioContext, to: AudioNode, at: number) {
   return () => { const t = c.currentTime; clearTimeout(off); out.gain.setTargetAtTime(0, t, .03); for (const s of src) try { s.stop(t + .2); } catch { /* over */ } setTimeout(() => out.disconnect(), 400); };
 }
 
-/** Renfe's jingle: onset, pitch, level, seconds to fall 20 dB, and how much of the mallet's knock. */
-const JINGLE: [number, number, number, number, number][] = [[0, 329.63, -18, .62, -7], [.28, 392, -12.5, .75, -22], [.74, 587.33, -18, .8, -24], [1.22, 659.26, -20, .9, -24], [1.22, 523.25, -27, .9, -40], [1.72, 523.25, -23, 1.2, -26], [1.72, 392, -25, .9, -40], [1.94, 392, -17, 1.1, -24], [1.94, 329.63, -25, 1.1, -40]];
+/** Renfe's jingle, E G C D E over C, then C and G: onset, pitch, level, seconds to fall 20 dB, and how much of the mallet's knock. The first C is almost buried by the train in the recording, so its level is that of its neighbours. */
+const JINGLE: [number, number, number, number, number][] = [[0, 329.63, -18, .62, -13], [.25, 392, -13.5, .75, -22], [.5, 523.25, -16.5, .75, -24], [.75, 587.33, -17, .8, -24], [1.18, 659.26, -17.5, .9, -24], [1.18, 523.25, -25, .9, -40], [1.66, 523.25, -19.5, 1.2, -26], [1.66, 392, -25, .9, -40], [1.92, 392, -17, 1.1, -24], [1.92, 329.63, -23, 1.1, -40]];
 export const JINGLE_LENGTH = 2.9;
 export function playJingle(c: BaseAudioContext, to: AudioNode, at: number, gain = 1) {
   const out = c.createGain(); out.gain.value = gain; out.connect(to);

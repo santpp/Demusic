@@ -65,7 +65,7 @@ function voices(have: string[], draw: () => Promise<void>) {
     for (const f of inp.files ?? []) { const w = voiceKey(f.name.replace(/\.[^.]+$/, '')), k = keys.find(k => k === w) ?? (w.length > 8 ? keys.filter(k => k.startsWith(w) || w.startsWith(k))[0] : undefined); if (!k) { lost.push(f.name); continue; } try { const c = new AudioContext(); await c.decodeAudioData(await f.arrayBuffer()); await c.close(); await recordings.save(k, f); } catch { lost.push(f.name); } }
     await draw(); if (lost.length) document.querySelector('dialog [role=alert]')!.textContent = `Couldn't match or read: ${lost.join(', ')}. Name each file after its station.`;
   };
-  return h('div', { class: 'slot' }, h('span', {}, 'Announcements', h('small', {}, n ? `${n} recorded` : 'Synthetic voice. Name each file after its station, for example “Atocha.mp3”, “Destino Villalba.mp3” or “Puertas.mp3”.')), ...(n ? [h('button', { class: 'btn', onclick: async () => { for (const k of have) if (k.startsWith('voice/')) await recordings.remove(k); await draw(); } }, 'Remove')] : []), h('label', { class: 'btn file' }, 'Choose files', inp));
+  return h('div', { class: 'slot' }, h('span', {}, 'Announcements', h('small', {}, n ? `${n} recorded` : 'Real voice at Príncipe Pío, jingle alone elsewhere. Name each file after its station, for example “Atocha.mp3”, “Destino Villalba.mp3” or “Puertas.mp3”.')), ...(n ? [h('button', { class: 'btn', onclick: async () => { for (const k of have) if (k.startsWith('voice/')) await recordings.remove(k); await draw(); } }, 'Remove')] : []), h('label', { class: 'btn file' }, 'Choose files', inp));
 }
 function sounds() {
   const d = h('dialog', { 'aria-label': 'Your sounds' }) as HTMLDialogElement; let t: TrainId = S.train;
