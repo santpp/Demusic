@@ -8,6 +8,7 @@ import { stone } from './atochafan';
 import { loadJson } from './load';
 import type { Route } from './route';
 import { canvas, rng } from './textures';
+import { bedEdge, between, type Line, type TP, type Turnouts, YARD } from './turnouts';
 
 interface Data { a0: number; ref: number[]; r0: number; rows: number[][]; /** Tracks beyond those of the routes: east, north, rail height in dm. */ far?: number[][]; /** Two high-speed tracks from their platforms to the tunnel mouths in the north: east, north in dm. */ av?: number[][] }
 const N0 = -1118, N1 = -1397, S0 = 815, NEW = 776;
@@ -71,6 +72,8 @@ class Site {
 let site: Site | null = null;
 /** High-speed tracks north of Chamartín, for the trains on them. */
 export const throatFast = () => site?.fast() ?? [];
+/** Hands the tracks of the yard over to be joined with those of the route. */
+export function throatLines(T: Turnouts) { for (const f of site?.far ?? []) T.add(f.map(p => ({ x: p[0], y: p[2], z: -p[1], s: NaN })), .87, false, YARD); }
 export async function prepareThroat(r: Route) { site = /^C/.test(r.d.id) ? new Site(await loadJson<Data>('chamartin.json'), r) : null; }
 
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -125,8 +128,8 @@ type V = [number, number, number];
 
 export class Throat {
   readonly group = new THREE.Group(); private own: { dispose(): void }[] = []; private S = site!; private o: V; private cur = new Map<Kind, Buf>(); private mats: Record<Kind, THREE.Material>; private lamp: THREE.MeshBasicMaterial; /** Plain concrete of the walls and portals. */ readonly wall: THREE.MeshStandardMaterial; private yard?: Standing; private dark = { value: 0 };
-  static make(q: Quality) { return site ? new Throat(q) : null; }
-  private constructor(private q: Quality) {
+  static make(q: Quality, T: Turnouts) { return site ? new Throat(q, T) : null; }
+  private constructor(private q: Quality, private T: Turnouts) {
     this.o = this.S.at(0, 0); const plain = plainTex(), paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65, metalness: .1 }); this.lamp = new THREE.MeshBasicMaterial({ color: 0x404040, toneMapped: false }); const gravel = new THREE.MeshStandardMaterial({ map: stone(), vertexColors: true, roughness: 1 }); this.own.push(gravel, gravel.map!); const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.own.push(paint, this.lamp, glow);
     this.wall = new THREE.MeshStandardMaterial({ map: plain, color: 0xc4c0b6, roughness: .95 }); const wall = this.wall.clone(); wall.vertexColors = true; wall.color.setScalar(1.3); this.own.push(plain, this.wall, wall); this.mats = { conc: wall, paint, bed: gravel, lamp: this.lamp, glow }; this.group.name = 'throat';
     this.bed(); this.further(); this.covered(); this.mouths(); this.motorway(); this.box(); if (q !== 'low') { this.fittings(); this.wagons(); } this.stabled();
@@ -165,16 +168,16 @@ export class Throat {
   }
   /** The tracks of the yard and the lines to the north-east that the route does not carry: ballast, sleepers, rails and masts. */
   private further() {
-    const S = this.S, cells = new Map<string, [number, number, number][][]>(); for (const f of S.far) for (let i = 0; i + 1 < f.length; i += 20) { const p = f.slice(Math.max(0, i - 1), Math.min(f.length, i + 22)), m = p[p.length >> 1], k = `${Math.floor(m[0] / 350)},${Math.floor(m[1] / 350)}`, l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); }
-    const step = this.q === 'high' ? .6 : this.q === 'medium' ? 1.2 : 0, B: RGB = [.55, .49, .41], E: RGB = [.46, .41, .34], TIE: RGB = [.27, .25, .22], RAIL: RGB = [.42, .4, .38];
+    const S = this.S, O = this.o, cells = new Map<string, [Line, TP, TP][]>(); for (const l of this.T.lines) for (let i = 0; i + 1 < l.p.length; i++) { const a = l.p[i], b = l.p[i + 1]; if (a.by !== YARD) continue; const k = `${Math.floor(a.x / 350)},${Math.floor(-a.z / 350)}`, c = cells.get(k); if (c) c.push([l, a, b]); else cells.set(k, [[l, a, b]]); }
+    const step = this.q === 'high' ? .6 : this.q === 'medium' ? 1.2 : 0, B: RGB = [.55, .49, .41], E: RGB = [.46, .41, .34], TIE: RGB = [.27, .25, .22], RAIL: RGB = [.42, .4, .38], W = 1.8, S1 = 1.6;
     for (const L of cells.values()) {
-      for (const f of L) {
-        const n = f.length, N = f.map((_, i) => { const a = f[Math.max(0, i - 1)], b = f[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }), P = (i: number, d: number, y: number): V => [f[i][0] + N[i][0] * d - this.o[0], f[i][2] + y - this.o[2], -(f[i][1] + N[i][1] * d - this.o[1])], lerp = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; let left = 0;
-        for (let i = 0; i + 1 < n; i++) {
-          for (const [l, y0, r, y1, c] of [[-3.4, -1.3, -1.8, -.3, E], [-1.8, -.3, 1.8, -.3, B], [1.8, -.3, 3.4, -1.3, E]] as [number, number, number, number, RGB][]) { const Q = [P(i, l, y0), P(i, r, y1), P(i + 1, r, y1), P(i + 1, l, y0)]; this.quad('bed', Q[0], Q[1], Q[2], Q[3], c, Q.flatMap(p => [p[0] / 4.8, p[2] / 4.8])); }
-          for (const g of [-.87, .87]) this.quad('paint', P(i, g - .04, 0), P(i, g + .04, 0), P(i + 1, g + .04, 0), P(i + 1, g - .04, 0), RAIL);
-          if (step) { const l = Math.hypot(f[i + 1][0] - f[i][0], f[i + 1][1] - f[i][1]); let u = left; for (; u < l; u += step) { const t0 = Math.max(0, u - .13) / l, t1 = Math.min(1, (u + .13) / l), a = P(i, -1.3, -.17), b = P(i, 1.3, -.17), c = P(i + 1, 1.3, -.17), d = P(i + 1, -1.3, -.17); this.quad('paint', lerp(a, d, t0), lerp(b, c, t0), lerp(b, c, t1), lerp(a, d, t1), TIE); } left = u - l; }
-        }
+      for (const [l, a, b] of L) {
+        const n = b.d - a.d, P = (t: number, d: number, y: number, u = 0): V => { const tx = a.tx + (b.tx - a.tx) * t, tz = a.tz + (b.tz - a.tz) * t; return [a.x + (b.x - a.x) * t - tz * d + tx * u - O[0], a.y + (b.y - a.y) * t + y - O[2], a.z + (b.z - a.z) * t + tx * d + tz * u + O[1]]; };
+        const sa = this.T.sides(l, between(a, b, .01)), sb = this.T.sides(l, between(a, b, .99)), edge = (q: number[], i: number) => bedEdge(q[i], q[i + 2], W, S1), [al, ar, bl, br] = [edge(sa, 0), edge(sa, 1), edge(sb, 0), edge(sb, 1)], top = (e: number[]) => (e[1] <= e[0] ? e[2] : -.2), bed = (Q: V[], c: RGB) => this.quad('bed', Q[0], Q[1], Q[2], Q[3], c, Q.flatMap(p => [p[0] / 4.8, p[2] / 4.8]));
+        bed([P(0, -al[0], top(al)), P(0, ar[0], top(ar)), P(1, br[0], top(br)), P(1, -bl[0], top(bl))], B); if (al[1] > al[0] || bl[1] > bl[0]) bed([P(0, -al[1], al[2]), P(0, -al[0], top(al)), P(1, -bl[0], top(bl)), P(1, -bl[1], bl[2])], E); if (ar[1] > ar[0] || br[1] > br[0]) bed([P(0, ar[0], top(ar)), P(0, ar[1], ar[2]), P(1, br[1], br[2]), P(1, br[0], top(br))], E);
+        for (const s of [-1, 1]) for (const r of this.T.pieces(l, s, a.d, b.d)) { const g = s * l.g; this.quad('paint', P(r.a, g + r.l0, r.h), P(r.a, g + r.r0, r.h), P(r.b, g + r.r1, r.h), P(r.b, g + r.l1, r.h), RAIL); }
+        if (step) for (let w = Math.ceil(a.d / step) * step; w < b.d; w += step) { const t = (w - a.d) / n, c = this.T.bearer(l, between(a, b, t)); if (!c) continue; const h = c.w / 2; this.quad('paint', P(t, c.c - h, -.17, -h * c.sin - .13), P(t, c.c + h, -.17, h * c.sin - .13), P(t, c.c + h, -.17, h * c.sin + .13), P(t, c.c - h, -.17, -h * c.sin + .13), TIE); }
+        for (const g of l.gear) if (g.d >= a.d && g.d < b.d) { const t = (g.d - a.d) / n; for (const [d, w, y, h, c] of [[1.95, .55, .14, 1, GREY], [.42, 2.6, -.1, .07, BLACK]] as [number, number, number, number, RGB][]) this.quad('paint', P(t, g.side * d - w / 2, y, -h / 2), P(t, g.side * d + w / 2, y, -h / 2), P(t, g.side * d + w / 2, y, h / 2), P(t, g.side * d - w / 2, y, h / 2), c); }
       } this.flush(false);
     }
     // masts every 50 m, beside the track where there is room, and the wire they carry
@@ -243,8 +246,6 @@ export class Throat {
       for (let a = a0, i = 0; a < a1; a += 48, i++) { const [l, u] = S.span(a); for (const d of [l - 5.6, u + 5.4, ...(hi ? [this.gap(a, l, u, 7)] : [])]) { if (d === null || !S.clear(a, d, 2.4)) continue; const H = 14; this.block('paint', a, d, -.8, .26, H, .26, STEEL); this.block('conc', a, d, -.9, 1, .5, 1, CONC); this.block('paint', a, d, H - 1, 2.2, .12, .5, STEEL); for (const o of [-.75, 0, .75]) { this.block('paint', a, d + o, H - .88, .5, .32, .42, GREY); this.block('lamp', a, d + o, H - 1.0, .4, .1, .34, WHITE); } } }
       for (let a = a0 + 14; a < a1; a += 31) { const [l, u] = S.span(a), d = r() < .5 ? l - 4.9 : u + 4.8; if (!S.clear(a, d, 2.5)) continue; const n = 1 + (r() * 3 | 0); for (let i = 0; i < n; i++) this.block('paint', a + i * 1.15, d, -.7, .55, 1.45, .9, r() < .3 ? GREEN : WHITE); }
       this.flush();
-      // point machines and heating boxes where two tracks run together
-      let seen: [number, number][] = []; for (let a = a0; a < a1; a += 5) { const A = S.row(a), B = S.row(a + 5); if (A.length === B.length) continue; const long = A.length > B.length ? A : B; for (let i = 0; i + 1 < long.length; i++) if (long[i + 1] - long[i] < 1.9 && !seen.some(([x, y]) => Math.abs(x - a) < 14 && Math.abs(y - long[i]) < 4)) { seen.push([a, long[i]]); const d = long[i] - 1.75; this.block('paint', a, d, -.35, .55, .34, 1.1, GREY); this.run('paint', a - .05, a + .05, d, d + 2.4, -.2, -.12, GREY, { step: 1 }); this.block('paint', a + 1.5, d - .1, -.4, .3, .42, .26, WHITE); } } seen = [];
       // colour light signals on posts between the tracks
       for (let a = a0 + 60; a < a1 - 20; a += hi ? 67 : 134) { const T = S.row(a); for (let i = 0; i + 1 < T.length; i += 2) { const d = (T[i] + T[i + 1]) / 2; if (T[i + 1] - T[i] < 4.7 || T[i] > -2 && T[i] < 1 || !S.clear(a, d, 2.1)) continue; const f = i % 4 ? 1 : -1; this.block('paint', a, d, -.5, .13, 4.2, .13, STEEL); this.block('paint', a, d, 3.4, .46, 1.3, .16, BLACK); this.block('glow', a + f * .1, d, 3.62, .17, .17, .03, i % 6 ? [2, .12, .06] : [.1, 1.6, .5]); this.block('paint', a, d, 1.8, .4, .5, .06, WHITE); } }
       // concrete cable troughs and the fence along the edge
