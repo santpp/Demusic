@@ -111,7 +111,7 @@ class Woods {
 export class Sierra {
   readonly group = new THREE.Group(); private hills: Hills[]; private mat: THREE.Material; private woods: Woods;
   constructor(parts: Part[], tiles: [number, number][], q: Quality) { for (const p of parts) if (p.cover) eastCover(p.cover); this.mat = sierraMaterial(q); const T = new Set(tiles.map(([x, y]) => `${x}_${y}`)); this.hills = parts.map(p => new Hills(p, T, this.mat)); this.woods = new Woods(this.hills, tiles, q); this.group.add(...this.hills.map(h => h.group), this.woods.group); }
-  static async load(q: Quality) { const l = q === 'low' ? '_low' : ''; return (await Promise.all([`sierra${l}`, `sierra_e${l}`, 'sierra_n'].map(n => loadJson<Part>(n + '.json').catch(() => null)))).filter(p => p !== null); }
+  static async load(q: Quality) { const l = q === 'low' ? '_low' : ''; return (await Promise.all([`sierra${l}`, `sierra_e${l}`, 'sierra_n', 'sierra_s'].map(n => loadJson<Part>(n + '.json').catch(() => null)))).filter(p => p !== null); }
   /** Whether a square, by its west, south, east and north sides in world metres, lies on these meshes. */
   static covers(parts: Part[], w: number, s: number, e: number, n: number) { return parts.some(p => w >= p.x0 && e <= p.x0 + p.n * p.step && s >= p.y0 && n <= p.y0 + p.n * p.step); }
   rebase(o: THREE.Vector3) { for (const h of this.hills) h.group.position.set(-o.x, -o.y, -o.z); this.woods.rebase(o); }

@@ -1,5 +1,5 @@
 """The mountains round Madrid as three meshes from the official models. W (Guadarrama) and E (Madrid, La Pedriza, Cuerda Larga) stand on a 100 m net from the 25 m model,
-N (Somosierra, Ayllon and what lies beyond) on a 200 m net from the 200 m model. Right triangles are split until the error is small as seen from the lines; every skyline stays as measured.
+N (Somosierra, Ayllon and what lies beyond) and S (Segovia and the plain of Castile) on a 200 m net from the 200 m model. Right triangles are split until the error is small as seen from the lines; every skyline stays as measured.
 W and E share the same corners on their common edge. Usage: sierra9.py [low]   (dtmget.py and dtmeast.py first; cover9.py adds the land cover to the east file)"""
 import numpy as np,json,base64,dtm,os,sys,glob
 from PIL import Image
@@ -8,9 +8,9 @@ from scipy.ndimage import distance_transform_edt,map_coordinates,maximum_filter
 LOW='low' in sys.argv
 R=os.environ.get('DATA','/home/user/Demusic/public/data/');W2=os.environ.get('W2','./mdt200/') # 200 m boxes
 b=(-4.50,-3.20,40.42,40.92);D=dtm.mosaic([f'dtm/{f}' for f in os.listdir('dtm') if f.startswith('far_')],.000225,b);f25=dtm.G(D,.000225,b,.5)
-b2=(-4.70,-2.90,40.30,41.40);f200=dtm.G(dtm.mosaic([W2+f for f in os.listdir(W2) if f.startswith('w_')],.0018,b2),.0018,b2,.3)
+b2=(-5.30,-2.90,40.30,41.95);f200=dtm.G(dtm.mosaic([W2+f for f in os.listdir(W2) if f.startswith('w_')],.0018,b2),.0018,b2,.3)
 def grid(x0,y0,st,n): return np.meshgrid(x0+np.arange(n+1)*st,y0+np.arange(n+1)*st)
-N=512;B={'W':(-67700,-2000,100),'E':(-16500,-2000,100),'N':(-29300,-2000,200)}
+N=512;B={'W':(-67700,-2000,100),'E':(-16500,-2000,100),'N':(-29300,-2000,200),'S':(-131700,49200,200)}
 H={}
 for k,(x0,y0,st) in B.items():
     gx,gy=grid(x0,y0,st,N);h=(f25 if st==100 else f200)(gx.ravel(),gy.ravel()).reshape(N+1,N+1);bad=np.isnan(h)
@@ -22,7 +22,7 @@ L={k:np.array(json.load(open(R+k+'.json'))['xyz']).reshape(-1,3)/100 for k in('C
 # where the skyline lies, from every 500 m of the lines and all round
 def look(X,Y):
     q=np.full(X.shape,-9e3)
-    for k in 'NWE':
+    for k in 'SNWE':
         x0,y0,st=B[k];m=(X>=x0)&(X<=x0+N*st)&(Y>=y0)&(Y<=y0+N*st);q[m]=map_coordinates(H[k],[(Y[m]-y0)/st,(X[m]-x0)/st],order=1)
     return q
 az=np.radians(np.arange(0,360,.15));r=np.r_[np.arange(300,50000,70.),np.arange(50000,96000,140.)];hz={k:np.full((N+1,N+1),1e9) for k in B};V=np.vstack([p[::50] for p in L.values()]);ii=np.arange(len(az))
@@ -44,7 +44,7 @@ for k,(x0,y0,st) in B.items():
         for a_ in o:
             for b_ in o: m=np.fmax(m,f25(gx[crest]+a_,gy[crest]+b_))
         print(k,'crest points',crest.sum(),'raised by',np.percentile(m-h[crest],[50,90,100]).round(1));h[crest]=m
-    tol=np.clip(d*.003,5,40) if st==100 else np.clip(d*.002,30,120);tol=np.where(h>1250,tol*.6,tol)*(2.6 if LOW else 1.15);TL[k]=np.where(sky,np.minimum(tol,(np.clip(hz[k]*.0014,4,20) if LOW else np.clip(hz[k]*.0007,2,14)) if st==100 else np.clip(hz[k]*.0005,14,40)),tol);print(k,'skyline points',sky.sum())
+    tol=np.clip(d*.003,5,40) if st==100 else np.clip(d*.002,30 if k=='N' else 5,120);tol=np.where(h>1250,tol*.6,tol)*(2.6 if LOW else 1.15);TL[k]=np.where(sky,np.minimum(tol,(np.clip(hz[k]*.0014,4,20) if LOW else np.clip(hz[k]*.0007,2,14)) if st==100 else np.clip(hz[k]*.0005,14 if k=='N' else 4,40)),tol);print(k,'skyline points',sky.sum())
 e=np.maximum(H['W'][:,N],H['E'][:,0]);H['W'][:,N]=H['E'][:,0]=e;TL['W'][:,N]=TL['E'][:,0]=np.minimum(TL['W'][:,N],TL['E'][:,0])
 WT=set(map(tuple,json.load(open(R+'world.json'))['tiles']))
 A=np.array([(0,0,N,N,N,0),(N,N,0,0,0,N)]);lv=[A]
@@ -75,7 +75,8 @@ for go in range(12): # until both sides split the common edge alike
     if a==c: break
     for j in a|c: F['W'][j,N]=F['E'][j,0]=True
 print('common edge',len(a),a==c,'rounds',go+1);M={'W':(vw,tw),'E':(ve,te)}
-if not LOW: M['N']=mesh('N',errs('N',F['N']))
+if not LOW:
+    for k in 'NS': M[k]=mesh(k,errs(k,F[k]))
 # how far each corner goes down while the tiles over it are shown: under the ground of the tiles, near (8 m) and far (32 m, distance.bake.ts), and under the tracks where they lie lower
 Hs={}
 for f_ in glob.glob(R+'packs/*'):
@@ -99,10 +100,10 @@ for k,(v,inv) in M.items():
             if ins.any(): m=max(m,float((a1*z[t[0]]+b1*z[t[1]]+c1*z[t[2]]-Hs[i,j][np.ix_(yi,xi)])[ins].max()))
         if m>62: print('deeper than 62 m at',Q[t].mean(0).round(),round(m,1))
         snk[t]=np.maximum(snk[t],min(m+1.5,63))
-    if k=='N': # a hem 150 m deep along W and E closes what is left between two different nets
-        g=[];e=[(int(t[q]),int(t[(q+1)%3])) for t in inv for q in range(3)];on=lambda i:(v[i][1]==256 and v[i][0]<=320,v[i][0]==320 and v[i][1]<=256)
+    if k in 'NS': # a hem 150 m deep along W and E (and N) closes what is left between two different nets
+        g=[];e=[(int(t[q]),int(t[(q+1)%3])) for t in inv for q in range(3)];on=(lambda i:(v[i][1]==256 and v[i][0]<=320,v[i][0]==320 and v[i][1]<=256)) if k=='N' else (lambda i:(v[i][1]==0 and v[i][0]>=320,v[i][0]==N and v[i][1]<=256))
         for p_,q_ in e:
             if any(np.logical_and(on(p_),on(q_))): i=len(v);v=np.r_[v,v[[p_,q_]]];z=np.r_[z,z[[p_,q_]]-150];snk=np.r_[snk,0,0];g+=[(p_,i,q_),(q_,i,i+1)]
         inv=np.r_[inv,np.array(g)];print('hem',len(g)//2)
-    n=dict(W='sierra',E='sierra_e',N='sierra_n')[k]+('_low' if LOW else '')+'.json';assert len(v)<65536
+    n=dict(W='sierra',E='sierra_e',N='sierra_n',S='sierra_s')[k]+('_low' if LOW else '')+'.json';assert len(v)<65536
     json.dump(dict(x0=x0,y0=y0,step=st,n=N,v=b64(np.c_[v,np.round(z*10)].ravel(),'<u2'),t=b64(inv.ravel(),'<u2'),d=b64(np.ceil(snk*4),'u1')),open(n,'w'));print(n,len(v),'corners',len(inv),'triangles, max',z.max().round(0),os.path.getsize(n)//1000,'KB','sink',np.percentile(snk[snk>0],[50,90,99,100]).round(1) if (snk>0).any() else '')
