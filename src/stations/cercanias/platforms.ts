@@ -5,7 +5,9 @@ import type { Builder, P3, Prof, RGB } from './geo';
 export const EDGE = 1.65;
 /** Extra clearance in curves: the middle of a car hangs inwards and its ends outwards, both by about 36 / R metres. */
 export const throwAt = (k: number) => Math.min(.14, 36 * Math.abs(k));
-export interface Hole { a0: number; a1: number; d0: number; d1: number }
+export interface Hole { a0: number; a1: number; d0: number; d1: number; /** The whole width is left out: the station's own file draws a dip down to a boarded crossing, whose surface lies at this height. */ cut?(a: number): number }
+/** Height of the surface of a platform, dips at crossings included. */
+export const level = (p: Plat, a: number) => p.holes.find(q => q.cut && a >= q.a0 && a <= q.a1)?.cut!(a) ?? p.h;
 export interface Plat {
   a0: number; a1: number; h: number; L(a: number): number; R(a: number): number;
   /** True where a track runs beside that edge. */
@@ -63,7 +65,7 @@ export function buildSlab(b: Builder, p: Plat, s: SlabStyle, groundAt: (d: numbe
   const h = p.h, V = 1 / 2.4, E = 1.25, wall = s.wall ?? [.62, .61, .58], ud = (d: number, a: number) => (d - p.ref(a)) * V, fine = b.q > 1, N = .035; // N: rounded nosing
   const cuts = [p.a0, ...p.holes.flatMap(q => [q.a0, q.a1]), p.a1].sort((x, y) => x - y);
   for (let i = 0; i + 1 < cuts.length; i++) {
-    const a0 = Math.max(p.a0, cuts[i]), a1 = Math.min(p.a1, cuts[i + 1]); if (a1 - a0 < .02) continue; const hole = p.holes.find(q => q.a0 <= a0 + .01 && q.a1 >= a1 - .01);
+    const a0 = Math.max(p.a0, cuts[i]), a1 = Math.min(p.a1, cuts[i + 1]); if (a1 - a0 < .02) continue; const hole = p.holes.find(q => q.a0 <= a0 + .01 && q.a1 >= a1 - .01); if (hole?.cut) continue;
     const eL = (a: number) => (p.snapL ? p.L(a) + Math.min(E, p.w * .4) : p.L(a)), eR = (a: number) => (p.snapR ? p.R(a) - Math.min(E, p.w * .4) : p.R(a));
     if (p.snapL) b.sweep('edge', a => [[p.L(a) - .04 + (fine ? N : 0), h, 0], [eL(a), h, 1]], a0, a1, { vs: V, col: s.edge });
     if (p.snapR) b.sweep('edge', a => [[eR(a), h, 1], [p.R(a) + .04 - (fine ? N : 0), h, 0]], a0, a1, { vs: V, col: s.edge });
@@ -72,12 +74,14 @@ export function buildSlab(b: Builder, p: Plat, s: SlabStyle, groundAt: (d: numbe
     if (!hole) strips(eL, eR); else { strips(eL, () => hole.d0); strips(() => hole.d1, eR); }
   }
   // faces towards the tracks: coping, shadow gap, wall
-  const base = -.95, side = (R: boolean) => (a: number): Prof => { const d = R ? p.R(a) + .04 : p.L(a) - .04, k = R ? -1 : 1, q: Prof = [[d + k * .16, base, undefined, .5], [d + k * .16, h - .17, undefined, .62], [d, h - .14, undefined, .8], [d, fine ? h - N : h, undefined, 1.25]]; return R ? q.reverse() : q; };
-  if (fine) for (const R of [false, true]) if (R ? p.snapR : p.snapL) b.sweep('conc', a => { const d = R ? p.R(a) + .04 : p.L(a) - .04, k = R ? -1 : 1, q: Prof = [0, 1, 2, 3].map(i => { const t = i / 3 * Math.PI / 2; return [d + k * N * (1 - Math.cos(t)), h - N * (1 - Math.sin(t)), undefined, 1.25]; }); return R ? q.reverse() : q; }, p.a0, p.a1, { col: wall, smooth: true });
-  if (p.snapL) b.sweep('conc', side(false), p.a0, p.a1, { col: wall, wall: true }); if (p.snapR) b.sweep('conc', side(true), p.a0, p.a1, { col: wall, wall: true });
+  const base = -.95, dips = p.holes.filter(q => q.cut).sort((x, y) => x.a0 - y.a0), runs: [number, number][] = []; { let a = p.a0; for (const q of dips) { if (q.a0 > a + .05) runs.push([a, q.a0]); a = Math.max(a, q.a1); } if (p.a1 > a + .05) runs.push([a, p.a1]); } for (const [z0, z1] of runs) {
+  const side = (R: boolean) => (a: number): Prof => { const d = R ? p.R(a) + .04 : p.L(a) - .04, k = R ? -1 : 1, q: Prof = [[d + k * .16, base, undefined, .5], [d + k * .16, h - .17, undefined, .62], [d, h - .14, undefined, .8], [d, fine ? h - N : h, undefined, 1.25]]; return R ? q.reverse() : q; };
+  if (fine) for (const R of [false, true]) if (R ? p.snapR : p.snapL) b.sweep('conc', a => { const d = R ? p.R(a) + .04 : p.L(a) - .04, k = R ? -1 : 1, q: Prof = [0, 1, 2, 3].map(i => { const t = i / 3 * Math.PI / 2; return [d + k * N * (1 - Math.cos(t)), h - N * (1 - Math.sin(t)), undefined, 1.25]; }); return R ? q.reverse() : q; }, z0, z1, { col: wall, smooth: true });
+  if (p.snapL) b.sweep('conc', side(false), z0, z1, { col: wall, wall: true }); if (p.snapR) b.sweep('conc', side(true), z0, z1, { col: wall, wall: true });
   // outer faces down to the ground
-  for (const R of [false, true]) if (R ? !p.snapR : !p.snapL) b.sweep('conc', a => { const d = R ? p.R(a) : p.L(a), g = Math.min(-.5, groundAt(d + (R ? 1 : -1), a) - .3), q: Prof = [[d, g], [d, h]]; return R ? q.reverse() : q; }, p.a0, p.a1, { col: wall, step: 10, wall: true });
+  for (const R of [false, true]) if (R ? !p.snapR : !p.snapL) b.sweep('conc', a => { const d = R ? p.R(a) : p.L(a), g = Math.min(-.5, groundAt(d + (R ? 1 : -1), a) - .3), q: Prof = [[d, g], [d, h]]; return R ? q.reverse() : q; }, z0, z1, { col: wall, step: 10, wall: true }); }
   for (const [a, e] of [[p.a0, -1], [p.a1, 1]]) {
+    if (dips.some(q => q.a0 <= a + .01 && q.a1 >= a - .01)) continue;
     const l = p.L(a), r = p.R(a), g = Math.min(groundAt(l, a + e), groundAt((l + r) / 2, a + e), groundAt(r, a + e)), lo = Math.min(base, g - .4), vv = (h - lo) * .25; if (e < 0) b.quad('conc', [l, lo, a], [r, lo, a], [r, h, a], [l, h, a], { col: wall, uv: [0, 0, (r - l) * .25, vv] }); else b.quad('conc', [r, lo, a], [l, lo, a], [l, h, a], [r, h, a], { col: wall, uv: [0, 0, (r - l) * .25, vv] });
     if (!s.ramp || r - l < 2.4 || g < -1.9) continue; // staff ramp down to the track
     const n = 5.5, x0 = p.snapL && p.snapR ? l + .5 : p.snapL ? r - 1.9 : l + .1, x1 = p.snapL && p.snapR ? r - .5 : p.snapL ? r - .1 : l + 1.9, y1 = -.5, A = (k: number) => a + e * n * k, Y = (k: number) => h - .02 + (y1 - h) * k;

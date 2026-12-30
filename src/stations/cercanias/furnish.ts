@@ -5,7 +5,7 @@ import { type Builder, type P3, type RGB, type Tmpl, rgb } from './geo';
 import { BAND, C, K, ad, band, face, focus, led, nameBoard, occupied, signBox } from './kit';
 import { LU, U, destFor, plain } from './signs';
 import type { Cfg, Tf } from './config';
-import type { Hole, Plat } from './platforms';
+import { type Hole, type Plat, level } from './platforms';
 import type { Spot } from './people';
 import type { Stand } from '../../trains/standing';
 
@@ -93,13 +93,13 @@ if (plain(e.c.station.name) || e.bands === false) { const nb = [4, 5.2, 2.8, 6.2
   for (const side of [p.snapL ? -1 : 0, p.snapR ? 1 : 0]) if (side) { const at0 = Math.max(p.a0 + 1, Math.min(p.a1 - 1, 0)), near = Math.abs(side < 0 ? p.L(at0) : p.R(at0)) < 2.5, ours = near && e.c.stop !== undefined ? Math.min(e.c.stop - e.c.station.s + 1.6, p.a1 - .2) : 0, own = near && e.c.stop !== undefined; if (own && (e.c.stop! - e.c.station.s < p.a0 || e.c.stop! - e.c.station.s > p.a1 + 1)) continue; /* the train stops along another piece */ const ten = own ? Math.min((p.a0 + p.a1) / 2 + 99.8, p.a1 - .9) : Math.min(100, p.a1 - 1.5); // on the player's track the board stands where the train must stop
     for (const [t, uv] of [[ours || 51.5, U.stop5], [ten, U.stop10]] as [number, typeof U.stop5][]) {
     if (uv === U.stop10 && ours && (!!e.c.station.halt || e.c.index === e.c.count - 1 || (e.c.coaches ?? 0) > 9 || Math.abs(t - ours) < 4) || t > p.a1 - (ours ? 0 : 1) || t < p.a0) continue; const d = side < 0 ? p.L(t) + .55 : p.R(t) - .55; if (Math.abs((side < 0 ? p.L(t) : p.R(t)) * 1) > 2.5 && q < 2) continue;
-    b.rbox('paint', d, h, t + .075, .07, 2.75, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.rbox('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
+    const g = level(p, t); b.rbox('paint', d, g, t + .075, .07, h + 2.75 - g, .07, { col: C.steel }); signBox(b, d, h + 2.45, t, .46, .49, 'B', uv, { lit: .9, t: .05 }); if (uv === U.stop5 || p.a1 > 95) { b.rbox('paint', d, h + 1.62, t, .5, .36, .3, { col: C.dark }); b.panel('paint', d, h + 1.8, t - .155, .44, .29, 'B', { col: rgb(0x4d6f7d), lit: 1 }); }
   } }
   // passengers stop at a barrier at each end; relay cabinets stand behind it
   if (!e.ug) for (const s of [-1, 1]) {
     if (goes(s)) continue; const a = s < 0 ? p.a0 + 1.4 : p.a1 - 1.4, l = p.L(a) + (p.snapL ? .95 : .15), R = p.R(a) - (p.snapR ? .95 : .15), w = R - l, m = (l + R) / 2; if (w < .8 || e.shell && a > e.shell[0] && a < e.shell[1]) continue;
-    const n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) b.rbox('paint', l + (w * i) / n, h, a, .06, 1.1, .06, { col: C.steel }); for (const y of [.14, 1.08]) b.pipe('paint', [[l, h + y, a], [R, h + y, a]], .024, { col: C.steel });
-    b.panel('mesh', m, h + .6, a, w, .92, 'B', { col: C.steel, uv: [0, 0, w, 1] }); b.rbox('paint', m, h, a, .06, 1.95, .06, { col: C.steel }); signBox(b, m, h + 1.72, a, .46, .49, 'B', U.nocross, { back: U.nocross, lit: .5, t: .04 });
+    const g = level(p, a), n = Math.max(1, Math.round(w / 1.4)); for (let i = 0; i <= n; i++) b.rbox('paint', l + (w * i) / n, g, a, .06, 1.1, .06, { col: C.steel }); for (const y of [.14, 1.08]) b.pipe('paint', [[l, g + y, a], [R, g + y, a]], .024, { col: C.steel });
+    b.panel('mesh', m, g + .6, a, w, .92, 'B', { col: C.steel, uv: [0, 0, w, 1] }); b.rbox('paint', m, g, a, .06, 1.95, .06, { col: C.steel }); signBox(b, m, g + 1.72, a, .46, .49, 'B', U.nocross, { back: U.nocross, lit: .5, t: .04 });
   }
   if (!e.ug && q && !p.island) { const a = p.f * (idx % 2 ? 1 : -1) > 0 ? p.a1 - 8 : p.a0 + 8, d = p.line(a); if (!occupied(p, a, 1.6) && !low(a, 1.4)) { for (const z of [-.62, .62]) { b.rbox('paint', d, h, a + z, .5, 1.45, 1.1, { col: rgb(0x9ea5a4) }); b.rbox('paint', d, h + 1.45, a + z, .6, .06, 1.2, { col: rgb(0x7f8685) }); b.rbox('paint', d + f * .256, h + .12, a + z, .01, 1.2, .02, { col: C.dark }); } p.busy.push({ a0: a - 1.3, a1: a + 1.3, d0: d - .3, d1: d + .3 }); } }
   gapWarnings(e, p); fence(e, p); void dark;

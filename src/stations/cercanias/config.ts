@@ -50,6 +50,7 @@ export const CFG: Record<string, Cfg> = {
   Cercedilla: { lines: ['C-8b', 'C-9'], crowd: .6, accent: rgb(0x6d2a24), bespoke: 'cercedilla', lamp: 'own', fence: 'own', pave: rgb(0xa9a49a) },
   'Las Zorreras-Navalquejigo': { lines: ['C-8a'], crowd: .5, accent: C.iron, bespoke: 'lasZorreras', lamp: 'post', pave: rgb(0x9f9d97) },
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
+  'Santa María de la Alameda-Peguerinos': { lines: ['C-8a'], crowd: .25, accent: rgb(0x2c6145), bespoke: 'santaMaria', lamp: 'own', fence: 'own', pave: rgb(0xa89a8c) },
   Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
   'Las Matas': { lines: SIERRA, crowd: .6, accent: rgb(0xe4e4e0), pave: rgb(0x977973), sub: [{ a: 36, dir: 1 }], bespoke: 'lasMatas' },
   'Pinar de Las Rozas': { lines: SIERRA, crowd: .7, accent: C.steel, bespoke: 'pinar', lamp: 'own', fence: 'rail', pave: rgb(0x9b9a95) },
@@ -67,6 +68,7 @@ const REF: Record<string, Partial<Record<string, [number, number]>>> = {
   'Príncipe Pío': { C10F: [-20.6, 14.71], C7R: [-20.4, 14.7], C10R: [-71.8, -26.28] }, Villalba: { C10R: [-1.4, -24.5], C8F: [-1.4, -14.06], C8R: [34.3, 3.9] }, 'Galapagar-La Navata': { C10R: [1.3, -3.77] }, Torrelodones: { C10R: [.4, -3.96] }, 'Las Matas': { C10R: [43.3, -20.36] }, 'Pinar de Las Rozas': { C10R: [16.6, -3.66], C8F: [16.5, -12.33], C8R: [16.3, -12.33] }, Pirámides: { C10R: [.2, -3.5] }, Delicias: { C10R: [-2.5, -3.6] }, 'Méndez Álvaro': { C10R: [.7, -3.98] },
   'San Yago': { C8F: [5.6, 0], C8R: [4.5, -3.17] }, 'Las Zorreras-Navalquejigo': { C8F: [39.35, 0], C8R: [39.2, -3.45] }, 'El Escorial': { C8F: [1.4, 0], C8R: [-46.85, -5.8] },
   'Los Negrales': { C8R: [1.19, 0] }, Alpedrete: { C8R: [.97, 0] }, 'Collado Mediano': { C8R: [0, 0] }, 'Los Molinos-Guadarrama': { C8R: [-.76, 0] }, Cercedilla: { C8R: [-1.52, 0] },
+  Zarzalejo: { C8R: [-4.47, -4.18] }, 'Robledo de Chavela': { C8R: [-82.47, -4.25] }, 'Santa María de la Alameda-Peguerinos': { C8R: [-2.27, -9.06] },
 };
 /** C-8b, and C-8a to Santa María, have the same track as C-8a as far as Villalba or El Escorial; the stations beyond are drawn in its own frame. */
 const trunk = (r: string) => r.replace(/C8[BS]/, 'C8');
