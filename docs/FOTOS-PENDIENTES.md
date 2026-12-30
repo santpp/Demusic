@@ -26,6 +26,10 @@
 | Collado Mediano | Entrada y salida de la estación, vistas desde el tren |
 | Sevilla (Metro L2) | Andén |
 
+## Para más adelante: C-9 (solo proyecto)
+
+Lista en [plan-c9.md](plan-c9.md): Puerto de Navacerrada, Cotos, Camorritos, el tren 442 y un vídeo desde la ventanilla anterior a la obra.
+
 ## Qué fotografiar en cada una
 
 1. El andén a lo largo, desde los dos extremos
