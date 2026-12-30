@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { pics } from './world/texq';
 import { ATOCHA, Atocha, HALL } from './world/atocha';
 import type { CabAction, CabState, Quality, RouteId, Side, TrainDef, TrainId, TrainModel } from './types';
+import { lag } from './ui/touch';
 import { TrainAudio } from './audio/audio';
 import { Arc, feel, haptics, Motion, Press } from './feel';
 import { Sim, type SimEvent } from './sim/sim';
@@ -70,14 +71,21 @@ export class Game {
   private goal = MAX_FPS;
   run() { this.last = performance.now(); let due = this.last, was = this.last, k = 0, each = 0; const step = 1000 / MAX_FPS, gaps: number[] = [], f = (n: number) => { this.raf = requestAnimationFrame(f);
     gaps.push(n - was); was = n; if (gaps.length > 90) { const hz = 1000 / [...gaps].sort((a, b) => a - b)[30], z = [60, 75, 90, 120, 144, 165].find(x => Math.abs(hz / x - 1) < .06) ?? 0, m = Math.ceil(z / MAX_FPS - .01); each = m > 1 && z / m >= 40 ? m : 0; this.goal = each ? z / each : MAX_FPS; gaps.length = 0; }
-    if (each) { if (++k < each && n - this.last < 1000 / this.goal - 2) return; k = 0; due = n; } else { if (n < due) return; due = n - due > step ? n + step : due + step; } const dt = Math.min(.1, (n - this.last) / 1000); this.last = n; this.adapt(dt); this.frame(dt); }; this.raf = requestAnimationFrame(f); }
+    if (this.full(n)) return; if (each) { if (++k < each && n - this.last < 1000 / this.goal - 2) return; k = 0; due = n; } else { if (n < due) return; due = n - due > step ? n + step : due + step; } const dt = Math.min(.1, (n - this.last) / 1000); this.last = n; this.adapt(dt); this.frame(dt); this.sent(n); }; this.raf = requestAnimationFrame(f); }
+  /** Pictures handed to the graphics chip and not finished. A long queue would show every touch that much later, so no more than two wait there. */
+  private sentF: WebGLSync[] = []; private sentAt = 0; private jam = 0;
+  private full(n: number) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, q = this.sentF; while (q.length && gl.getSyncParameter(q[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(q.shift()!);
+    if (q.length < 2) { this.jam *= .98; return false; } if (n - this.sentAt > 120) { for (const s of q.splice(0)) gl.deleteSync(s); return false; } this.jam = Math.min(1, this.jam + .04); return true;
+  }
+  private sent(n: number) { const gl = this.renderer.getContext() as WebGL2RenderingContext, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) this.sentF.push(s); gl.flush(); this.sentAt = n; }
   /** Size of the scene's own picture; the canvas has the pixels of the display, for what has to be read. */
   private fit() { this.size.set(Math.round(innerWidth * this.dpr), Math.round(innerHeight * this.dpr)); if (!this.post) this.crisp.setSize(this.size.x, this.size.y); }
   private size = new THREE.Vector2(4, 4);
   /** What the player can read out: frames per second and the size of the picture. */
-  get rate() { return `${Math.round(this.fps)} fps · ${this.size.x}×${this.size.y}`; }
+  get rate() { return `${Math.round(this.fps)} fps · ${this.size.x}×${this.size.y}${lag.ms ? ` · touch ${Math.round(lag.ms)} ms` : ''}`; }
   /** Trade resolution for frame rate on slower phones. */
-  private adapt(dt: number) { if (!dt) return; this.fps = 1 / (1 / this.fps + (dt - 1 / this.fps) * .04); if (this.res !== 'auto') return; this.calm -= dt; /* after making the picture smaller, wait a good while before trying a larger one: each change is felt */ this.dprT += dt; if (this.dprT < (this.fps < this.goal * .55 ? 1.5 : 4)) return; const max = this.maxDpr(), min = max * (this.quality === 'high' ? .62 : .5); if (this.fps < this.goal * .8 && this.dpr > min) { this.dpr = Math.max(min, this.dpr * .86); this.fit(); this.keep(); this.dprT = 0; this.calm = 90; } else if (this.fps > this.goal * .96 && this.dpr < max && this.calm < 0) { this.dpr = Math.min(max, this.dpr * 1.06); this.fit(); this.keep(); this.dprT = 0; } }
+  private adapt(dt: number) { if (!dt) return; this.fps = 1 / (1 / this.fps + (dt - 1 / this.fps) * .04); if (this.res !== 'auto') return; this.calm -= dt; /* after making the picture smaller, wait a good while before trying a larger one: each change is felt */ this.dprT += dt; if (this.dprT < (this.fps < this.goal * .55 ? 1.5 : 4)) return; const max = this.maxDpr(), min = max * (this.quality === 'high' ? .62 : .5); if (this.fps < this.goal * (this.jam > .3 ? .92 : .8) /* a chip that is always behind also answers late */ && this.dpr > min) { this.dpr = Math.max(min, this.dpr * .86); this.fit(); this.keep(); this.dprT = 0; this.calm = 90; } else if (this.fps > this.goal * .96 && this.dpr < max && this.calm < 0) { this.dpr = Math.min(max, this.dpr * 1.06); this.fit(); this.keep(); this.dprT = 0; } }
   private rebase(p: THREE.Vector3) { this.flyP.add(this.origin).sub(p); const was = this.origin.clone(); this.origin.set(Math.round(p.x), Math.round(p.y), Math.round(p.z)); this.post?.shift(was.sub(this.origin).negate()); this.flyP.add(p).sub(this.origin); this.terrain?.rebase(this.origin); this.marks?.rebase(this.origin); this.rail?.rebase(this.origin); this.traffic?.rebase(this.origin); }
   get clock() { const s = Math.floor(this.sim.time) % 86400, p = (n: number) => String(Math.floor(n)).padStart(2, '0'); return `${p(s / 3600)}:${p(s / 60 % 60)}`; }
   private place(m: TrainModel, s: number, lat: (s: number) => number, dir: 1 | -1, bump: number) {

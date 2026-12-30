@@ -21,7 +21,7 @@ export interface Works { a: number; b: number; v: number; /** Given by radio: th
 export type SimEvent = { type: 'depart' | 'arrive' | 'doorsOpen' | 'doorsClose' | 'doorsReady' | 'overspeed' | 'emergency' | 'missed' | 'approach' | 'end' | 'spad' | 'wrongSide' | 'doorHeld' | 'leftBehind' | 'radio'; stop?: Stop; error?: number; text?: string; count?: number };
 
 /** How fast the motors let go and the brake takes hold or lets go, in full strokes a second. */
-const CUT = 30, BITE = 5, PULL = 3;
+const CUT = 8, BITE = 1.6, PULL = 1.1, GRAB = 5 /* emergency brake */;
 export class Sim {
   began: number; s: number; v = 0; lever = 0; effort = 0; accel = 0; emergency = false; auto = false;
   doors: [number, number] = [0, 0]; private doorWant: [boolean, boolean] = [false, false];
@@ -148,7 +148,7 @@ export class Sim {
     if (want > 0 && !y.canPull) want = 0; if (y.parking && this.v < 3 && want > -.6) want = -.6;
     if (this.finished && want > 0) want = 0; if (want > 0) want = Math.min(want, Math.max(0, ((y.way < 0 ? 20 : p.maxSpeedKmh) - this.v * 3.6) * .4)); // motors fade out at top speed, 20 km/h in reverse
     const goal = this.emergency || y.tripped ? -1 : want;
-    const down = this.effort > 0 ? CUT : BITE, up = this.effort < 0 ? CUT : PULL; this.effort += Math.max(-down * dt, Math.min(up * dt, goal - this.effort));
+    const down = this.effort > 0 ? CUT : this.emergency ? GRAB : BITE, up = this.effort < 0 ? CUT : PULL; this.effort += Math.max(-down * dt, Math.min(up * dt, goal - this.effort));
     const g = G * this.route.gradient(Math.max(10, this.s - this.length / 2)), kmh = this.v * 3.6;
     const drag = this.v > 0 ? .012 + .00012 * kmh + .0000045 * kmh * kmh : 0;
     let a = this.effort > 0 ? this.effort * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(this.v, 1))) : this.effort * (this.emergency ? p.emergencyBrake : p.serviceBrake * (y.dynamic ? 1 : .82));

@@ -60,6 +60,13 @@ public class Main extends Activity {
         return true;
       }
     });
+    // the pedals sit in the corners: the system's own edge gestures must not hold a finger back there
+    if (Build.VERSION.SDK_INT >= 29) web.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+      @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+        int h = (int) (200 * getResources().getDisplayMetrics().density), x = r - l, y = b - t;
+        try { View.class.getMethod("setSystemGestureExclusionRects", java.util.List.class).invoke(v, java.util.Arrays.asList(new android.graphics.Rect(0, y - h, h, y), new android.graphics.Rect(x - h, y - h, x, y))); } catch (Exception e) { /* older system */ }
+      }
+    });
     setContentView(web);
     web.loadUrl("https://" + HOST + "/index.html");
   }
