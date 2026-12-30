@@ -126,6 +126,14 @@ public class Main extends Activity {
     });
   }
   @Override protected void onPause() { super.onPause(); web.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); playing(); }
+  /** Tell Android 13 and later that a game is being played, so that it keeps its best cores and clock speeds for it. */
+  private void playing() {
+    if (Build.VERSION.SDK_INT >= 33) try {
+      Class<?> c = Class.forName("android.app.GameState");
+      Object m = getSystemService("game"), s = c.getConstructor(boolean.class, int.class).newInstance(false, 3); // gameplay that must not be interrupted
+      m.getClass().getMethod("setGameState", c).invoke(m, s);
+    } catch (Exception e) { /* not on this system */ }
+  }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }
