@@ -50,6 +50,7 @@ export const CFG: Record<string, Cfg> = {
   Cercedilla: { lines: ['C-8b', 'C-9'], crowd: .6, accent: rgb(0x6d2a24), bespoke: 'cercedilla', lamp: 'own', fence: 'own', pave: rgb(0xa9a49a) },
   'Las Zorreras-Navalquejigo': { lines: ['C-8a'], crowd: .5, accent: C.iron, bespoke: 'lasZorreras', lamp: 'post', pave: rgb(0x9f9d97) },
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
+  'Robledo de Chavela': { lines: ['C-8a'], crowd: .3, accent: rgb(0x1f6a42), bespoke: 'robledo', lamp: 'own', fence: 'own', pave: rgb(0xbfb0a2) },
   'Santa María de la Alameda-Peguerinos': { lines: ['C-8a'], crowd: .25, accent: rgb(0x2c6145), bespoke: 'santaMaria', lamp: 'own', fence: 'own', pave: rgb(0xa89a8c) },
   Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
   'Las Matas': { lines: SIERRA, crowd: .6, accent: rgb(0xe4e4e0), pave: rgb(0x977973), sub: [{ a: 36, dir: 1 }], bespoke: 'lasMatas' },

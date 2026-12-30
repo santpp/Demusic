@@ -8,7 +8,7 @@ import type { nw } from './noroeste';
 type G2 = CanvasRenderingContext2D;
 type T = ReturnType<typeof nw>;
 /** Adds materials of the station's own. */
-export function extra(e: Env, f: (u: Uniforms) => Record<string, THREE.Material>) { const old = e.own; e.own = u => ({ ...(old?.(u) ?? {}), ...f(u) }); }
+export function extra(e: Env, f: (u: Uniforms, old: Record<string, THREE.Material>) => Record<string, THREE.Material>) { const own = e.own; e.own = u => { const o = own?.(u) ?? {}; return { ...o, ...f(u, o) }; }; }
 const std = (map: THREE.Texture, u: Uniforms, o: THREE.MeshStandardMaterialParameters = {}) => { const m = bake(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .92, ...o }), u); m.addEventListener('dispose', () => map.dispose()); return m; };
 /** Irregular stones with wide pointing, 2.6 m square and seamless: cells round scattered points, each cut out by its neighbours. */
 const crazyTex = (tones: RGB[], mortar: string, seed: number) => canvasTex(1024, 1024, g => {
@@ -40,11 +40,12 @@ export function cofio(e: Env, w: T) {
   const rect = (A: [number, number], B: [number, number], dep: number) => { const S = front(A, B), X = (u: number): [number, number] => { const p = S.at(u, 0, -dep); return [p[0], p[2]]; }; return { S, E: front(B, X(S.L)), N: front(X(S.L), X(0)), W: front(X(0), A) }; };
   /** Dark boards between and beside the rails of each track, a slab in the gaps between tracks. */
   const boards = (ts: number[], a: number, wd: number, col: RGB = rgb(0x2e2b29)) => { const L = [...ts].sort((x, y) => x - y); for (const t of L) for (const [p, s] of [[-1.62, -.93], [-.75, .75], [.93, 1.62]]) { span('paint', [t + p, t + s], [-.24, -.018], [a - wd / 2, a + wd / 2], col); if (e.q) for (let k = 1; k < 4; k++) box('paint', t + (p + s) / 2, -.018, a - wd / 2 + wd * k / 4, s - p, .004, .014, rgb(0x171615)); } for (let i = 0; i + 1 < L.length; i++) span('conc', [L[i] + 1.62, L[i + 1] - 1.62], [-.3, -.02], [a - wd / 2, a + wd / 2], rgb(0xa9a49a), { us: .5 }); };
-  /** Dip across a whole platform: ramps down to a landing at the level of the rails. to: the landing goes on to that end instead of climbing again. */
-  const dip = (d: number, a: number, half: number, run: number, col: RGB, to?: 1 | -1) => { const p = plat(d), lo = edge(d, -1), hi = edge(d, 1), ends = [tf.s * p.a0 + z0, tf.s * p.a1 + z0].sort((x, y) => x - y), Y = .02, L: [number, number, number, number][] = [];
+  /** Dip across a whole platform: ramps down to a landing at the level of the rails. to: the landing goes on to that end instead of climbing again. part: only so many metres beside the right (or, below 0, left) edge go down. */
+  const dip = (d: number, a: number, half: number, run: number, col: RGB, to?: 1 | -1, part = 0) => { const p = plat(d), L0 = edge(d, -1), R0 = edge(d, 1), lo = (x: number) => (part > 0 ? R0(x) - part : L0(x)), hi = (x: number) => (part < 0 ? L0(x) - part : R0(x)), ends = [tf.s * p.a0 + z0, tf.s * p.a1 + z0].sort((x, y) => x - y), Y = .02, L: [number, number, number, number][] = [];
     if (to !== -1) L.push([a - half - run, a - half, P, Y]); L.push([to === -1 ? ends[0] : a - half, to === 1 ? ends[1] : a + half, Y, Y]); if (to !== 1) L.push([a + half, a + half + run, Y, P]);
     const Yat = (x: number) => { for (const [p0, p1, y0, y1] of L) if (x >= p0 && x <= p1) return y0 + (y1 - y0) * (x - p0) / (p1 - p0); return P; }, A = tf.ra([L[0][0], L[L.length - 1][1]]), m = (A[0] + A[1]) / 2; p.holes.push({ a0: A[0] - (to ? .2 : 0), a1: A[1] + (to ? .2 : 0), d0: p.L(m), d1: p.R(m), cut: x => Yat(tf.s * x + z0) });
     for (const [p0, p1, y0, y1] of L) { sheet('wsl', p0, p1, x => lo(x) - .04, x => hi(x) + .04, (_, x) => y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - p0) / (p1 - p0))), col, .8, 1.1); w.wall('conc', [hi(p0) + .04, p0], [hi(p1) + .04, p1], -.95, [y0, y1], rgb(0x9e9b94), .5); w.wall('conc', [lo(p1) - .04, p1], [lo(p0) - .04, p0], -.95, [y1, y0], rgb(0x9e9b94), .5); }
+    if (part) for (const [p0, p1, y0, y1] of L) { const f = part > 0 ? lo : hi, o = part > 0 ? L0 : R0; sheet('wsl', p0, p1, part > 0 ? o : f, part > 0 ? f : o, () => P, col, .8, 1.1); if (part > 0) w.wall('conc', [f(p0) - .03, p0], [f(p1) - .03, p1], [y0 - .02, y1 - .02], P, rgb(0x9e9b94), .5); else w.wall('conc', [f(p1) + .03, p1], [f(p0) + .03, p0], [y1 - .02, y0 - .02], P, rgb(0x9e9b94), .5); }
     return Yat; };
   const z0 = -tf.a(0) * tf.s; let rn = 0;
   /** Granite boulder of about w by h by l metres. */
