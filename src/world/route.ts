@@ -6,7 +6,7 @@ import type { Frame, PlatformRect, StationData } from '../types';
 export interface RouteJson {
   id: string; line: 'C-7' | 'C-10' | 'C-8a' | 'C-8b' | 'Línea 2'; from_: string; to: string; step: number; xyz: number[]; ground: number[];
   flags: [number, number][]; speeds: [number, number][]; stations: StationData[];
-  tracks: { s: [number, number]; t: 0 | 1; /** Metre gauge. */ g?: 1; p: number[] }[]; over: [number, number, number][];
+  tracks: { s: [number, number]; t: 0 | 1; /** Metre gauge. */ g?: 1; /** Laid after the photographs, points and all (tools/map/c8s/tracks.py). */ laid?: 1; /** Smoothed there. */ even?: 1; /** Ends at a buffer: at its last point (1) or its first (2). */ stop?: 1 | 2; p: number[] }[]; over: [number, number, number][]; /** Foot crossings at rail level: place, from and to across the track, width, 1 of concrete. */ walks?: number[][];
 }
 const NAMES: Record<string, string> = { 'Atocha-Cercanías': 'Atocha', 'Madrid-Chamartín-Clara Campoamor': 'Chamartín-Clara Campoamor', 'Madrid-Príncipe Pío': 'Príncipe Pío', 'El Barrial-Centro Comercial Pozuelo': 'El Barrial-C.C. Pozuelo', 'Mirasierra - Paco de Lucía': 'Mirasierra-Paco de Lucía', 'Galapagar - La Navata': 'Galapagar-La Navata', 'Villalba de Guadarrama': 'Villalba' };
 const UP = new THREE.Vector3(0, 1, 0);
