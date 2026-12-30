@@ -43,6 +43,11 @@ export const CFG: Record<string, Cfg> = {
   Villalba: { lines: SIERRA, extra: [[-81.4, 149.9, 6, 12.2]], crowd: 1.3, accent: rgb(0x46627a), bespoke: 'villalba', pave: rgb(0xc2bdb2), canopies: [{ a: [-33, 42], d: -5, s: 'wing' }, { a: [-33, 42], d: 9, s: 'wing' }] },
   'Galapagar-La Navata': { lines: SIERRA, crowd: .5, accent: C.green, canopies: [{ a: [-12, 14], d: 3.8, s: 'norte' }], shelters: [{ a: -4, d: -7 }, { a: 86, d: 3.8 }], bridge: [{ a: 57.5, ext: [-9, 6], style: 'truss', col: C.green }], bespoke: 'galapagar' },
   'San Yago': { lines: ['C-8a'], crowd: .4, accent: C.green, shelters: [{ a: 3, d: -7.5 }], bespoke: 'sanYago', lamp: 'post', fence: 'own', pave: rgb(0xb3aea2) },
+  'Los Negrales': { lines: ['C-8b'], crowd: .3, accent: rgb(0xc3202b), bespoke: 'losNegrales', lamp: 'own', fence: 'own', pave: rgb(0xb9a78c) },
+  Alpedrete: { lines: ['C-8b'], crowd: .3, accent: rgb(0x1f4a3c), bespoke: 'alpedrete', lamp: 'own', fence: 'own', pave: rgb(0xa9a59b) },
+  'Collado Mediano': { lines: ['C-8b'], crowd: .35, accent: rgb(0x2a5a44), bespoke: 'collado', lamp: 'own', pave: rgb(0xbdb6a6) },
+  'Los Molinos-Guadarrama': { lines: ['C-8b'], crowd: .35, accent: rgb(0x1f5a3c), bespoke: 'losMolinos', lamp: 'own', fence: 'own', pave: rgb(0xa7a49b) },
+  Cercedilla: { lines: ['C-8b', 'C-9'], crowd: .6, accent: rgb(0x6d2a24), bespoke: 'cercedilla', lamp: 'own', fence: 'own', pave: rgb(0xa9a49a) },
   'Las Zorreras-Navalquejigo': { lines: ['C-8a'], crowd: .5, accent: C.iron, bespoke: 'lasZorreras', lamp: 'post', pave: rgb(0x9f9d97) },
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
   Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
@@ -61,6 +66,7 @@ const REF: Record<string, Partial<Record<string, [number, number]>>> = {
   'Ramón y Cajal': { C7R: [79.4, -3.62] }, 'Mirasierra-Paco de Lucía': { C7R: [-1.1, -3.84] }, Pitis: { C7R: [-62.9, -4.06] }, 'Las Rozas': { C10F: [.2, 0], C7R: [-.5, -3.8], C10R: [-.4, -3.8] }, Majadahonda: { C10F: [.2, 0], C7R: [11.9, -3.6], C10R: [12.1, -3.6] }, 'El Barrial-C.C. Pozuelo': { C10F: [.1, 0], C7R: [-2.8, -3.95], C10R: [-2.7, -3.95] }, Pozuelo: { C10F: [.2, 0], C7R: [.5, 9.53], C10R: [.6, 9.53] }, Aravaca: { C10F: [.2, 0], C7R: [.5, -3.51], C10R: [.7, -3.51] },
   'Príncipe Pío': { C10F: [-20.6, 14.71], C7R: [-20.4, 14.7], C10R: [-71.8, -26.28] }, Villalba: { C10R: [-1.4, -24.5], C8F: [-1.4, -14.06], C8R: [34.3, 3.9] }, 'Galapagar-La Navata': { C10R: [1.3, -3.77] }, Torrelodones: { C10R: [.4, -3.96] }, 'Las Matas': { C10R: [43.3, -20.36] }, 'Pinar de Las Rozas': { C10R: [16.6, -3.66], C8F: [16.5, -12.33], C8R: [16.3, -12.33] }, Pirámides: { C10R: [.2, -3.5] }, Delicias: { C10R: [-2.5, -3.6] }, 'Méndez Álvaro': { C10R: [.7, -3.98] },
   'San Yago': { C8F: [5.6, 0], C8R: [4.5, -3.17] }, 'Las Zorreras-Navalquejigo': { C8F: [39.35, 0], C8R: [39.2, -3.45] }, 'El Escorial': { C8F: [1.4, 0], C8R: [-46.85, -5.8] },
+  'Los Negrales': { C8R: [1.19, 0] }, Alpedrete: { C8R: [.97, 0] }, 'Collado Mediano': { C8R: [0, 0] }, 'Los Molinos-Guadarrama': { C8R: [-.76, 0] }, Cercedilla: { C8R: [-1.52, 0] },
 };
 /** C-8b has the same track as C-8a as far as Villalba; the stations beyond are drawn in its own frame. */
 const trunk = (r: string) => r.replace('C8B', 'C8');
