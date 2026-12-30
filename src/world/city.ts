@@ -141,6 +141,7 @@ const SIGN = [['#7a1c16', '#fff2d8'], ['#3d2a20', '#f6dfb8'], ['#2f6b3a', '#ffff
 
 /** Many copies of one thing in several levels of detail, shared out by distance from the train so only the closest carry the full shape. */
 export class Swarm {
+  /** Share of `reach` in use, less on a slow device; the outermost level, if there are others, keeps its own. It takes hold as the train moves on, with the sorting due anyway. */ static near = 1;
   readonly meshes: THREE.InstancedMesh[]; private M: Float32Array; private C: Float32Array; private x = 1e9; private z = 1e9; private k = -1;
   /** `reach`: how far each level is used, in metres. */
   constructor(geo: THREE.BufferGeometry[], mat: THREE.Material, readonly n: number, private reach: number[], cast: boolean) {
@@ -151,7 +152,7 @@ export class Swarm {
   /** Sort again for an eye at x, z, showing the first `k` share of the copies. Does nothing until the eye has moved a little. */
   share(x: number, z: number, k = 1) {
     if (Math.hypot(x - this.x, z - this.z) < 9 && k === this.k) return; this.x = x; this.z = z; this.k = k; const { M, C, meshes: L, reach: R } = this, n = Math.ceil(this.n * k), c = L.map(() => 0), B = L.map(() => [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]);
-    for (let i = 0; i < n; i++) { const o = i * 16, px = M[o + 12], py = M[o + 13], pz = M[o + 14], d = Math.hypot(px - x, pz - z); let l = 0; while (l < L.length && (d > R[l] || c[l] >= L[l].instanceMatrix.count)) l++; if (l === L.length) continue; const m = L[l], a = m.instanceMatrix.array, q = c[l] * 16; for (let e = 0; e < 16; e++) a[q + e] = M[o + e]; const u = m.instanceColor!.array; u[c[l] * 3] = C[i * 3]; u[c[l] * 3 + 1] = C[i * 3 + 1]; u[c[l] * 3 + 2] = C[i * 3 + 2]; c[l]++; const b = B[l]; if (px < b[0]) b[0] = px; if (px > b[1]) b[1] = px; if (py < b[2]) b[2] = py; if (py > b[3]) b[3] = py; if (pz < b[4]) b[4] = pz; if (pz > b[5]) b[5] = pz; }
+    for (let i = 0; i < n; i++) { const o = i * 16, px = M[o + 12], py = M[o + 13], pz = M[o + 14], d = Math.hypot(px - x, pz - z); let l = 0; while (l < L.length && (d > (l && l === L.length - 1 ? R[l] : R[l] * Swarm.near) || c[l] >= L[l].instanceMatrix.count)) l++; if (l === L.length) continue; const m = L[l], a = m.instanceMatrix.array, q = c[l] * 16; for (let e = 0; e < 16; e++) a[q + e] = M[o + e]; const u = m.instanceColor!.array; u[c[l] * 3] = C[i * 3]; u[c[l] * 3 + 1] = C[i * 3 + 1]; u[c[l] * 3 + 2] = C[i * 3 + 2]; c[l]++; const b = B[l]; if (px < b[0]) b[0] = px; if (px > b[1]) b[1] = px; if (py < b[2]) b[2] = py; if (py > b[3]) b[3] = py; if (pz < b[4]) b[4] = pz; if (pz > b[5]) b[5] = pz; }
     L.forEach((m, l) => { m.count = c[l]; m.visible = c[l] > 0; if (!c[l]) return; const b = B[l], s = m.boundingSphere!; s.center.set((b[0] + b[1]) / 2, (b[2] + b[3]) / 2 + 3, (b[4] + b[5]) / 2); s.radius = Math.hypot(b[1] - b[0], b[3] - b[2], b[5] - b[4]) / 2 + 9; for (const [t, w] of [[m.instanceMatrix, 16], [m.instanceColor!, 3]] as const) { t.clearUpdateRanges(); t.addUpdateRange(0, c[l] * w); t.needsUpdate = true; } });
   }
   dispose() { for (const m of this.meshes) m.dispose(); }

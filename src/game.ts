@@ -22,11 +22,16 @@ import { Rain } from './world/rain';
 import { Crisp } from './world/crisp';
 import { Post } from './world/post';
 import { Sky } from './world/sky';
+import { Swarm } from './world/city';
 import { Terrain } from './world/terrain';
 import { Landmarks } from './world/sierra';
 
 /** Frame rate cap: keeps phones cool. */
 const MAX_FPS = 49;
+/** The scene is never drawn with fewer lines than this, whatever the setting or the frame rate. The rest keeps rounding from taking one away. */
+const LINES = 700.01;
+/** Steps the automatic mode can take once the picture is at its smallest. */
+const EASE = 4;
 import type { Rings } from './world/sunshadow';
 export interface Setup { route: RouteId; train: TrainId; start: number; clock: number; auto: boolean; cold: boolean; rain: boolean; quality: Quality; textures?: Quality; /** Picture size: as the screen allows, or fixed at 720 or 1080 lines. */ res?: 'auto' | '720' | '1080'; /** Two units coupled. */ double?: boolean; weekend?: boolean; /** Seed for incidents; none without it. */ trouble?: number }
 /** Name, camera, and for the cab where the driver looks: ahead, at the desk, or out of the side window. */
@@ -39,15 +44,20 @@ export class Game {
   private origin = new V3(); private carS: number[] = []; private under = 0; /** How much of the daylight a passing train takes. */ private shade = 0; private sweep = 0; private eye = 0; private day?: Daylight; private motion = new Motion(); private arc?: Arc; private press = new Press(); private hitAt = new V3(); private notch = 0; private yaw = 0; private pitch = 0; private zoom = 1; private lastInput = -1e9; private flyS = -1e9; private flyP = new V3(); private cabLamp = new THREE.PointLight(0xffe2c0, 0, 3.2, 1.2); private spot = new THREE.SpotLight(0xfff0d8, 0, 320, .42, .85, 1); private busy = false; private t = 0; private fps = MAX_FPS; private dprT = 0; private dpr: number; private traffic?: Traffic; private raf = 0; private last = 0; private spins = 0;
   onFrame?: (g: Game, dt: number) => void; onEvent?: (e: SimEvent) => void;
   constructor(readonly canvas: HTMLCanvasElement, readonly quality: Quality, private res: Setup['res'] = 'auto') {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = .9; this.renderer.shadowMap.enabled = quality !== 'low'; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.debug.checkShaderErrors = location.search.includes('check'); if (quality === 'high') this.post = new Post(this.renderer); this.crisp = new Crisp(this.renderer, quality === 'medium' ? 4 : 0, !!this.post); this.dpr = this.maxDpr() * this.kept();
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = .9; this.renderer.shadowMap.enabled = quality !== 'low'; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.debug.checkShaderErrors = location.search.includes('check'); if (quality === 'high') this.post = new Post(this.renderer); this.crisp = new Crisp(this.renderer, quality === 'medium' ? 4 : 0, !!this.post); this.top = this.maxDpr(); this.dpr = this.top * (this.share = this.kept());
     addEventListener('resize', this.resize); this.resize(); this.pointer();
   }
   /** High renders at the screen's own resolution up to QHD (2560 x 1440 pixels). */
   /** The share of the full resolution this device managed last time: it begins there, without a rough first minute. */
-  private kept() { if (this.res !== 'auto') return 1; let k = 0; try { k = Number(localStorage.getItem(`scale-${this.quality}`)); } catch { /* private mode */ } return k > 0 ? Math.max(this.quality === 'high' ? .62 : .5, Math.min(1, k)) : this.quality === 'medium' ? .84 : 1; }
-  private keep() { try { localStorage.setItem(`scale-${this.quality}`, (this.dpr / this.maxDpr()).toFixed(3)); } catch { /* private mode */ } }
-  private maxDpr() { const px = innerWidth * innerHeight; if (this.res !== 'auto') return Math.sqrt((this.res === '1080' ? 1920 * 1080 : 1280 * 720) / px); const cap = this.quality === 'high' ? 2560 * 1440 : this.quality === 'medium' ? 1920 * 1080 : 1120 * 630; return Math.min(this.quality === 'high' ? Math.max(devicePixelRatio, 1.5) : devicePixelRatio, Math.sqrt(cap / px)); }
-  private resize = () => { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.max(this.dpr, Math.min(devicePixelRatio, Math.sqrt(2560 * 1600 / (w * h))))); this.renderer.setSize(w, h, false); this.fit(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
+  private kept() { if (this.res !== 'auto') return 1; let k = 0; try { k = Number(localStorage.getItem(`scale-${this.quality}`)); this.ease = Math.max(0, Math.min(EASE, Number(localStorage.getItem(`ease-${this.quality}`)) | 0)); } catch { /* private mode */ } return k > 0 ? Math.min(1, k) : this.quality === 'medium' ? .84 : 1; }
+  private keep() { try { localStorage.setItem(`scale-${this.quality}`, this.share.toFixed(3)); localStorage.setItem(`ease-${this.quality}`, String(this.ease)); } catch { /* private mode */ } }
+  private maxDpr() { const px = innerWidth * innerHeight, low = this.floor(); if (this.res !== 'auto') return Math.max(low, Math.sqrt((this.res === '1080' ? 1920 * 1080 : 1280 * 720) / px)); const cap = this.quality === 'high' ? 2560 * 1440 : this.quality === 'medium' ? 1920 * 1080 : 1120 * 630; return Math.max(low, Math.min(this.quality === 'high' ? Math.max(devicePixelRatio, 1.5) : devicePixelRatio, Math.sqrt(cap / px))); }
+  /** Scale at which the short side has `LINES` lines, more than the screen itself on small phones; a mere strip of a window stops at 4096 across. */
+  private floor() { return Math.min(LINES / Math.max(1, Math.min(innerWidth, innerHeight)), 4096 / Math.max(1, innerWidth, innerHeight)); }
+  /** The smallest scale the automatic mode goes down to. */
+  private least() { return Math.max(this.floor(), this.top * (this.quality === 'high' ? .62 : .5)); }
+  /** The largest scale for this window, and how much of it is in use, also after the window changes. */ private top = 1; private share = 1; /** What has been given up beyond the resolution, 0 to EASE: shadows of the distance drawn less often, full trees and grass only closer by (twice), then fewer samples at edges or no contact shadows. */ private ease = 0;
+  private resize = () => { const w = innerWidth, h = innerHeight; this.top = this.maxDpr(); this.dpr = Math.max(this.least(), this.top * this.share); this.renderer.setPixelRatio(Math.max(this.dpr, Math.min(devicePixelRatio, Math.sqrt(2560 * 1600 / (w * h))))); this.renderer.setSize(w, h, false); this.fit(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
   async load(o: Setup, progress: (p: number, t: string) => void) {
     pics.q = o.textures ?? o.quality;
     const tick = () => new Promise(r => setTimeout(r)); progress(.05, 'Reading the line'); [this.route] = await Promise.all([Route.load(o.route), loadScreens()]); progress(.2, 'Building the train'); await tick();
@@ -84,8 +94,8 @@ export class Game {
   private size = new THREE.Vector2(4, 4);
   /** What the player can read out: frames per second and the size of the picture. */
   get rate() { return `${Math.round(this.fps)} fps · ${this.size.x}×${this.size.y}${lag.ms ? ` · touch ${Math.round(lag.ms)} ms` : ''}`; }
-  /** Trade resolution for frame rate on slower phones. */
-  private adapt(dt: number) { if (!dt) return; this.fps = 1 / (1 / this.fps + (dt - 1 / this.fps) * .04); if (this.res !== 'auto') return; this.calm -= dt; /* after making the picture smaller, wait a good while before trying a larger one: each change is felt */ this.dprT += dt; if (this.dprT < (this.fps < this.goal * .55 ? 1.5 : 4)) return; const max = this.maxDpr(), min = max * (this.quality === 'high' ? .62 : .5); if (this.fps < this.goal * (this.jam > .3 ? .92 : .8) /* a chip that is always behind also answers late */ && this.dpr > min) { this.dpr = Math.max(min, this.dpr * .86); this.fit(); this.keep(); this.dprT = 0; this.calm = 90; } else if (this.fps > this.goal * .96 && this.dpr < max && this.calm < 0) { this.dpr = Math.min(max, this.dpr * 1.06); this.fit(); this.keep(); this.dprT = 0; } }
+  /** Trade resolution for frame rate on slower phones, and at the smallest picture some of what is in it. */
+  private adapt(dt: number) { if (!dt) return; this.fps = 1 / (1 / this.fps + (dt - 1 / this.fps) * .04); if (this.res !== 'auto') return; this.calm -= dt; /* after making the picture smaller, wait a good while before trying a larger one: each change is felt */ this.dprT += dt; if (this.dprT < (this.fps < this.goal * .55 ? 1.5 : 4)) return; const max = this.top, min = this.least(); if (this.fps < this.goal * (this.jam > .3 ? .92 : .8) /* a chip that is always behind also answers late */ && (this.dpr > min || this.ease < EASE)) { if (this.dpr > min) { this.dpr = Math.max(min, this.dpr * .86); this.share = this.dpr / this.top; this.fit(); } else this.ease++; this.keep(); this.dprT = 0; this.calm = 90; } else if (this.fps > this.goal * .96 && (this.dpr < max || this.ease) && this.calm < 0) { if (this.ease) this.ease--; else { this.dpr = Math.min(max, this.dpr * 1.06); this.share = this.dpr / this.top; this.fit(); } this.keep(); this.dprT = 0; } }
   private rebase(p: THREE.Vector3) { this.flyP.add(this.origin).sub(p); const was = this.origin.clone(); this.origin.set(Math.round(p.x), Math.round(p.y), Math.round(p.z)); this.post?.shift(was.sub(this.origin).negate()); this.flyP.add(p).sub(this.origin); this.terrain?.rebase(this.origin); this.marks?.rebase(this.origin); this.rail?.rebase(this.origin); this.traffic?.rebase(this.origin); }
   get clock() { const s = Math.floor(this.sim.time) % 86400, p = (n: number) => String(Math.floor(n)).padStart(2, '0'); return `${p(s / 3600)}:${p(s / 60 % 60)}`; }
   private place(m: TrainModel, s: number, lat: (s: number) => number, dir: 1 | -1, bump: number) {
@@ -98,7 +108,7 @@ export class Game {
     });
   }
   frame(dt: number) {
-    (this.sky.sun.shadow as Rings).wide = this.cam !== 0;
+    { const s = this.sky.sun.shadow as Rings, e = this.ease; s.wide = this.cam !== 0; s.slow = e > 0; Swarm.near = 1 - .15 * THREE.MathUtils.clamp(e - 1, 0, 2); if (this.post) this.post.contact = e < EASE; else if (this.quality === 'medium') this.crisp.samples = e < EASE ? 4 : 2; }
     const sim = this.sim, r = this.route; if (!this.paused) { this.t += dt; let k = dt; while (k > 1e-6) { sim.step(Math.min(k, 1 / 60)); k -= 1 / 60; } }
     for (const e of sim.events()) this.event(e);
     const head = r.at(sim.s); if (head.distanceTo(this.origin) > 400) this.rebase(head); const kmh = sim.v * 3.6, cs = sim.s - (this.cam === 1 ? 20 : 2); if (!this.day) this.day = new Daylight(r, this.rail); this.day.update(sim.s, this.origin, dt, !!this.ave && Math.hypot(head.x - ATOCHA.x, head.z - ATOCHA.z) < 260); this.under = this.day.dark(cs); const deep = this.day.deep;
