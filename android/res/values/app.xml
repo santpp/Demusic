@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="name">Cabina Madrid</string>
+  <style name="Full" parent="@android:style/Theme.Material.NoActionBar.Fullscreen"><item name="android:windowBackground">@android:color/black</item></style>
+</resources>

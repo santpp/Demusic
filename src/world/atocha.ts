@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { type AveKind, aveFleet, type Fleet } from '../trains/ave';
 import { loadS102Pack, type S102Pack } from '../trains/pack/s102';
 import type { Quality } from '../types';
-import { fanHeight, fanIn, climb, raise, UP } from './atochafan';
+import { fanHeight, fanIn, raise, UP } from './atochafan';
 import { Side } from './atochaside';
 import type { Terrain } from './terrain';
 import { loadJson } from './load';
@@ -15,8 +15,6 @@ type V3 = THREE.Vector3; const V = THREE.Vector3; export type P3 = [number, numb
 const TX = -.63787, TY = .77014, CX = 1033.1098, CY = -3849.447;
 /** Centre of the Cercanías hall in world metres. */
 export const ATOCHA = { x: CX, y: 611, z: -CY };
-/** How dark it is under the hall roof for things lit by the sky, 0 to 1: its south end stays open to daylight, the tunnel beyond is dark. */
-export const shade = (x: number, z: number) => { const e = x - CX, n = -z - CY, d = e * TY - n * TX, a = e * TX + n * TY; if (Math.abs(d) > 70 || a < -90 || a > 125) return 1; const t = Math.min(1, Math.max(0, (a - 60) / 60)); return .3 + .7 * t * t * (3 - 2 * t); };
 /** Retaining wall between both stations, from the hall to where the levels meet. */
 const EDGE: [number, number][] = [[-385, -50], [-340, -50], [-215, -50.5], [-165, -61], [-131, -61.2]];
 const hex = (h: number): RGB => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -55,7 +53,7 @@ export class Atocha {
     const grit = tex(canvas(256, 256, c => { c.fillStyle = '#8f877b'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 6400; i++) { const k = 96 + r() * 90; c.fillStyle = `rgb(${k},${k - 6},${k - 15})`; c.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); } for (let i = 0; i < 9; i++) { const x = r() * 256, y = r() * 256, R = 20 + r() * 50, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(60,52,42,.28)'); g.addColorStop(1, 'rgba(60,52,42,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); } }));
     const cM = hallM({ map: conc, roughness: .85 }), fM = hallM({ map: tiles, roughness: .35 }), pM = hallM({ roughness: .5 }), bM = outM({ map: bed, roughness: .95, polygonOffset: true, polygonOffsetFactor: 1 }), rM = outM({ roughness: .3, metalness: .5 }), gM = outM({ map: grit, roughness: 1 }), oM = outM({ roughness: .55 }), kM = outM({ map: brick, roughness: .9 }), zM = outM({ map: conc, roughness: .5 }), nM = outM({ map: fan, emissiveMap: fan, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: .2 }); this.glass = nM; this.lamp = new THREE.MeshStandardMaterial({ color: 0, emissive: 0xfff6e6, emissiveIntensity: 1.6, fog: false }); this.own.push(this.lamp);
     // world anchor and the station's own axes: x right, z ahead (towards Recoletos)
-    this.base.set(CX, d.c[2], -CY); this.group.rotation.y = Math.atan2(-TX, TY); const E0 = d.c[0] - CX, N0 = d.c[1] - CY, loc = (e: number, n: number): [number, number] => [e * TY - n * TX, e * TX + n * TY], dec = (a: number[]) => { const o: P3[] = []; for (let i = 0; i < a.length; i += 3) { const [x, z] = loc(a[i] / 50 + E0, a[i + 1] / 50 + N0); const e = a[i] / 50 + d.c[0], n = a[i + 1] / 50 + d.c[1]; const h = fanHeight(e, -n) - d.c[2]; o.push([x, h === h ? h : a[i + 2] / 50 + raise(x, z), z]); } return o; };
+    this.base.set(CX, d.c[2], -CY); this.group.rotation.y = Math.atan2(-TX, TY); const E0 = d.c[0] - CX, N0 = d.c[1] - CY, loc = (e: number, n: number): [number, number] => [e * TY - n * TX, e * TX + n * TY], dec = (a: number[]) => { const o: P3[] = []; for (let i = 0; i < a.length; i += 3) { const [x, z] = loc(a[i] / 50 + E0, a[i + 1] / 50 + N0); const e = a[i] / 50 + d.c[0], n = a[i + 1] / 50 + d.c[1]; const h = fanHeight(e, -n) - d.c[2]; o.push([x, h === h ? h : a[i + 2] / 50 + raise(x), z]); } return o; };
     const path = (a: number[]): Path => { const o = dec(a), p = new Float32Array(o.length * 3), s = new Float32Array(o.length); o.forEach((q, i) => { p.set([q[0], q[1], -q[2]], i * 3); if (i) s[i] = s[i - 1] + Math.hypot(q[0] - o[i - 1][0], q[2] - o[i - 1][2]); }); return { p, s, len: s[s.length - 1] }; };
     const add = (m: Mesh3, mat: THREE.Material, o: { cast?: boolean; far?: boolean } = {}) => { if (!m.p.length) return; const g = m.geo(), x = new THREE.Mesh(g, mat); x.castShadow = !!o.cast; x.receiveShadow = true; this.own.push(g); this.group.add(x); if (o.far) this.far.push(x); return x; };
     // tracks and 25 kV wires, in lengths so only what is in view is drawn
@@ -88,9 +86,9 @@ export class Atocha {
     this.plan(by, path); if (q !== 'low') this.lamps = true;
     this.group.traverse(o => { o.matrixAutoUpdate = o === this.group; o.updateMatrix(); });
   }
-  /** Fill below the yard, following the climb, with its retaining wall, coping and railing on the Cercanías side. */
+  /** Fill below the yard, with its retaining wall, coping and railing on the Cercanías side. */
   private ground(add: (m: Mesh3, mat: THREE.Material) => unknown, soil: THREE.Material, wall: THREE.Material, plain: THREE.Material, q: Quality) {
-    const g = new Mesh3(), w = new Mesh3(), r = new Mesh3(), col = hex(0xcfc8bd), cs = hex(0xb9b3a6), steel = hex(0x7d8589), y = (z: number) => climb(z) - .64 - Math.max(0, -z - 300) * .012, ex = (z: number) => { if (z >= -131) return -61.2; for (let i = 0; i + 1 < EDGE.length; i++) if (z <= EDGE[i + 1][0]) { const [a, x] = EDGE[i], [b, u] = EDGE[i + 1]; return x + (u - x) * Math.max(0, (z - a) / (b - a)); } return -61.2; };
+    const g = new Mesh3(), w = new Mesh3(), r = new Mesh3(), col = hex(0xcfc8bd), cs = hex(0xb9b3a6), steel = hex(0x7d8589), y = (z: number) => UP - .64 - Math.max(0, -z - 300) * .012, ex = (z: number) => { if (z >= -131) return -61.2; for (let i = 0; i + 1 < EDGE.length; i++) if (z <= EDGE[i + 1][0]) { const [a, x] = EDGE[i], [b, u] = EDGE[i + 1]; return x + (u - x) * Math.max(0, (z - a) / (b - a)); } return -61.2; };
     for (let z = -385; z < 246; z += z < -130 ? 5 : 47) {
       const e = Math.min(246, z + (z < -130 ? 5 : 47)), a = ex(z), b = ex(e), ya = y(z), yb = y(e); for (let k = 0; k < 6; k++) { const X = (x: number, i: number) => -205 + (x + 205) * i / 6; g.quad([X(a, k), ya, z], [X(b, k), yb, e], [X(b, k + 1), yb, e], [X(a, k + 1), ya, z], col); }
       w.quad([-205, -4, z], [-205, -4, e], [-205, yb, e], [-205, ya, z], cs, [0, 0, 1, 1]); if (e > 236) w.quad([a, -1.2, e], [-205, -1.2, e], [-205, yb, e], [a, ya, e], cs, [0, 0, 20, 1]);

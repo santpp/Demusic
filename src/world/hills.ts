@@ -60,7 +60,7 @@ class Woods {
   static readonly L = 2100;
   constructor(private parts: Hills[], tiles: [number, number][], private q: Quality) {
     const X = tiles.map(t => t[0]), Y = tiles.map(t => t[1]); this.mx = Math.min(...X); this.my = Math.min(...Y); this.mw = Math.max(...X) - this.mx + 1; this.mh = Math.max(...Y) - this.my + 1; this.mask = new THREE.DataTexture(new Uint8Array(this.mw * this.mh), this.mw, this.mh, THREE.RedFormat); this.mask.unpackAlignment = 1; this.mask.needsUpdate = true;
-    this.full = q === 'high' ? 2700 : q === 'medium' ? 2000 : 1000; this.reach = q === 'high' ? 22000 : q === 'medium' ? 18000 : 12000; this.least = q === 'low' ? .8 : 1.3; this.group.name = 'woods';
+    this.full = q === 'high' ? 2900 : q === 'medium' ? 2350 : 1000; this.reach = q === 'high' ? 22000 : q === 'medium' ? 18000 : 12000; this.least = q === 'low' ? .8 : 1.3; this.group.name = 'woods';
     this.mat = new THREE.MeshLambertMaterial({ map: this.tex, alphaTest: .42 }); this.mat.onBeforeCompile = s => {
       s.uniforms.uMask = { value: this.mask }; s.uniforms.uOrg = this.org;
       s.vertexShader = 'attribute vec3 aAt; attribute vec4 aK; uniform sampler2D uMask; uniform vec3 uOrg; varying vec3 vTint; varying vec2 vS;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `vec3 wA = ( modelMatrix * vec4( aAt, 1. ) ).xyz; vec2 wT = wA.xz - cameraPosition.xz; float wD = max( length( wT ), 1. );

@@ -298,9 +298,9 @@ export function uber(u: Uni, o: THREE.MeshStandardMaterialParameters & { glass?:
 export class Paint {
   cv: HTMLCanvasElement; g: CanvasRenderingContext2D; tex: THREE.CanvasTexture;
   constructor(public w: number, public h: number, mip = true) {
-    this.cv = document.createElement('canvas'); this.cv.width = w; this.cv.height = h; this.g = this.cv.getContext('2d')!;
+    this.cv = document.createElement('canvas'); this.cv.width = w; this.cv.height = h; this.g = this.cv.getContext('2d', { willReadFrequently: !mip })!; // repainted all the time: kept in main memory, so that a half-drawn picture never reaches the train
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
-    if (!mip) { this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; }
+    
   }
   /** uv rect [u0, v0, u1, v1] for a pixel rect, for Build.quad. */
   uv(x: number, y: number, w: number, h: number): [number, number, number, number] { return [x / this.w, 1 - (y + h) / this.h, (x + w) / this.w, 1 - y / this.h]; }

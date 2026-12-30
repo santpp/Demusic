@@ -20,6 +20,8 @@ export interface Signal { s: number; exitOf: number; aspect: 'green' | 'yellow' 
 export interface Works { a: number; b: number; v: number; /** Given by radio: there are no boards beside the track. */ order?: boolean }
 export type SimEvent = { type: 'depart' | 'arrive' | 'doorsOpen' | 'doorsClose' | 'doorsReady' | 'overspeed' | 'emergency' | 'missed' | 'approach' | 'end' | 'spad' | 'wrongSide' | 'doorHeld' | 'leftBehind' | 'radio'; stop?: Stop; error?: number; text?: string; count?: number };
 
+/** How fast the motors let go and the brake takes hold or lets go, in full strokes a second. */
+const CUT = 30, BITE = 5, PULL = 3;
 export class Sim {
   began: number; s: number; v = 0; lever = 0; effort = 0; accel = 0; emergency = false; auto = false;
   doors: [number, number] = [0, 0]; private doorWant: [boolean, boolean] = [false, false];
@@ -119,13 +121,13 @@ export class Sim {
   /** The lever follows the held control and springs back to coast; at rest the brake keeps the train still. */
   private follow(dt: number) {
     const k = this.pedal!, y = this.sys; if (k > 0) y.cruise = null; const want = k || (this.v < .05 ? -.4 : 0);
-    this.lever += Math.max(-6 * dt, Math.min(6 * dt, want - this.lever)); if (!k && y.cruise !== null && this.lever < 0 && this.v > .05) this.lever = 0;
+    this.lever = want; if (!k && y.cruise !== null && this.lever < 0 && this.v > .05) this.lever = 0;
   }
   /** Metres the train still runs if the service brake is held from this moment. */
   brakingDistance() {
-    const p = this.train.perf, y = this.sys, rate = p.jerk / Math.max(p.accel, .1), dt = .1; let v = this.v, e = this.effort, d = 0;
+    const p = this.train.perf, y = this.sys, dt = .1; let v = this.v, e = this.effort, d = 0;
     for (let i = 0; i < 900 && v > .01; i++) {
-      e = Math.max(-1, e - rate * dt); const k = v * 3.6, g = G * this.route.gradient(Math.max(10, Math.min(this.route.length - 10, this.s + d - this.length / 2)));
+      e = Math.max(-1, e - (e > 0 ? CUT : BITE) * dt); const k = v * 3.6, g = G * this.route.gradient(Math.max(10, Math.min(this.route.length - 10, this.s + d - this.length / 2)));
       let a = e > 0 ? e * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(v, 1))) : e * p.serviceBrake * (y.dynamic ? 1 : .82); if ((y.wet || this.incidents.slick) && !y.sand && e < -.75 && v > 3) a *= .6; if (e > 0) a *= this.incidents.motors;
       const w = Math.max(0, v + (a - g * y.way - .012 - .00012 * k - .0000045 * k * k) * dt); d += (v + w) / 2 * dt; v = w;
     }
@@ -145,8 +147,8 @@ export class Sim {
     const y = this.sys; if (y.cruise !== null && want >= 0) want = Math.max(-.6, Math.min(1, (y.cruise / 3.6 - this.v) * .8 + .12));
     if (want > 0 && !y.canPull) want = 0; if (y.parking && this.v < 3 && want > -.6) want = -.6;
     if (this.finished && want > 0) want = 0; if (want > 0) want = Math.min(want, Math.max(0, ((y.way < 0 ? 20 : p.maxSpeedKmh) - this.v * 3.6) * .4)); // motors fade out at top speed, 20 km/h in reverse
-    const rate = (this.emergency ? 2.2 : p.jerk) / Math.max(p.accel, .1); const goal = this.emergency || y.tripped ? -1 : want;
-    this.effort += Math.max(-rate * dt, Math.min(rate * dt, goal - this.effort));
+    const goal = this.emergency || y.tripped ? -1 : want;
+    const down = this.effort > 0 ? CUT : BITE, up = this.effort < 0 ? CUT : PULL; this.effort += Math.max(-down * dt, Math.min(up * dt, goal - this.effort));
     const g = G * this.route.gradient(Math.max(10, this.s - this.length / 2)), kmh = this.v * 3.6;
     const drag = this.v > 0 ? .012 + .00012 * kmh + .0000045 * kmh * kmh : 0;
     let a = this.effort > 0 ? this.effort * Math.min(p.accel, p.powerW * .85 / (p.massKg * Math.max(this.v, 1))) : this.effort * (this.emergency ? p.emergencyBrake : p.serviceBrake * (y.dynamic ? 1 : .82));

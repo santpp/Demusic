@@ -42,7 +42,7 @@ export function buildCab(low: boolean): Cab {
   plate(.12, .02, .4, .27, .012, col(0x0c0e10)); plate(-.29, .02, .36, .27, .012, col(0x0c0e10)); plate(-.645, .02, .31, .27, .012, col(0x0c0e10));
   group.add(new THREE.Mesh(keep(g.build()), mat));
   // --- screens (one canvas atlas)
-  const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const x = cv.getContext('2d')!, tx = keep(new THREE.CanvasTexture(cv)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const x = cv.getContext('2d', { willReadFrequently: true })!, tx = keep(new THREE.CanvasTexture(cv)); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   const sg = new Geo(), scr = (u: number, v: number, w: number, h: number, r: [number, number, number, number]) => sg.at(new THREE.Matrix4().makeRotationX(-(Math.PI / 2 - DESK.tilt)).setPosition(...onPanel(u, v, .014)), () => sg.quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0], [.5, .5, .5], [r[0] / SW, 1 - r[3] / SH, r[2] / SW, 1 - r[1] / SH]));
   scr(.12, .02, .37, .235, [0, 0, 512, 320]); scr(-.29, .02, .33, .235, [512, 0, 1024, 320]); scr(-.645, .02, .285, .235, [0, 320, 384, 512]);
   sg.pos(-.9, 2.06, -6.92, () => sg.quad([-.105, -.09, .064], [.105, -.09, .064], [.105, .09, .064], [-.105, .09, .064], [.5, .5, .5], [384 / SW, 0, 768 / SW, 192 / SH]), .55, -.15);
