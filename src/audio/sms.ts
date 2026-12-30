@@ -1,13 +1,13 @@
 // Plays Open Rails / MSTS sound scripts (.sms) as their author wrote them, from the player's own unmodified files.
 // Only data that is never committed is read: without it the synthesised sounds are used.
 type Node = string | Node[];
-interface Wav { url: string; size: number; rate: number; cue?: [number, number]; buf?: AudioBuffer; busy?: boolean; bad?: boolean }
+interface Wav { url: string; bin?: [string, number, number]; size: number; rate: number; cue?: [number, number]; buf?: AudioBuffer; busy?: boolean; bad?: boolean }
 interface Act { kind: string; files: string[]; vol?: number; seq: number }
 interface Trig { type: 'var' | 'event' | 'random' | 'start'; v?: string; inc?: boolean; at?: number; delay?: [number, number]; vols?: [number, number]; due?: number; act: Act }
 interface Curve { by: string; pts: [number, number][] }
 interface Stream { vol: number; set: number; trigs: Trig[]; vols: Curve[]; freq?: Curve; g?: GainNode; loop?: { file: string; src?: AudioBufferSourceNode; tail: boolean } }
 export interface SmsState { speed: number; force: number; dyn: number; dist: number; curve: number; /** Shift of pitch heard beside the track. */ dop?: number; /** How hard the motors sound, 0…1. */ load?: number }
-interface Index { files: Record<string, { u: string; s: number; r?: number; c?: [number, number] }>; sms: Record<string, string[]>; units: { force: number; dyn: number }; credit: string }
+interface Index { files: Record<string, { u: string; s: number; r?: number; c?: [number, number]; /** Bundle, start and length, when small files travel together (tools/bundle.py). */ b?: [string, number, number] }>; sms: Record<string, string[]>; units: { force: number; dyn: number }; credit: string }
 
 function parse(t: string): Node[] {
   const st: Node[][] = [[]]; for (const x of t.match(/"[^"]*"|\(|\)|[^\s()"]+/g) ?? []) if (x === '(') { const n: Node[] = []; st[st.length - 1].push(n); st.push(n); } else if (x === ')') { if (st.length > 1) st.pop(); } else st[st.length - 1].push(x); return st[0];
@@ -40,11 +40,17 @@ function seamless(ctx: BaseAudioContext, b: AudioBuffer, from: number, to: numbe
   const r = b.sampleRate, i0 = Math.round(from * r), n = Math.min(b.length, Math.round(to * r)) - i0, x = Math.round(.35 * r), o = ctx.createBuffer(b.numberOfChannels, n - x, r);
   for (let c = 0; c < b.numberOfChannels; c++) { const s = b.getChannelData(c), d = o.getChannelData(c); for (let i = 0; i < n - x; i++) { const t = i / x; d[i] = t < 1 ? s[i0 + i] * Math.sin(t * Math.PI / 2) + s[i0 + n - x + i] * Math.cos(t * Math.PI / 2) : s[i0 + i]; } } return o;
 }
+/** Bundles on their way or just used; let go after half a minute. */
+const bins = new Map<string, Promise<ArrayBuffer>>();
+async function bytes(w: Wav): Promise<ArrayBuffer> {
+  const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.arrayBuffer(); }; if (!w.bin) return get(w.url);
+  const [u, at, n] = w.bin; let p = bins.get(u); if (!p) { p = get(u); bins.set(u, p); const drop = () => { bins.delete(u); }; p.then(() => setTimeout(drop, 30000), drop); } return (await p).slice(at, at + n);
+}
 export class SmsPlayer {
   private wavs: Record<string, Wav> = {}; private sets: Record<string, Stream[]> = {}; private live: Stream[] = []; private view = ''; private prev: Record<string, number> = {}; private queue: Wav[] = []; private t = 0; private held = new Map<number, number>(); private dead = false;
   /** Lower rate on phones: decoded sound is kept in memory. */
   private decoder: BaseAudioContext;
-  private constructor(private ctx: AudioContext, private out: AudioNode, private base: string, private idx: Index, light: boolean) { this.decoder = light ? new OfflineAudioContext(1, 1, 24000) : ctx; for (const [k, f] of Object.entries(idx.files)) this.wavs[k] = { url: base + f.u, size: f.s, rate: f.r ?? 44100, cue: f.c }; }
+  private constructor(private ctx: AudioContext, private out: AudioNode, private base: string, private idx: Index, light: boolean) { this.decoder = light ? new OfflineAudioContext(1, 1, 24000) : ctx; for (const [k, f] of Object.entries(idx.files)) this.wavs[k] = { url: base + f.u, bin: f.b && [base + f.b[0], f.b[1], f.b[2]], size: f.s, rate: f.r ?? 44100, cue: f.c }; }
   /** `skip`: files whose streams are left out because something livelier plays that part. */
   static async load(train: string, ctx: AudioContext, out: AudioNode, light: boolean, skip?: RegExp) {
     try {
@@ -62,7 +68,7 @@ export class SmsPlayer {
     for (const w of Object.values(this.wavs)) if (!need.has(w)) w.buf = undefined; this.queue = [...need].filter(w => !w.buf).sort((a, b) => a.size - b.size); void this.pump();
     for (const s of this.live) for (const t of s.trigs) if (t.type === 'start') this.run(s, t.act); for (const id of this.held.keys()) this.dispatch(id, true);
   }
-  private async pump() { while (this.queue.length && !this.dead) { const w = this.queue.shift()!; if (w.buf || w.busy) continue; w.busy = true; try { const r = await fetch(w.url); if (!r.ok) throw 0; const b = await this.decoder.decodeAudioData(await r.arrayBuffer()), c = Object.entries(CLEAN).find(([k]) => w.url.toLowerCase().includes(k)); w.buf = c ? seamless(this.ctx, b, ...c[1]) : b; } catch { w.bad = true; } w.busy = false; } }
+  private async pump() { while (this.queue.length && !this.dead) { const w = this.queue.shift()!; if (w.buf || w.busy) continue; w.busy = true; try { const b = await this.decoder.decodeAudioData(await bytes(w)), c = Object.entries(CLEAN).find(([k]) => w.url.toLowerCase().includes(k)); w.buf = c ? seamless(this.ctx, b, ...c[1]) : b; } catch { w.bad = true; } w.busy = false; } }
   private stop(s: Stream, fade: number) { const g = s.g; if (g) { g.gain.cancelScheduledValues(this.ctx.currentTime); g.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 3); setTimeout(() => { try { s0?.stop(); } catch { /* ended */ } g.disconnect(); }, fade * 1000 + 100); } const s0 = s.loop?.src; s.loop = undefined; s.g = undefined; }
   private play(s: Stream, f: string, gain = 1) { const w = this.wav(f); if (!w?.buf || !s.g) return; const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = w.buf; g.gain.value = gain; n.connect(g).connect(s.g); n.start(); }
   private run(s: Stream, a: Act, quiet = false, gain = 1) {
@@ -83,7 +89,7 @@ export class SmsPlayer {
   private dispatch(id: number, quiet: boolean) { for (const s of this.live) for (const t of s.trigs) if (t.type === 'event' && t.at === id) this.run(s, t.act, quiet); }
   /** Play a file of the pack that no script mentions, such as a warning tone. */
   /** One recording by its name, decoded. */
-  async take(f: string) { const w = this.wavs[f]; if (!w) return null; try { const r = await fetch(w.url); return r.ok ? await this.decoder.decodeAudioData(await r.arrayBuffer()) : null; } catch { return null; } }
+  async take(f: string) { const w = this.wavs[f]; if (!w) return null; try { return await this.decoder.decodeAudioData(await bytes(w)); } catch { return null; } }
   /** Set for the Civia, whose traction is played live. */ lively = false;
   extra(f: string, gain = .6) { const w = this.wavs[f]; if (!w) return false; if (!w.buf) { if (!w.bad) { this.queue.unshift(w); void this.pump(); } return false; } const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = w.buf; g.gain.value = gain; n.connect(g).connect(this.out); n.start(); return true; }
   tick(dt: number, o: SmsState) {
