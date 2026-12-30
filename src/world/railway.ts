@@ -23,7 +23,7 @@ const thin = () => { const m = new THREE.LineBasicMaterial({ color: 0x35332f, tr
 const strip = (): Strip => ({ p: [], n: [], u: [], i: [] });
 interface Pt { x: number; y: number; z: number; tx: number; tz: number; s: number }
 /** A neighbouring track as surveyed, piece by piece: other trains run on these. */
-interface Nb { pts: Pt[]; tunnel: boolean; narrow?: boolean }
+interface Nb { pts: Pt[]; tunnel: boolean; narrow?: boolean; sure?: boolean }
 interface Chunk { k: number; group: THREE.Group; origin: THREE.Vector3; own: { dispose(): void }[] }
 interface Portal { s: number; into: 1 | -1 }
 /** Stations with lattice portals over all tracks: along-track reach and mast lines in the reference frame, metres. `at`: surveyed places of the portals, `rev`: origin of the reverse route, `mid`: masts between the outer ones, `low`: feet of the two outer masts, `plain`: ordinary track bed instead of a viaduct, `full`: ballast with its shoulders between the platforms, `arms`: white lattice masts on both sides, each with a bent arm over its own track, everywhere but at the portals listed in `truss`. */
@@ -44,7 +44,7 @@ export class Railway {
     this.mats = {
       ballast: S({ color: 0xb3a596, map: bal, normalMap: normalFrom(bal, 3), roughness: 1 }), slab: S({ map: slabTex(), roughness: .95 }), sleeper: S({ color: 0x968f84, roughness: .9 }), clip: S({ color: 0x4a3a2e, metalness: .4, roughness: .7 }), head: S({ color: 0xc9ccd0, metalness: 1, roughness: .22 }), web: S({ color: 0x4e3d32, metalness: .1, roughness: .85 }),
       steel: S({ color: 0x9aa0a3, metalness: .7, roughness: .5 }), conc: S({ map: conc, normalMap: normalFrom(conc, 1.5), roughness: .95, side: THREE.DoubleSide }), tunnel: S({ map: conc, color: m ? 0xb8b2a8 : 0xa39d94, roughness: .95, emissive: 0xffffff, emissiveMap: pool, emissiveIntensity: 1, side: THREE.DoubleSide }),
-      lamp: new THREE.MeshBasicMaterial({ color: m ? 0xfff0d2 : 0xf2f7ee, toneMapped: false }), cable: S({ color: 0x1d1c1b, roughness: .9 }), line: thin(), dark: S({ color: 0x111214, roughness: .7 }), white: S({ color: 0xf2f2ee, roughness: .7 }), asphalt: S({ color: 0x4e4d4c, roughness: 1 }), insul: S({ color: 0x6e3b28, roughness: .4 }), mast: S({ color: 0x5b656c, metalness: .35, roughness: .6 }),
+      lamp: new THREE.MeshBasicMaterial({ color: m ? 0xfff0d2 : 0xf2f7ee, toneMapped: false }), cable: S({ color: 0x1d1c1b, roughness: .9 }), line: thin(), dark: S({ color: 0x111214, roughness: .7 }), white: S({ color: 0xf2f2ee, roughness: .7 }), asphalt: S({ color: 0x4e4d4c, roughness: 1 }), insul: S({ color: 0x6e3b28, roughness: .4 }), red: S({ color: 0xb3261e, roughness: .6 }), mast: S({ color: 0x5b656c, metalness: .35, roughness: .6 }),
     };
     // Ground is not drawn where a station has its own paving: a plan of the paved areas of the nearest station, with the height it applies up to.
     if (terrain) {
@@ -62,12 +62,13 @@ export class Railway {
       const n = pts.length;
       pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; });
       // Follow the player's track height wherever the tracks run side by side.
-      for (const p of pts) { const h = route.at(p.s).y; if (p.s > .5 && p.s < route.length - .5 && Math.abs(h - p.y) < 3) p.y = h; } // but not past its end
+      if (!t.g /* the metre gauge climbs away on its own */) for (const p of pts) { const h = route.at(p.s).y; if (p.s > .5 && p.s < route.length - .5 && Math.abs(h - p.y) < 3) p.y = h; } // but not past its end
       { const st = route.stations.find(x => x.name === 'Príncipe Pío'); if (st) { const y0 = route.at(st.s).y; for (const p of pts) p.y = pioTrack(route.d.id, p.x, -p.z, p.y, y0, route.at(p.s).y); } } // two levels of tracks
-      this.nb.push({ pts, tunnel: !!t.t, narrow: !!t.g });
+      this.nb.push({ pts, tunnel: !!t.t, narrow: !!t.g, sure: !!t.laid });
     }
+    this.stops = route.d.tracks.filter(t => t.stop).map(t => { const i = t.stop === 1 ? t.p.length - 3 : 0; return [t.p[i] / 100, -t.p[i + 1] / 100]; });
     this.web = new Turnouts(route, this.gauge, q !== 'low'); const inFan = (p: Pt) => !m && fanHas(p.x, p.z); /* laid by the fan at Atocha */
-    for (const t of this.nb) { const P = t.pts, F = P.map(p => !t.tunnel && inFan(p)); for (let i = 0, a = -1; i < P.length; i++) { const on = i + 1 < P.length && !(F[i] && F[i + 1]); if (on && a < 0) a = i; if (!on && a >= 0) { this.web.add(P.slice(a, i + 1), t.narrow ? METRE : this.gauge, t.tunnel, RAILWAY, [a > 0, i + 1 < P.length]); a = -1; } } }
+    for (const t of this.nb) { const P = t.pts, F = P.map(p => !t.tunnel && inFan(p)); for (let i = 0, a = -1; i < P.length; i++) { const on = i + 1 < P.length && !(F[i] && F[i + 1]); if (on && a < 0) a = i; if (!on && a >= 0) { this.web.add(P.slice(a, i + 1), t.narrow ? METRE : this.gauge, t.tunnel, RAILWAY, [a > 0, i + 1 < P.length], -1, t.sure); a = -1; } } }
     if (!m) { throatLines(this.web); fanLines(this.web); } this.web.solve(); if (!m) fanSettle(this.web);
     if (!m) { this.throat = Throat.make(q, this.web); if (this.throat) this.group.add(this.throat.group); this.fan = Fan.make(q, this.mats, this.sup, this.web); if (this.fan) this.group.add(this.fan.group); }
     // Tunnel extents (left, right) every 20 m, widened then smoothed so the bore always clears each track.
@@ -86,6 +87,7 @@ export class Railway {
   private cluster(s: number, gap: number) { const t = this.route.tracksAt(s); let i = t.indexOf(0), a = i, b = i; while (a > 0 && t[a] - t[a - 1] < gap) a--; while (b < t.length - 1 && t[b + 1] - t[b] < gap) b++; return t.slice(a, b + 1); }
   extent(s: number) { const u = Math.max(0, Math.min(this.ext.length / 2 - 1.001, s / 20)), i = u | 0, t = u - i; return [this.ext[i * 2] * (1 - t) + this.ext[i * 2 + 2] * t, this.ext[i * 2 + 1] * (1 - t) + this.ext[i * 2 + 3] * t] as const; }
   private stationRange(i: number) { const st = this.route.stations[i]; let a = st.s - 40, b = st.s + 40; for (const p of st.plats) { a = Math.min(a, p[0]); b = Math.max(b, p[1]); } return [a - 12, b + 12] as const; }
+  /** Places where a siding ends at a buffer. */ private stops: number[][] = [];
   private throat: Throat | null = null; private fan: Fan | null = null; /** Trams of ML2 beside Aravaca. */ private ml2?: Ml2;
   rebase(o: THREE.Vector3) { this.origin.copy(o); this.throat?.rebase(o); this.fan?.rebase(o); this.ml2?.rebase(o); for (const c of this.chunks.values()) c.group.position.subVectors(c.origin, o); for (const s of this.stations.values()) s.m.group.position.subVectors(s.o, o); }
 
@@ -185,9 +187,10 @@ export class Railway {
     const machines: [Line, TP][] = [], gear = (l: Line, a: TP, b: TP) => { for (const g of l.gear) if (g.d >= a.d && g.d < b.d) machines.push([{ ...l, gear: [g] }, between(a, b, (g.d - a.d) / (b.d - a.d))]); };
     { const E: number[] = []; for (let u = s0; u < s1 - .01; u += 20) { const st = this.piece(u, 20, 5); for (let s = u; s < Math.min(s1, u + 20) - .01; s += st) E.push(s); } E.push(s1); for (const d of W.own.breaks) if (d > s0 && d < s1) { let i = 0; while (E[i] < d) i++; if (d - E[i - 1] > .3 && E[i] - d > .3) E.splice(i, 0, d); }
       for (let i = 0; i + 1 < E.length; i++) { const m = E[i] + (E[i + 1] - E[i]) * .4, a = own(E[i]), b = own(E[i + 1]); lay(W.own, a, b, (R.tunnel(m) && !this.pioHall(m)) || R.metro, a.d); gear(W.own, a, b); } }
-    const nbs: [TP, TP, Line][] = [], tr0 = [...new Set([...R.tracksAt(s0), ...R.tracksAt((s0 + s1) / 2), ...R.tracksAt(s1)])];
+    const ends: [Line, TP, number][] = [], nbs: [TP, TP, Line][] = [], tr0 = [...new Set([...R.tracksAt(s0), ...R.tracksAt((s0 + s1) / 2), ...R.tracksAt(s1)])];
     for (const l of W.lines) if (l !== W.own) for (let i = 0; i + 1 < l.p.length; i++) { const a = l.p[i], b = l.p[i + 1], m = (a.s + b.s) / 2; if (a.by !== RAILWAY || !(m >= s0 && m < s0 + CH)) continue; const P = parts(l, a, b); const deep = R.metro || (a.tun && (R.tunnel(m) || Math.abs(R.at(m).y - a.y) > 3)); /* the map marks whole pieces: in the open they lie on ballast */ for (let k = 0; k + 1 < P.length; k++) { lay(l, P[k], P[k + 1], deep, P[k].d); nbs.push([P[k], P[k + 1], l]); } gear(l, a, b);
-      if (!a.tun && !R.metro) for (const e of [0, 1] as const) if (l.free[e] && i === (e ? l.p.length - 2 : 0)) { const p = e ? b : a, f = (d: number, u: number, h: number) => at({ ...p, x: p.x + p.tx * u * (e ? 1 : -1), z: p.z + p.tz * u * (e ? 1 : -1) }, e ? d : -d, h); quad(bed, f(1.75, 0, -.2), f(-1.75, 0, -.2), f(-2.4, 1.1, -.95), f(2.4, 1.1, -.95), up, [.02, .9, 0, .25]); } /* ballast runs out where a track ends */ }
+      if (!a.tun && !R.metro) for (const e of [0, 1] as const) if (l.free[e] && i === (e ? l.p.length - 2 : 0)) { const p = e ? b : a, f = (d: number, u: number, h: number) => at({ ...p, x: p.x + p.tx * u * (e ? 1 : -1), z: p.z + p.tz * u * (e ? 1 : -1) }, e ? d : -d, h); quad(bed, f(1.75, 0, -.2), f(-1.75, 0, -.2), f(-2.4, 1.1, -.95), f(2.4, 1.1, -.95), up, [.02, .9, 0, .25]); } /* ballast runs out where a track ends */
+      if (!a.tun) for (const e of [0, 1] as const) if (l.free[e] && i === (e ? l.p.length - 2 : 0) && this.stops.some(q => Math.hypot(q[0] - (e ? b : a).x, q[1] - (e ? b : a).z) < 1)) ends.push([l, e ? b : a, e ? 1 : -1]); }
     const mesh = (st: Strip, mat: THREE.Material, shadow = true) => { if (!st.p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(st.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(st.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(st.u, 2)); g.setIndex(st.i); const x = new THREE.Mesh(g, mat); x.receiveShadow = shadow; c.group.add(x); c.own.push(g); return x; };
     mesh(bed, M.ballast); mesh(slab, M.slab); mesh(head, M.head); { const w = mesh(web, M.web, false); if (w && this.q !== 'high') this.fine.push({ k, im: w, d: 300 }); } // the sides of the rails are lost in the distance
 
@@ -244,6 +247,19 @@ export class Railway {
         const g: THREE.Matrix4[] = [], r = rng(k * 7 + 3), own = R.stations.filter(x => Math.abs(x.s - s0) < CH + 700).flatMap(x => cercaniasClear(x.name, R.d.id, x.s)); /* paved by the station itself */ for (let i = 0; i < (this.q === 'high' ? 2100 : 500); i++) { const s = s0 + r() * CH; if (R.tunnel(s) || R.bridge(s)) continue; const sd = r() > .5 ? 1 : -1, d = sd * (3.6 + Math.pow(r(), 1.6) * 15); if (own.some(o => s > o[0] && s < o[1] && d > o[2] && d < o[3])) continue; const T = tr0; if (T.some(t => Math.abs(t - d) < 3.1) || R.stations.some(x => (x.name.startsWith('Atocha') && Math.abs(s - x.s) < 190) || x.plats.some(p => s > p[0] - 3 && s < p[1] + 3 && d > p[2] - 2 && d < p[3] + 3))) continue; const p = pt(s), w = at(p, d, 0), h = this.terrain.height(w.x + org.x, w.z + org.z); if (h == null || this.terrain.paved(w.x + org.x, w.z + org.z) || throatBed(w.x + org.x, w.z + org.z) || fanBed(w.x + org.x, w.z + org.z) || stationGround(w.x + org.x, -(w.z + org.z))) continue; for (let e = 1 + ((r() * 2.6) | 0); e > 0; e--) { const z = .45 + Math.pow(r(), 1.6) * .85, a = r() * 6.28, o = e > 1 ? .2 + r() * .3 : 0; q.setFromAxisAngle(up, r() * 6.28); g.push(new THREE.Matrix4().compose(new V3(w.x + Math.cos(a) * o, h - org.y - .05, w.z + Math.sin(a) * o), q, new V3(z, z * (.6 + r() * .7), z))); } }
         if (g.length) { const im = new THREE.InstancedMesh(this.tuft, this.terrain.mat.grass, g.length); g.forEach((x, i) => im.setMatrixAt(i, x)); im.receiveShadow = true; c.group.add(im); c.own.push(im); this.fine.push({ k, im, d: 170 }); }
       }
+    }
+    // foot crossings between platforms: panels flush with the rails, inside and beside them
+    for (const [s, d0, d1, w, pale] of R.d.walks ?? []) if (s >= s0 && s < s1) {
+      const p = pt(s), m = pale ? M.conc : M.dark, T = R.tracksAt(s).filter(d => d > d0 && d < d1), g = this.gauge, slab = (a: number, b: number) => { if (b - a > .1) box(m, p, (a + b) / 2, -.09, b - a, .17, w); }; let x = d0;
+      for (const d of T) { slab(x, d - g - .045); slab(d - g + .1, d + g - .1); x = d + g + .045; } slab(x, d1);
+    }
+    // buffers: posts of old rail on both rails, with stays, and a painted beam across
+    for (const [l, p, e] of ends) {
+      const P = (u: number) => ({ ...p, x: p.x + p.tx * u * e, z: p.z + p.tz * u * e }), g = l.g, k = g > .7 ? 1 : .8, stay = (d: number) => { for (let i = 0; i < 6; i++) { const t = (i + .5) / 6; box(M.web, P(-2.1 + 1.75 * t), d, .02 + 1.02 * k * t, .08, .22, .32); } };
+      for (const d of [-g, g]) { box(M.web, P(-.3), d, .55 * k, .14, 1.15 * k, .14); stay(d); }
+      box(M.sleeper, P(-.46), 0, .98 * k, g * 2 + .8, .34, .16); for (const y of [.42, .1]) box(M.web, P(-.3), 0, y, g * 2, .09, .08);
+      for (let i = 0, n = 6, w = (g * 2 + .8) / n; i < n; i++) box(i % 2 ? M.red : M.white, P(-.55), (i + .5) * w - g - .4, .98 * k, w, .32, .03);
+      box(M.conc, P(.35), 0, .1, g * 2 + .9, .75, .55);
     }
     // point machines with their rods between two bearers
     for (const [l, p] of machines) { const d = l.gear[0].side * (R.metro ? 1.6 : 1.95); box(M.dark, p, d, -.03, .5, .3, .95); box(M.steel, p, d, .14, .54, .04, 1); for (const e of [-.14, .42]) box(M.dark, { ...p, x: p.x + p.tx * e, z: p.z + p.tz * e }, d * .22, -.11, 2.6, .05, .06); }
