@@ -5,6 +5,7 @@ import { type Front, type Hole, type Word, area, nw, word } from './noroeste';
 import { lampT } from './west';
 import { noCross, paving, roundClock } from './sanyago';
 import { DARK, GALV, GRAN, GREY, LEAF, OLIVE, PINE, RED, TRIM, WHITE, diamond, sierra, tiles } from './sierra';
+import { banks } from './cedbanks';
 
 /*
  * Cercedilla. Long stone house with a sharp gable, the goods shed beside it, the metre-gauge C-9 with its own platforms behind, and the street with the
@@ -26,6 +27,7 @@ export function* cercedilla(e: Env): Generator<void, void> {
   const { b, tf, q } = e, r = rng(89), w = nw(e, WORDS, paint), z = sierra(e, w), { F, G, front, block, sheet, cutq, edge, box, rbox, span, beam, pipe, rail, plant, car, folk, poly, face, sign, table } = w, { hole, arch, frame, shut, gable, P } = z;
   yield; paving(e, 'dashes');
   const S = edge(5, 1), N = edge(-8.5, -1), N1 = edge(-8.5, 1), cl = (a: number) => Math.max(-140, Math.min(140, a)), Y = P + .02;
+  yield* banks(e, w, z, q); // along the track, not on the straight axes
   yield* b.sp.rigidly(tf.a(0), function* () {
     // ---- the station house: brown rubble with red brick round every opening
     const surround = (f: Front, h: Hole) => { if (h.k === 'door') arch(f, h, 'wst', STONE, .42, ['brick', BR, .26]); else frame(f, h, 'brick', BR, .22, .05); }, D = 9.6, Y2 = Y + 6.7;
@@ -95,7 +97,7 @@ export function* cercedilla(e: Env): Generator<void, void> {
     for (let a = -128; a <= 128; a += 25.6) { if (a > 0 && a < 80) continue; z.dome((N(cl(a)) + N1(cl(a))) / 2, P, a, 4.5, GREY); if (a < -4) z.dome(S(cl(a)) - 1.2, P, a, 4.5, GREY); }
     // ---- trees: pines and firs all round
     yield;
-    const n = F ? 70 : q ? 42 : 16; for (let i = 0; i < n; i++) { const s = i % 5 < 3 ? -1 : 1, a = -170 + r() * 300, d = s < 0 ? N(cl(a)) - 13 - r() * 14 : 40 + r() * 55; if (s > 0 && (a > -76 && a < 100 || a < -98 && d < 58)) continue; plant(i % 6 ? 'tree' : 'bush', d, G(d, a) - .15, a, [PINE, PINE, OLIVE, LEAF][i % 4], [.8 + r() * .4, 1 + r() * .8, .8 + r() * .4]); } for (const [d, a, h] of [[62, -14, 12], [58, 26, 9], [36, 78, 13], [26, 92, 12], [52, -80, 14]] as const) z.cedar(d, a, h, h * .3);
+    const n = F ? 34 : q ? 20 : 8; for (let i = 0; i < n; i++) { const a = -170 + r() * 300, d = 40 + r() * 55; if (a > -76 && a < 100 || a < -98 && d < 58) continue; plant(i % 6 ? 'tree' : 'bush', d, G(d, a) - .15, a, [PINE, PINE, OLIVE, LEAF][i % 4], [.8 + r() * .4, 1 + r() * .8, .8 + r() * .4]); } for (const [d, a, h] of [[62, -14, 12], [58, 26, 9], [36, 78, 13], [26, 92, 12], [52, -80, 14]] as const) z.cedar(d, a, h, h * .3);
     if (q) { folk(4.4, Y, 45, 1.4); folk(14.6, P, 52, 0, [12.6, 70]); folk(15, P, 57, 2.6); folk(30, y(30, 30), 30, .6, [56, 45]); for (const a of [-20, -34]) folk((T1(a) + T2(a)) / 2, H9 + .01, a, 1.5 + a); }
   });
 }
