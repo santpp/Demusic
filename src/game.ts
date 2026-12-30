@@ -17,7 +17,7 @@ import { Traffic } from './world/traffic';
 import { civiaFromPack, loadCiviaPack } from './trains/pack/civia';
 import { loadM6000Pack, m6000FromPack } from './trains/pack/m6000';
 import { Railway } from './world/railway';
-import { Route } from './world/route';
+import { HALF, Route } from './world/route';
 import { Rain } from './world/rain';
 import { Crisp } from './world/crisp';
 import { Post } from './world/post';
@@ -93,7 +93,7 @@ export class Game {
     const M = new THREE.Matrix4(); let off = 0;
     m.cars.forEach((c, i) => {
       const cs = s - dir * (off + c.length / 2); off += c.length; const pt = (z: number) => { const f = this.route.frame(THREE.MathUtils.clamp(cs - dir * z, 0, this.route.length), this.origin), d = lat(cs); return f.p.addScaledVector(f.r, d); };
-      const a = pt(c.pivots[0]), b = pt(c.pivots[1]), z = b.clone().sub(a).normalize(), up = new V3(0, 1, 0), x = up.clone().cross(z).normalize(); up.crossVectors(z, x); M.makeBasis(x, up, z); c.group.quaternion.setFromRotationMatrix(M); c.group.position.copy(a).addScaledVector(z, -c.pivots[0]);
+      const a = pt(c.pivots[0]), b = pt(c.pivots[1]), s0 = THREE.MathUtils.clamp(cs, 0, this.route.length), k = this.route.cant(s0), up = new V3(0, 1, 0); if (k) { a.y += Math.abs(this.route.cant(cs - dir * c.pivots[0])) * HALF; b.y += Math.abs(this.route.cant(cs - dir * c.pivots[1])) * HALF; const f = this.route.frame(s0); up.addScaledVector(f.r, k).normalize(); } const z = b.clone().sub(a).normalize(), x = up.clone().cross(z).normalize(); up.crossVectors(z, x); M.makeBasis(x, up, z); c.group.quaternion.setFromRotationMatrix(M); c.group.position.copy(a).addScaledVector(z, -c.pivots[0]);
       if (bump) { const t = this.t * 7 + i * 1.7, w = (Math.sin(t) + Math.sin(t * 1.63 + 1)) * bump; c.group.position.y += w * .004; c.group.rotateZ(w * .0016); }
       for (const g of c.bogies) { const h = 3, p = pt(g.z - h), q = pt(g.z + h).sub(p), v = q.applyQuaternion(c.group.quaternion.clone().invert()); g.group.rotation.y = Math.atan2(v.x, v.z); }
     });
@@ -114,7 +114,7 @@ export class Game {
     const h = Math.hypot(f.t.x, f.t.z), wp = f.p.clone().add(this.origin); void this.terrain?.update(wp.x, wp.z, f.t.x / h, f.t.z / h); if (!this.busy) { this.busy = true; this.rail.update(sim.s); this.stage.tick(); this.busy = false; }
     {
       const d = this.paused ? 0 : dt, a = r.frame(Math.max(0, sim.s - 12)).t, b = r.frame(Math.min(r.length, sim.s + 12)).t;
-      this.motion.update(d, { s: sim.s, v: sim.v, accel: sim.accel, power: Math.abs(sim.effort), bend: (a.z * b.x - a.x * b.z) / 24 * -1, meet: this.traffic?.meeting ?? null, metro: r.metro }); this.audio?.meet(this.paused || r.metro ? null : this.traffic?.meeting ?? null, this.cam === 0 || this.cam === 3); this.arc?.update(d, { v: sim.v, effort: sim.effort, contact: y.live, rain: this.sky.rain * (1 - this.under) }); if (this.terrain && !this.paused && feel.motion) this.terrain.mat.wind.value += dt * (1 + this.sky.rain);
+      this.motion.update(d, { s: sim.s, v: sim.v, accel: sim.accel, power: Math.abs(sim.effort), bend: (a.z * b.x - a.x * b.z) / 24 * -1, cant: r.cant(sim.s), meet: this.traffic?.meeting ?? null, metro: r.metro }); this.audio?.meet(this.paused || r.metro ? null : this.traffic?.meeting ?? null, this.cam === 0 || this.cam === 3); this.arc?.update(d, { v: sim.v, effort: sim.effort, contact: y.live, rain: this.sky.rain * (1 - this.under) }); if (this.terrain && !this.paused && feel.motion) this.terrain.mat.wind.value += dt * (1 + this.sky.rain);
       const n = Math.abs(sim.lever) < .5 ? 0 : Math.sign(sim.lever); if (n !== this.notch) { this.notch = n; if (!sim.auto && !this.paused) haptics.tick(n === 0 ? 22 : 10); }
     } this.press.update(dt, this.camera);
     this.rail.tick(dt, { clock: this.clock, night: dark, open: Math.max(...sim.doors), s: sim.s }); this.gi?.update(this.rail.lightAt(sim.s), () => this.sky.light(), dt); this.view(dt); this.rain?.update(this.paused ? 0 : dt, this.camera.position, f.t.clone().multiplyScalar(this.cam === 2 ? 0 : sim.v * y.way), 1 - this.under);
