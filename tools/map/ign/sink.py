@@ -8,7 +8,7 @@ def tiles():
     Hs={}
     for f in glob.glob(D+'packs/*.json'):
         for k,t in json.load(open(f)).items(): Hs[tuple(map(int,k.split('_')))]=(U(t['h'],'<u2').reshape(65,65)[::2,::2]/20+500).astype(np.float32)
-    P=np.vstack([np.array(json.load(open(D+k+'.json'))['xyz'],float).reshape(-1,3)[::2]/100 for k in('C7F','C7R','C10F','C10R','C8F','C8R')]);PT=cKDTree(P[:,:2])
+    P=np.vstack([np.array(json.load(open(D+k+'.json'))['xyz'],float).reshape(-1,3)[::2]/100 for k in('C7F','C7R','C10F','C10R','C8F','C8R','C8BF','C8BR')]);PT=cKDTree(P[:,:2])
     for (i,j),h in Hs.items():
         gx,gy=np.meshgrid(np.arange(33)*16.+i*512,np.arange(33)*16.+j*512);d,q=PT.query(np.c_[gx.ravel(),gy.ravel()],distance_upper_bound=45);ok=d<45;z=np.full(d.shape,9e9);z[ok]=P[q[ok],2]-3
         c=h[::2,::2];w=np.zeros((33,33));w[::2,::2]=c;w[1::2,::2]=(c[1:]+c[:-1])/2;w[:,1::2]=(w[:,:-2:2]+w[:,2::2])/2;Hs[i,j]=np.minimum(np.minimum(h,w-.5),z.reshape(33,33))

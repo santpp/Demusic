@@ -29,7 +29,7 @@ used=set(c for v in T.values() for _,c,_ in v)
 for c in used: names.setdefault(c,[stn[c]])
 names={c:names[c] for c in used}
 ours={}
-for f in ('C7F','C10F','C8F'):
+for f in ('C7F','C10F','C8F','C8BF'):
     for s in json.load(open(os.path.join(os.path.dirname(OUT),f+'.json')))['stations']:
         n=s['name'];key=lambda x:''.join(ch for ch in x.lower().replace('p.v.','').replace('madrid','') if ch.isalnum())
         m=[c for c in used if key(stn[c])==key(n)]
@@ -57,7 +57,14 @@ for c in ('10100','10101','10103','10104'):
     for k in list(nx[c]):
         if k.startswith('C10'): nx[c].setdefault('C8a'+k[3:],nx[c][k])
 nx['10201'].update({'C8a10202':'2','C8a10200':'1'});nx['10202'].update({'C8a10203':'2','C8a10201':'1'});nx['10203'].update({'C8a10202':'2','C1010202':'2'})
+# C-8b: track 1 at the stations of the single line, 4 at Cercedilla (Adif's boards); Los Molinos as the others
+for c in ('10100','10101','10103','10104'):
+    for k in list(nx[c]):
+        if k.startswith('C8a'): nx[c].setdefault('C8b'+k[3:],nx[c][k])
+for (l,cs,_) in pats:
+    for a,b in zip(cs,cs[1:]):
+        if l=='C8b' and a.startswith('120'): nx[a][l+b]='4' if a=='12006' else '1'
 routes={}
-for f in ('C7F','C7R','C10F','C10R','C8F','C8R'): routes[f]=[ours[s['name']] for s in json.load(open(os.path.join(os.path.dirname(OUT),f+'.json')))['stations']]
+for f in ('C7F','C7R','C10F','C10R','C8F','C8R','C8BF','C8BR'): routes[f]=[ours[s['name']] for s in json.load(open(os.path.join(os.path.dirname(OUT),f+'.json')))['stations']]
 json.dump({'names':names,'routes':routes,'plat':nx,'pats':[[l,list(c),list(o)] for l,c,o in pats],'trips':trips},open(OUT,'w'),ensure_ascii=False,separators=(',',':'))
 print(len(trips),len(pats),os.path.getsize(OUT),{n:nx.get(c) and sorted(set(nx[c].values())) for n,c in ours.items()})

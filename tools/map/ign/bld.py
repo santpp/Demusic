@@ -1,4 +1,4 @@
-"""Heights of the mapped buildings from the IGN's surface model of buildings (MDSn-E, 2.5 m, CC BY 4.0). bld.py <data dir> [write]"""
+"""Heights of the mapped buildings from the IGN's surface model of buildings (MDSn-E, 2.5 m, CC BY 4.0). bld.py <data dir> [write] [pack.json ...]"""
 import json,sys,glob,os,numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from pyproj import Transformer
@@ -37,7 +37,7 @@ def one(f):
     if WR: json.dump(pk,open(f,'w'),ensure_ascii=False,separators=(',',':'))
     return st
 if __name__=='__main__':
-    with ProcessPoolExecutor(4) as p: S=np.array(sum(p.map(one,sorted(glob.glob(D+'packs/*.json')),chunksize=2),[]))
+    with ProcessPoolExecutor(4) as p: S=np.array(sum(p.map(one,([D+'packs/'+a for a in sys.argv if a.endswith('.json')] or sorted(glob.glob(D+'packs/*.json'))),chunksize=2),[]))
     np.save('bld.npy',S);ok=(S[:,2]>.4)&(S[:,1]>2.4);print(len(S),'buildings, measured',ok.mean().round(3))
     for k in np.unique(S[:,3]): m=ok&(S[:,3]==k);d=S[m,1]-S[m,0];print('kind',k,m.sum(),'old mean',S[m,0].mean().round(1),'new',S[m,1].mean().round(1),'|d| p50/p90',np.percentile(abs(d),[50,90]).round(1),'unmeasured',((S[:,3]==k)&~ok).sum())
     d=np.where(ok,S[:,1]-S[:,0],0)

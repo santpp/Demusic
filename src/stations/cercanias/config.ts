@@ -62,8 +62,11 @@ const REF: Record<string, Partial<Record<string, [number, number]>>> = {
   'Príncipe Pío': { C10F: [-20.6, 14.71], C7R: [-20.4, 14.7], C10R: [-71.8, -26.28] }, Villalba: { C10R: [-1.4, -24.5], C8F: [-1.4, -14.06], C8R: [34.3, 3.9] }, 'Galapagar-La Navata': { C10R: [1.3, -3.77] }, Torrelodones: { C10R: [.4, -3.96] }, 'Las Matas': { C10R: [43.3, -20.36] }, 'Pinar de Las Rozas': { C10R: [16.6, -3.66], C8F: [16.5, -12.33], C8R: [16.3, -12.33] }, Pirámides: { C10R: [.2, -3.5] }, Delicias: { C10R: [-2.5, -3.6] }, 'Méndez Álvaro': { C10R: [.7, -3.98] },
   'San Yago': { C8F: [5.6, 0], C8R: [4.5, -3.17] }, 'Las Zorreras-Navalquejigo': { C8F: [39.35, 0], C8R: [39.2, -3.45] }, 'El Escorial': { C8F: [1.4, 0], C8R: [-46.85, -5.8] },
 };
+/** C-8b has the same track as C-8a as far as Villalba; the stations beyond are drawn in its own frame. */
+const trunk = (r: string) => r.replace('C8B', 'C8');
 /** C-8a runs over tracks of the other lines, out of Madrid like C7F and then against C10F: the route whose frame it shares at a station. */
-export function twin(name: string, route: string) {
+export function twin(name: string, route0: string) {
+  const route = trunk(route0);
   if (!route.startsWith('C8')) return route; const out = route === 'C8F', r = REF[name] ?? {};
   return 'C7R' in r && !('C10R' in r) || name.startsWith('Chamart') ? (out ? 'C7F' : 'C7R') : 'C10R' in r ? (out ? 'C10R' : 'C10F') : route;
 }
@@ -72,7 +75,7 @@ export const against = (name: string, route: string) => twin(name, route).endsWi
 /** Converts reference-frame positions into the player's frame. */
 export class Tf {
   readonly s: 1 | -1; private a0: number; private d0: number;
-  constructor(name: string, route: string) { this.s = against(name, route) ? -1 : 1; const r = REF[name]?.[route] ?? REF[name]?.[twin(name, route)] ?? [0, 0]; this.a0 = r[0]; this.d0 = r[1]; }
+  constructor(name: string, route: string) { this.s = against(name, route) ? -1 : 1; const r = REF[name]?.[trunk(route)] ?? REF[name]?.[twin(name, route)] ?? [0, 0]; this.a0 = r[0]; this.d0 = r[1]; }
   a = (a: number) => this.s * (a - this.a0); d = (d: number) => this.s * (d - this.d0);
   ra = (r: [number, number]): [number, number] => { const x = this.a(r[0]), y = this.a(r[1]); return x < y ? [x, y] : [y, x]; }; rd = (r: [number, number]): [number, number] => { const x = this.d(r[0]), y = this.d(r[1]); return x < y ? [x, y] : [y, x]; };
 }

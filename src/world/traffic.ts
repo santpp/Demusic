@@ -24,7 +24,7 @@ export class Traffic {
     // the high-speed trains of Atocha have their own plan: no lane crosses their tracks
     if (!metro && route.stations.some(s => s.name.startsWith('Atocha'))) { const d = await loadJson<{ c: number[]; tracks: Record<string, number[] | number>[] }>('atocha.json').catch(() => null); if (d) for (const t of d.tracks) for (const k of ['so', 'si', 'bo', 'bi']) { const a = t[k] as number[] | undefined; if (!a) continue; const l = []; for (let i = 0; i < a.length; i += 3) l.push({ x: a[i] / 50 + d.c[0], y: NaN, z: -(a[i + 1] / 50 + d.c[1]) }); keep.push(l); } }
     // rails at Atocha lie a little off the route's own height
-    const nb = metro ? rail.nb : rail.nb.map(t => ({ tunnel: t.tunnel, pts: t.tunnel ? t.pts : t.pts.map(p => { const h = fanHeight(p.x, p.z); return h === h && Math.abs(h - p.y) < 3 ? { ...p, y: h } : p; }) })), L = lanes(route, nb, keep, fast), t = new Traffic(route, L, q, o, fast.length > 0);
+    const nb = metro ? rail.nb : rail.nb.filter(t => !t.narrow).map(t => ({ tunnel: t.tunnel, pts: t.tunnel ? t.pts : t.pts.map(p => { const h = fanHeight(p.x, p.z); return h === h && Math.abs(h - p.y) < 3 ? { ...p, y: h } : p; }) })), L = lanes(route, nb, keep, fast), t = new Traffic(route, L, q, o, fast.length > 0);
     await t.load(q, train, !low && !metro); return t;
   }
   private size = new Map<Kind, number>([['civia', 98.16], ['s446', 76], ['r450', R450_LENGTH], ['metro', 72]]);

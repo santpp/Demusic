@@ -16,14 +16,14 @@ import { bedEdge, between, type Line, RAILWAY, type TP, Turnouts } from './turno
 import { cercaniasClear } from '../stations/cercanias';
 import { against } from '../stations/cercanias/config';
 
-const CH = 100, V3 = THREE.Vector3;
+const CH = 100, V3 = THREE.Vector3; /** Half the distance between rail middles on the metre gauge of the C-9. */ const METRE = .535;
 type Strip = { p: number[]; n: number[]; u: number[]; i: number[] };
 /** Overhead wires thin out with distance: a line one pixel wide would look like a cable from 200 m on. */
 const thin = () => { const m = new THREE.LineBasicMaterial({ color: 0x35332f, transparent: true, depthWrite: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vFar;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvFar = - mvPosition.z;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vFar;\nvoid main() {').replace('#include <opaque_fragment>', 'diffuseColor.a *= clamp( 34. / max( vFar, 1. ), 0., 1. ) * ( 1. - smoothstep( 170., 330., vFar ) );\n#include <opaque_fragment>'); }; return m; };
 const strip = (): Strip => ({ p: [], n: [], u: [], i: [] });
 interface Pt { x: number; y: number; z: number; tx: number; tz: number; s: number }
 /** A neighbouring track as surveyed, piece by piece: other trains run on these. */
-interface Nb { pts: Pt[]; tunnel: boolean }
+interface Nb { pts: Pt[]; tunnel: boolean; narrow?: boolean }
 interface Chunk { k: number; group: THREE.Group; origin: THREE.Vector3; own: { dispose(): void }[] }
 interface Portal { s: number; into: 1 | -1 }
 /** Stations with lattice portals over all tracks: along-track reach and mast lines in the reference frame, metres. `at`: surveyed places of the portals, `rev`: origin of the reverse route, `mid`: masts between the outer ones, `low`: feet of the two outer masts, `plain`: ordinary track bed instead of a viaduct, `full`: ballast with its shoulders between the platforms, `arms`: white lattice masts on both sides, each with a bent arm over its own track, everywhere but at the portals listed in `truss`. */
@@ -64,10 +64,10 @@ export class Railway {
       // Follow the player's track height wherever the tracks run side by side.
       for (const p of pts) { const h = route.at(p.s).y; if (p.s > .5 && p.s < route.length - .5 && Math.abs(h - p.y) < 3) p.y = h; } // but not past its end
       { const st = route.stations.find(x => x.name === 'Príncipe Pío'); if (st) { const y0 = route.at(st.s).y; for (const p of pts) p.y = pioTrack(route.d.id, p.x, -p.z, p.y, y0, route.at(p.s).y); } } // two levels of tracks
-      this.nb.push({ pts, tunnel: !!t.t });
+      this.nb.push({ pts, tunnel: !!t.t, narrow: !!t.g });
     }
     this.web = new Turnouts(route, this.gauge, q !== 'low'); const inFan = (p: Pt) => !m && fanHas(p.x, p.z); /* laid by the fan at Atocha */
-    for (const t of this.nb) { const P = t.pts, F = P.map(p => !t.tunnel && inFan(p)); for (let i = 0, a = -1; i < P.length; i++) { const on = i + 1 < P.length && !(F[i] && F[i + 1]); if (on && a < 0) a = i; if (!on && a >= 0) { this.web.add(P.slice(a, i + 1), this.gauge, t.tunnel, RAILWAY, [a > 0, i + 1 < P.length]); a = -1; } } }
+    for (const t of this.nb) { const P = t.pts, F = P.map(p => !t.tunnel && inFan(p)); for (let i = 0, a = -1; i < P.length; i++) { const on = i + 1 < P.length && !(F[i] && F[i + 1]); if (on && a < 0) a = i; if (!on && a >= 0) { this.web.add(P.slice(a, i + 1), t.narrow ? METRE : this.gauge, t.tunnel, RAILWAY, [a > 0, i + 1 < P.length]); a = -1; } } }
     if (!m) { throatLines(this.web); fanLines(this.web); } this.web.solve(); if (!m) fanSettle(this.web);
     if (!m) { this.throat = Throat.make(q, this.web); if (this.throat) this.group.add(this.throat.group); this.fan = Fan.make(q, this.mats, this.sup, this.web); if (this.fan) this.group.add(this.fan.group); }
     // Tunnel extents (left, right) every 20 m, widened then smoothed so the bore always clears each track.
@@ -233,7 +233,7 @@ export class Railway {
     }
     { // Monobloc sleepers with rail pads and clips. Neighbouring tracks get sleepers only.
       const near: THREE.Matrix4[] = [], clips: THREE.Matrix4[] = [], q = new THREE.Quaternion(), put = (l: THREE.Matrix4[], p: Pt, d: number, h: number, w: number, hh: number, z: number) => { q.setFromAxisAngle(up, Math.atan2(-p.tx, -p.tz)); l.push(new THREE.Matrix4().compose(at(p, d, h), q, new V3(w, hh, z))); }, len = 2.6;
-      /** Sleeper, or the long bearer under tracks that part, turned halfway between them. */ const tie = (l: Line, p: TP, plain: boolean) => { const c = plain ? null : W.bearer(l, p); if (!plain && !c) return; if (c && c.n > 1) { const h = Math.hypot(1, c.sin); put(near, { ...p, tx: (p.tx - p.tz * c.sin) / h, tz: (p.tz + p.tx * c.sin) / h, x: p.x - p.tz * c.c, z: p.z + p.tx * c.c }, 0, -.215, c.w, .11, .25); } else if (this.viaduct(p.s)) for (const g of [-1, 1]) put(near, p, g * .92, -.2, .8, .14, .27); else put(near, p, 0, -.215, len, .11, .25); };
+      /** Sleeper, or the long bearer under tracks that part, turned halfway between them. */ const tie = (l: Line, p: TP, plain: boolean) => { const c = plain ? null : W.bearer(l, p); if (!plain && !c) return; if (c && c.n > 1) { const h = Math.hypot(1, c.sin); put(near, { ...p, tx: (p.tx - p.tz * c.sin) / h, tz: (p.tz + p.tx * c.sin) / h, x: p.x - p.tz * c.c, z: p.z + p.tx * c.c }, 0, -.215, c.w, .11, .25); } else if (this.viaduct(p.s)) for (const g of [-1, 1]) put(near, p, g * .92, -.2, .8, .14, .27); else put(near, p, 0, -.215, l.g === METRE ? 1.9 : len, .11, .25); };
       if (!R.metro) { for (let s = s0 + .3; s < s1; s += .6) { if (R.tunnel(s) && !this.pioHall(s)) continue; const p = own(s); tie(W.own, p, false); if (this.viaduct(s)) put(clips, p, 0, -.2, 1.2, .05, .07); else if (this.q !== 'low') for (const g of [-this.gauge, this.gauge]) { put(near, p, g, -.165, .34, .03, .2); for (const e of [-.1, .1]) put(clips, p, g + e, -.135, .07, .05, .12); } }
         for (const [a, b, l] of nbs) { if (R.tunnel(a.s)) continue; const A = W.sides(l, a), B = W.sides(l, b), far = Math.min(A[0], A[1], B[0], B[1]) > 4.2; for (let w = Math.ceil(a.d / .6) * .6; w < b.d; w += .6) tie(l, between(a, b, (w - a.d) / (b.d - a.d)), far); } }
       for (const [l, m] of [[near, M.sleeper], [clips, M.clip]] as const) if (l.length) { const im = new THREE.InstancedMesh(this.boxG, m, l.length); l.forEach((x, i) => im.setMatrixAt(i, x)); im.receiveShadow = true; c.group.add(im); c.own.push(im); this.fine.push({ k, im, d: l === clips ? 90 : 420 }); }
