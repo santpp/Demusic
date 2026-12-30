@@ -123,11 +123,14 @@ vec3 rd=vec3(.115,.113,.112)*as1*(.78+.44*za.r)*(1.-.13*smoothstep(.16,.0,abs(ab
 rd=mix(rd,vec3(.27,.262,.25)*(.85+.3*zb.a),smoothstep(-.34-ae,-.34+ae,e)*.85);rd*=1.-.45*smoothstep(-.09,0.,e);
 c=mix(c,rd,ir);nn=mix(nn,(textureGrad(uLan,vec3(P*256.,0.),G*256.,K*256.).rg*2.-1.)*.8,ir);gRough=mix(1.,.86,ir);}else gRough=1.;
 gNor=vec3(nn.x,0.,nn.y)*near;diffuseColor.rgb*=c;}`;
-/** Ground of the lowest level: the same colours, with grain from one picture at two sizes. */
-export const PLAIN_HEAD = SOIL + 'uniform sampler2D uTurf;uniform float uPh;';
+/** Ground of the lowest level: the same colours, with grain from one picture at two sizes; streets drawn over the photograph. */
+export const PLAIN_HEAD = SOIL + 'uniform sampler2D uTurf,uField;uniform float uPh;';
 export const PLAIN_MAP = `{vec2 P=vG/512.;vec4 a=texture2D(uTurf,P*211.),b=texture2D(uTurf,P.yx*31.);float dist=length(vViewPosition),k=1.-smoothstep(120.,420.,dist),gr;
 vec3 base=texture2D(map,vMapUv+((b.ba-.5)*2.4+(a.ba-.5)*.7)*uPh/512.).rgb;if(uPh>.5)base=soil(base,b.b,b.a,k,gr);else gr=smoothstep(-.05,.02,base.g-base.r+(b.a-.5)*.08);
-float d=mix(mix(a.g,a.r,gr),mix(b.g,b.r,gr),.2+.5*smoothstep(4.,30.,dist))*2.318;diffuseColor.rgb*=base*mix(1.,d*(.72+.56*b.b)*(.84+.32*b.a),k);}`;
+float d=mix(mix(a.g,a.r,gr),mix(b.g,b.r,gr),.2+.5*smoothstep(4.,30.,dist))*2.318;vec3 c=base*mix(1.,d*(.72+.56*b.b)*(.84+.32*b.a),k);
+if(uPh>.5){vec4 F=texture2D(uField,vMapUv);float e=(F.r-.5)*8.,sw=(F.g-.5)*8.,ae=.03+dist*.004,w=1.-smoothstep(150.,420.,dist),gn=.8+.4*mix(a.a,a.b,.3);
+c=mix(c,vec3(.37,.35,.315)*gn*(.85+.3*b.b),(1.-smoothstep(-ae,ae,sw))*w);c=mix(c,vec3(.46,.445,.42)*gn,(1.-smoothstep(.15,.15+ae,e))*w);c=mix(c,vec3(.118,.116,.115)*gn*(.75+.5*b.b),(1.-smoothstep(-ae,ae,e))*w);}
+diffuseColor.rgb*=c;}`;
 
 /** Painted lines as flat strips lying on the ground, so they stay crisp from the platform. */
 export class Paint {
