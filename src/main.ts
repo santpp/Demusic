@@ -8,19 +8,22 @@ import { lesson } from './ui/lesson';
 import { report } from './ui/report';
 import { calm, during, hold as holding, over, tap } from './ui/touch';
 
-type LineKey = 'C10' | 'C7' | 'C8' | 'C8S' | 'C8B' | 'L2';
+type LineKey = 'C10' | 'C7' | 'C8' | 'C8S' | 'C8B' | 'MS' | 'L2';
 const LINES: Record<LineKey, { badge: string; color: string; ends: [string, string]; km: string; trains: TrainId[] }> = {
   C10: { badge: 'C-10', color: '#bccf00;--on:#1a1d00', ends: ['Villalba', 'Chamartín'], km: '53 km, 18 stations', trains: ['civia465', 's446'] },
   C7: { badge: 'C-7', color: '#e5202a;--on:#fff', ends: ['Alcalá de Henares', 'Príncipe Pío'], km: '80 km, 24 stations', trains: ['civia465', 's446'] },
   C8: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'El Escorial'], km: '50 km, 12 stations', trains: ['civia465', 's446'] },
   C8S: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'Santa María'], km: '72 km, 15 stations', trains: ['civia465', 's446'] },
   C8B: { badge: 'C-8b', color: '#868584;--on:#fff', ends: ['Chamartín', 'Cercedilla'], km: '58 km, 14 stations', trains: ['civia465', 's446'] },
+  MS: { badge: 'R', color: '#5b5f66;--on:#fff', ends: ['Chamartín', 'Segovia'], km: '101 km, 23 stations', trains: ['s446', 'civia465'] },
   L2: { badge: 'L2', color: '#d8232a;--on:#fff', ends: ['Las Rosas', 'Cuatro Caminos'], km: '13 km, 20 stations', trains: ['m3400', 'm6000'] },
 };
+/** Lines that go on where this one ends: the same train carries on, as the Regional does at Cercedilla. */
+const ONWARD: Partial<Record<RouteId, RouteId>> = { C8BF: 'MSF', C8F: 'C8SF' };
 /** The journeys that can begin where one ends: the way back first, then the lines one can change to. */
 const NEXT: Record<string, RouteId[]> = {
-  'Villalba de Guadarrama': ['C10F', 'C8F', 'C8SF', 'C8BF', 'C8R', 'C8BR'], 'Madrid-Chamartín-Clara Campoamor': ['C10R', 'C8F', 'C8SF', 'C8BF', 'C7F', 'C7R'], 'Alcalá de Henares': ['C7F'], 'Madrid-Príncipe Pío': ['C7R', 'C10F', 'C10R'],
-  'El Escorial': ['C8R'], Cercedilla: ['C8BR'], 'Santa María de la Alameda-Peguerinos': ['C8SR'], 'Las Rosas': ['L2F'], 'Cuatro Caminos': ['L2R'],
+  'Villalba de Guadarrama': ['C10F', 'C8F', 'C8SF', 'C8BF', 'MSF', 'C8R', 'C8BR'], 'Madrid-Chamartín-Clara Campoamor': ['C10R', 'C8F', 'C8SF', 'C8BF', 'MSF', 'C7F', 'C7R'], 'Alcalá de Henares': ['C7F'], 'Madrid-Príncipe Pío': ['C7R', 'C10F', 'C10R'],
+  'El Escorial': ['C8R', 'C8SF'], Cercedilla: ['C8BR', 'MSF'], Segovia: ['MSR'], 'Santa María de la Alameda-Peguerinos': ['C8SR'], 'Las Rosas': ['L2F'], 'Cuatro Caminos': ['L2R'],
 };
 const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400', m6000: 'Serie 6000' };
 /** Trains that exist only as a private pack are offered once it is found. */
@@ -58,7 +61,7 @@ const credits: string[] = ['Aerial photography: PNOA © Instituto Geográfico Na
 function voices(have: string[], draw: () => Promise<void>) {
   const n = have.filter(k => k.startsWith('voice/')).length, inp = h('input', { type: 'file', accept: 'audio/*', multiple: true, 'aria-label': 'Choose announcement recordings' }) as HTMLInputElement;
   inp.onchange = async () => {
-    const names = new Set(['Puertas']); for (const id of ['C10F', 'C7F', 'C8F', 'C8SF', 'C8BF', 'L2F']) for (const s of (await getRoute(id)).stations) { names.add(s.name); names.add(`Destino ${s.name}`); } const keys = [...names].map(voiceKey).sort((a, b) => b.length - a.length), lost: string[] = [];
+    const names = new Set(['Puertas']); for (const id of ['C10F', 'C7F', 'C8F', 'C8SF', 'C8BF', 'MSF', 'L2F']) for (const s of (await getRoute(id)).stations) { names.add(s.name); names.add(`Destino ${s.name}`); } const keys = [...names].map(voiceKey).sort((a, b) => b.length - a.length), lost: string[] = [];
     for (const f of inp.files ?? []) { const w = voiceKey(f.name.replace(/\.[^.]+$/, '')), k = keys.find(k => k === w) ?? (w.length > 8 ? keys.filter(k => k.startsWith(w) || w.startsWith(k))[0] : undefined); if (!k) { lost.push(f.name); continue; } try { const c = new AudioContext(); await c.decodeAudioData(await f.arrayBuffer()); await c.close(); await recordings.save(k, f); } catch { lost.push(f.name); } }
     await draw(); if (lost.length) document.querySelector('dialog [role=alert]')!.textContent = `Couldn't match or read: ${lost.join(', ')}. Name each file after its station.`;
   };
@@ -84,7 +87,7 @@ async function start(test = false) {
 
 /** Leave this train and start another journey at the same station, a few minutes later. */
 async function onward(g: Game, id: RouteId, from: string) {
-  const time = g.sim.time; ui.replaceChildren(h('div', { class: 'load' }, h('p', { role: 'status' }, 'Changing trains'))); over(); g.dispose(); const old = view(), fresh = old.cloneNode() as HTMLCanvasElement; g.renderer.forceContextLoss(); old.replaceWith(fresh); // a new canvas gives back all the graphics memory
+  const time = g.sim.time; ui.replaceChildren(h('div', { class: 'load' }, h('p', { role: 'status' }, ONWARD[g.route.d.id as RouteId] === id ? `Continuing to ${LINES[id.slice(0, -1) as LineKey].ends[1]}` : 'Changing trains'))); over(); g.dispose(); const old = view(), fresh = old.cloneNode() as HTMLCanvasElement; g.renderer.forceContextLoss(); old.replaceWith(fresh); // a new canvas gives back all the graphics memory
   S.line = id.slice(0, -1) as LineKey; S.rev = id.endsWith('R'); S.cold = S.learn = false; S.hour = (time / 3600 + .1) % 24; if (!offered(S.line).includes(S.train)) S.train = offered(S.line)[0];
   try { S.start = Math.max(0, (await getRoute(id)).stations.findIndex(x => x.name === from)); } catch { location.reload(); return; } await start();
 }
@@ -118,10 +121,10 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
   const pause = () => { g.paused = true; letGo(); haptics.stop(); const d = h('dialog', { 'aria-label': 'Paused' }) as HTMLDialogElement, b = (t: string, f: () => void) => h('button', { class: 'btn', onclick: () => { f(); d.close(); } }, t); d.append(h('h2', {}, 'Paused'), h('div', { class: 'row', style: 'flex-wrap:wrap' }, b('Resume', () => {}), b(g.sim.auto ? 'Drive yourself' : 'Use autopilot', () => { g.sim.auto = !g.sim.auto; letGo(); root.classList.toggle('auto', g.sim.auto); }), b(g.audio?.muted ? 'Turn sound on' : 'Turn sound off', () => { if (g.audio) g.audio.muted = !g.audio.muted; }), b(root.classList.contains('clean') ? 'Show controls' : 'Hide controls', () => root.classList.toggle('clean')), b(feel.motion ? 'Turn cab movement off' : 'Turn cab movement on', () => { feel.motion = !feel.motion; saveFeel(); }), b(feel.haptics ? 'Turn phone vibration off' : 'Turn phone vibration on', () => { feel.haptics = !feel.haptics; if (!feel.haptics) haptics.stop(); saveFeel(); }), b('Emergency brake', () => g.sim.setEmergency()), h('button', { class: 'btn', onclick: () => { d.onclose = () => d.remove(); d.close(); summary(); } }, 'End journey')), h('p', { class: 'muted' }, 'Drag to look around and pinch to zoom. In the cab, tap switches on the desk, or open the train controls at the top. Keyboard: T opens the train controls, hold W to accelerate and S to brake, D doors, H horn, C view, P pause.')); d.onclose = () => { d.remove(); g.paused = false; }; document.body.append(d); d.showModal(); };
   /** The journey in figures, and each stop of it. */
   const summary = () => {
-    g.paused = true; letGo(); haptics.stop(); const r = report(g.sim), n = (v: string, t: string) => h('div', {}, h('b', {}, v), h('small', {}, t)), d = h('dialog', { class: 'sum', 'aria-label': 'Journey summary' }) as HTMLDialogElement, end = g.route.stations[g.route.stations.length - 1].name, back = (g.route.d.id.slice(0, -1) + (g.route.d.id.endsWith('R') ? 'F' : 'R')) as RouteId, on = r.done ? [...(NEXT[end] ?? [])].sort((a, b) => Number(b === back) - Number(a === back)) : [];
+    g.paused = true; letGo(); haptics.stop(); const r = report(g.sim), n = (v: string, t: string) => h('div', {}, h('b', {}, v), h('small', {}, t)), d = h('dialog', { class: 'sum', 'aria-label': 'Journey summary' }) as HTMLDialogElement, end = g.route.stations[g.route.stations.length - 1].name, back = (g.route.d.id.slice(0, -1) + (g.route.d.id.endsWith('R') ? 'F' : 'R')) as RouteId, go = ONWARD[g.route.d.id as RouteId], rank = (k: RouteId) => (k === go ? 2 : k === back ? 1 : 0), on = r.done ? [...(NEXT[end] ?? [])].sort((a, b) => rank(b) - rank(a)) : [];
     d.append(h('h2', {}, r.done ? 'End of the line' : 'Journey summary'), h('div', { class: 'figs' }, n(String(r.score), 'score'), ...(r.punctual === null ? [] : [n(`${r.punctual}%`, 'on time, within 3 min')]), n(`${r.perfect} of ${r.stops}`, 'perfect stops'), ...(r.mean === null ? [] : [n(`${r.mean.toFixed(1)} m`, 'from the mark on average')]), n(`${r.km.toFixed(1)} km`, `in ${r.min} min`), n(String(r.carried), r.left ? `boarded, ${r.left} left behind` : 'passengers boarded'), ...(r.solved ? [n(String(r.solved), r.solved === 1 ? 'incident solved' : 'incidents solved')] : [])),
       r.rows.length ? h('div', { class: 'tab', tabindex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, ...['Station', 'Due', 'Arrived', 'Punctuality', 'Stop'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...r.rows.map(x => h('tr', {}, h('td', {}, x.name), h('td', {}, x.due), h('td', {}, x.at || '–'), h('td', { class: x.late > 2 || x.state === 'Passed' ? 'bad' : '' }, x.state), h('td', { class: x.error !== null && Math.abs(x.error) < 1 ? 'good' : '' }, x.error === null ? '–' : `${Math.abs(x.error).toFixed(1)} m ${x.error >= 0 ? 'short' : 'long'}`)))))) : h('p', { class: 'muted' }, 'No stations reached yet.'),
-      ...(on.length ? [h('h3', {}, `Next journey from ${end}`), h('div', { class: 'onward' }, ...on.map((id, i) => { const l = LINES[id.slice(0, -1) as LineKey], to = l.ends[id.endsWith('R') ? 0 : 1]; return h('button', { class: `btn${i ? '' : ' go'}`, autofocus: !i, onclick: () => { d.onclose = null; d.close(); d.remove(); void onward(g, id, end); } }, h('span', { class: 'badge', style: `--c:${l.color}` }, l.badge), i ? `To ${to}` : `Drive back to ${to}`); }))] : []),
+      ...(on.length ? [h('h3', {}, `Next journey from ${end}`), h('div', { class: 'onward' }, ...on.map((id, i) => { const l = LINES[id.slice(0, -1) as LineKey], to = l.ends[id.endsWith('R') ? 0 : 1]; return h('button', { class: `btn${i ? '' : ' go'}`, autofocus: !i, onclick: () => { d.onclose = null; d.close(); d.remove(); void onward(g, id, end); } }, h('span', { class: 'badge', style: `--c:${l.color}` }, l.badge), id === go ? `Continue to ${to}` : id === back ? `Drive back to ${to}` : `To ${to}`); }))] : []),
       h('div', { class: 'row' }, ...(r.done ? [] : [h('button', { class: 'btn', autofocus: true, onclick: () => d.close() }, 'Keep driving')]), h('button', { class: `btn${on.length ? '' : ' go'}`, autofocus: r.done && !on.length, onclick: () => location.reload() }, 'Back to menu')));
     d.onclose = () => { d.remove(); g.paused = false; }; document.body.append(d); d.showModal();
   };

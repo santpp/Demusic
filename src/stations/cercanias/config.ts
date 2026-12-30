@@ -15,6 +15,7 @@ export interface Cfg {
 }
 const EAST = ['C-2', 'C-7'], WEST = ['C-7', 'C-10'], NW = ['C-7', 'C-8'], SIERRA = ['C-8', 'C-10'], CORE = ['C-1', 'C-2', 'C-7', 'C-10'];
 const granite = rgb(0xcfc8ba), cream = rgb(0xe9dfc8), brickT: RGB = [1, .95, .9], white = rgb(0xeeefec), tile = rgb(0xb0603f), slate = rgb(0x5d6670);
+const RURAL = { lines: ['R'], accent: C.iron, lamp: 'post' as const, pave: rgb(0xaba79d) };
 export const CFG: Record<string, Cfg> = {
   'Alcalá de Henares': { lines: EAST, crowd: 1.3, accent: C.wine, lamp: 'fernando', extra: [[-110, 180, -11.6, -1.65]], sub: [{ a: -36, dir: 1 }], bespoke: 'alcala' },
   'La Garena': { lines: EAST, crowd: .8, accent: rgb(0x8f989b), pave: rgb(0xd6d4cd), sub: [{ a: -31, dir: 1 }], bespoke: 'garena' },
@@ -50,6 +51,8 @@ export const CFG: Record<string, Cfg> = {
   Cercedilla: { lines: ['C-8b', 'C-9'], crowd: .6, accent: rgb(0x6d2a24), bespoke: 'cercedilla', lamp: 'own', fence: 'own', pave: rgb(0xa9a49a) },
   'Las Zorreras-Navalquejigo': { lines: ['C-8a'], crowd: .5, accent: C.iron, bespoke: 'lasZorreras', lamp: 'post', pave: rgb(0x9f9d97) },
   'El Escorial': { lines: ['C-8a'], crowd: .9, accent: C.iron, bespoke: 'escorial', lamp: 'own', fence: 'own', pave: rgb(0xc3bfb5) },
+  // Cercedilla to Segovia: platforms as mapped; the rest waits for photographs
+  Tablada: { ...RURAL, crowd: .1 }, Gudillos: { ...RURAL, crowd: .08 }, 'San Rafael': { ...RURAL, crowd: .3 }, 'El Espinar': { ...RURAL, crowd: .3 }, 'Los Ángeles de San Rafael': { ...RURAL, crowd: .12 }, 'Otero-Herreros': { ...RURAL, crowd: .12 }, 'Ortigosa del Monte': { ...RURAL, crowd: .12 }, 'Navas de Riofrío-La Losa': { ...RURAL, crowd: .15 }, Segovia: { lines: ['R'], crowd: .7, accent: C.iron, pave: rgb(0xb5b0a6) },
   Torrelodones: { lines: SIERRA, crowd: .6, accent: C.green, sub: [{ a: -1, dir: 1 }], bespoke: 'torrelodones' },
   'Las Matas': { lines: SIERRA, crowd: .6, accent: rgb(0xe4e4e0), pave: rgb(0x977973), sub: [{ a: 36, dir: 1 }], bespoke: 'lasMatas' },
   'Pinar de Las Rozas': { lines: SIERRA, crowd: .7, accent: C.steel, bespoke: 'pinar', lamp: 'own', fence: 'rail', pave: rgb(0x9b9a95) },
@@ -68,8 +71,8 @@ const REF: Record<string, Partial<Record<string, [number, number]>>> = {
   'San Yago': { C8F: [5.6, 0], C8R: [4.5, -3.17] }, 'Las Zorreras-Navalquejigo': { C8F: [39.35, 0], C8R: [39.2, -3.45] }, 'El Escorial': { C8F: [1.4, 0], C8R: [-46.85, -5.8] },
   'Los Negrales': { C8R: [1.19, 0] }, Alpedrete: { C8R: [.97, 0] }, 'Collado Mediano': { C8R: [0, 0] }, 'Los Molinos-Guadarrama': { C8R: [-.76, 0] }, Cercedilla: { C8R: [-1.52, 0] },
 };
-/** C-8b, and C-8a to Santa María, have the same track as C-8a as far as Villalba or El Escorial; the stations beyond are drawn in its own frame. */
-const trunk = (r: string) => r.replace(/C8[BS]/, 'C8');
+/** C-8b, and C-8a to Santa María, have the same track as C-8a as far as Villalba or El Escorial; the stations beyond are drawn in its own frame. The Regional to Segovia runs over the C-8b. */
+const trunk = (r: string) => r.replace(/C8[BS]|MS/, 'C8');
 /** C-8a runs over tracks of the other lines, out of Madrid like C7F and then against C10F: the route whose frame it shares at a station. */
 export function twin(name: string, route0: string) {
   const route = trunk(route0);

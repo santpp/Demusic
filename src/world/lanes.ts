@@ -79,7 +79,7 @@ export class Plan {
   private peak(t: number) { const h = t / 3600 % 24; return (h > 6.5 && h < 9.5) || (h > 14 && h < 16) || (h > 17 && h < 21) ? 1 : h < 5.5 ? 3 : 2; }
   private pick(hs: boolean): [Kind, number] {
     const o = this.o, r = this.R(), any = (k: Kind[]) => k[Math.floor(this.R() * k.length)]; if (this.r.metro) return ['metro', 1]; if (hs) return [any(o.fast), 1];
-    const c10 = this.r.line === 'C-10'; if (o.slow.length && r < (this.r.line.startsWith('C-8') ? .3 : c10 ? .16 : .06)) return [any(o.slow), 1]; const q = this.R(); return q < .1 && o.r450 ? ['r450', 1] : [q < .7 ? 'civia' : 's446', c10 ? (o.weekend ? 1 : 2) : o.double && q > .5 ? 2 : 1];
+    const c10 = this.r.line === 'C-10'; if (o.slow.length && r < (/^(C-8|Reg)/.test(this.r.line) ? .3 : c10 ? .16 : .06)) return [any(o.slow), 1]; const q = this.R(); return q < .1 && o.r450 ? ['r450', 1] : [q < .7 ? 'civia' : 's446', c10 ? (o.weekend ? 1 : 2) : o.double && q > .5 ? 2 : 1];
   }
   /** Can the player see this spot? */
   private shown(l: Lane, i: number, n: Now, inside: boolean) { const e = Math.hypot(l.x[i] - n.x, l.z[i] - n.z); if (e > SEE) return false; const t = !!l.tun[i]; if (t !== inside) return e < 700; return !t || e < SEE_T; }

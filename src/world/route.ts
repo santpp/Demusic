@@ -4,7 +4,7 @@ import { prepareThroat } from './chamartinthroat';
 import { loadJson } from './load';
 import type { Frame, PlatformRect, StationData } from '../types';
 export interface RouteJson {
-  id: string; line: 'C-7' | 'C-10' | 'C-8a' | 'C-8b' | 'Línea 2'; from_: string; to: string; step: number; xyz: number[]; ground: number[];
+  id: string; line: 'C-7' | 'C-10' | 'C-8a' | 'C-8b' | 'Regional' | 'Línea 2'; from_: string; to: string; step: number; xyz: number[]; ground: number[];
   flags: [number, number][]; speeds: [number, number][]; stations: StationData[];
   tracks: { s: [number, number]; t: 0 | 1; /** Metre gauge. */ g?: 1; p: number[] }[]; over: [number, number, number][];
 }
