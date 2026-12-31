@@ -93,7 +93,7 @@ export class Railway {
 
   /** Keep the line loaded around `s`. Builds one piece per call unless `all`. Returns true when nothing is pending. */
   update(s: number, all = false) {
-    const under = this.route.tunnel(s), ahead = under ? 800 : this.q === 'high' ? 2600 : this.q === 'medium' ? 2000 : 1100, a = Math.max(0, Math.floor((s - 420) / CH)), b = Math.min(Math.floor(this.route.length / CH), Math.floor((s + ahead) / CH)); let pending = false;
+    const under = this.route.tunnel(s), ahead = under ? this.q === 'low' ? 1100 : 1500 : this.q === 'high' ? 2600 : this.q === 'medium' ? 2000 : 1100, a = Math.max(0, Math.floor((s - 420) / CH)), b = Math.min(Math.floor(this.route.length / CH), Math.floor((s + ahead) / CH)); let pending = false;
     // While the train stands with its doors open, every station that will be needed before the next stop is built: that work would be felt at speed.
     const nx = Math.min(this.route.stations.length - 1, this.sim.next + 1), rest = !all && this.sim.v < .05 && Math.max(...this.sim.doors) > .98, upto = this.route.stations[nx].s + ahead + 250;
     let wait = 1e9; /* pieces of line within a station wait for it */
@@ -106,6 +106,8 @@ export class Railway {
     for (let k = a, n = all ? 999 : 1; k <= Math.min(b, all ? b : wait); k++) if (!this.chunks.has(k)) { if (n-- <= 0) { pending = true; break; } this.build(k); }
     return !pending;
   }
+  /** Whether the tunnel around `s` is laid, as far as one sees in it: until then the landscape would show through. True in the open. */
+  bored(s: number) { const R = this.route; for (let x = s - 20; x < s + 500; x += CH / 2) { const y = Math.max(0, Math.min(R.length, x)); if (!R.tunnel(y)) { if (x >= s) break; continue; } if (!this.chunks.has(Math.min(Math.floor(R.length / CH), Math.floor(y / CH)))) return false; } return true; }
   /** The station being built, a few milliseconds per frame. */
   private rising: { i: number; g: Generator<void, void> } | null = null; /** Set by the game. */ stage?: Stage;
   /** The light rail at Aravaca: made while the journey loads, shown when its station is. */

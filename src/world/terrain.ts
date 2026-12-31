@@ -18,6 +18,7 @@ import { bridgeLevel, throatKerb, throatLevel, throatRails, throatScrub } from '
 import { Bridges } from './bridges';
 import { paseoLevel } from './paseorey';
 import { entreviasLevel } from './entrevias';
+import { mendezLevel } from './mendez';
 import { deliciasKerb, deliciasLevel } from './delicias';
 import { ml2Clear, pozueloFence, pozueloKerb, pozueloLevel, pozueloStreet, stationSquare } from './pozuelo';
 import { barkTex, BAYS, bayTex, canvas, facadeTex, foliageTex, grassTex, normalFrom, rng, surfaceTex } from './textures';
@@ -81,6 +82,7 @@ export class Tile {
     if (tx >= -19 && tx <= -14 && ty >= 1 && ty <= 5) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((pozueloLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 0 && tx <= 2 && ty >= -10 && ty <= -8) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((deliciasLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 4 && tx <= 5 && ty >= -14 && ty <= -12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((entreviasLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
+    if (tx === 3 && ty >= -10 && ty <= -9) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((mendezLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 1 && tx <= 5 && ty >= -11 && ty <= -7) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((fanLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     if (tx >= 1 && tx <= 5 && ty >= 5 && ty <= 12) for (let k = 0; k < this.H.length; k++) this.H[k] = Math.round((throatLevel(tx * TS + (k % NV) * CELL, ty * TS + ((k / NV) | 0) * CELL, this.H[k] / 20 + 500) - 500) * 20);
     const pos = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2), idx: number[] = [];
