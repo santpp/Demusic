@@ -86,7 +86,7 @@ export class Game {
   private sentF: WebGLSync[] = []; private sentAt = 0; private jam = 0;
   private full(n: number) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext, q = this.sentF; while (q.length && gl.getSyncParameter(q[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(q.shift()!);
-    if (q.length < 2) { this.jam *= .98; return false; } if (n - this.sentAt > 120) { for (const s of q.splice(0)) gl.deleteSync(s); return false; } this.jam = Math.min(1, this.jam + .04); return true;
+    if (q.length < (n - lag.at < 600 ? 1 : 2) /* while a finger acts the queue is kept shorter still */) { this.jam *= .98; return false; } if (n - this.sentAt > 120) { for (const s of q.splice(0)) gl.deleteSync(s); return false; } this.jam = Math.min(1, this.jam + .04); return true;
   }
   private sent(n: number) { const gl = this.renderer.getContext() as WebGL2RenderingContext, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (s) this.sentF.push(s); gl.flush(); this.sentAt = n; }
   /** Size of the scene's own picture; the canvas has the pixels of the display, for what has to be read. */

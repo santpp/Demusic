@@ -34,6 +34,14 @@ public class Main extends Activity {
       p.getClass().getField("layoutInDisplayCutoutMode").setInt(p, 1);
       w.setAttributes(p);
     } catch (Exception e) { /* older system */ }
+    if (Build.VERSION.SDK_INT >= 23) try { // the fastest mode of the screen at its present size: touches are read and shown more often
+      android.view.Display d = getWindowManager().getDefaultDisplay();
+      android.view.Display.Mode m = d.getMode();
+      for (android.view.Display.Mode k : d.getSupportedModes()) if (k.getPhysicalWidth() == m.getPhysicalWidth() && k.getPhysicalHeight() == m.getPhysicalHeight() && k.getRefreshRate() > m.getRefreshRate()) m = k;
+      WindowManager.LayoutParams p = w.getAttributes();
+      p.preferredDisplayModeId = m.getModeId();
+      w.setAttributes(p);
+    } catch (Exception e) { /* as the system decides */ }
     web = new WebView(this);
     web.setBackgroundColor(0xff000000);
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
