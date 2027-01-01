@@ -39,7 +39,7 @@ try {
   await loaded('C9F', 'Cercedilla');
   assert.deepEqual(await finish(), ['C9R']);
   await page.locator('.outside').tap();
-  await page.locator('.watching').waitFor();
+  await page.locator('.watching .departures').waitFor();
   assert.equal(await page.evaluate(() => game.cam), 1);
   const time = await page.evaluate(() => game.sim.time);
   await page.locator('.departures button').first().tap();

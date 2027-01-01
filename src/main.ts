@@ -182,8 +182,8 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
   const ct = h('span', { role: 'status' }), cn = h('small'), skip = h('button', { class: 'btn' }, 'Skip'), card = h('div', { class: 'card', hidden: true }, h('div', {}, cn, ct), skip), ring = h('div', { class: 'ring', hidden: true, 'aria-hidden': 'true' });
   const ib = h('span'), is = h('b'), info = h('div', { class: 'asfa', hidden: true, role: 'status' }, ib, is);
   const root = h('div', { class: 'hud' + (g.sim.auto ? ' auto' : ''), style: `--c:${L.color}` }, h('div', { class: 'next' }, h('span', { class: 'badge' }, L.badge), h('div', { style: 'min-width:0' }, name, sub)), info, h('div', { class: 'top' }, clk, ctl, btn({ class: 'ic', 'aria-label': 'Change view' }, () => cam(), icon('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>')), btn({ class: 'ic', 'aria-label': 'Pause' }, () => pause(), icon('<path d="M9 5v14M15 5v14"/>'))), pin, guide, ...zones, bk, pw, sp, h('div', { class: 'act' }, need, doors), panel, msg, ring, card); root.append(h('div', { class: 'departures' },
-    h('button', { class: 'btn', onclick: () => g.setView(g.viewing === outside ? outside + 1 : outside) }, 'Change view'),
-    h('button', { class: 'btn go', onclick: summary }, 'Next journey')));
+    btn({ class: 'btn' }, () => g.setView(g.viewing === outside ? outside + 1 : outside), 'Change view'),
+    btn({ class: 'btn go' }, summary, 'Next journey')));
   ui.replaceChildren(veil, root, h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
   addEventListener('keydown', e => { if (document.querySelector('dialog') || e.repeat) return; const k = e.key.toLowerCase(); if (watching) {
       if (k === 'c') g.setView(g.viewing === outside ? outside + 1 : outside);
