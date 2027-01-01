@@ -74,7 +74,7 @@ let site: Site | null = null;
 export const throatFast = () => site?.fast() ?? [];
 /** Hands the tracks of the yard over to be joined with those of the route. */
 export function throatLines(T: Turnouts) { for (const f of site?.far ?? []) T.add(f.map(p => ({ x: p[0], y: p[2], z: -p[1], s: NaN })), .87, false, YARD); }
-export async function prepareThroat(r: Route) { site = /^C/.test(r.d.id) ? new Site(await loadJson<Data>('chamartin.json'), r) : null; }
+export async function prepareThroat(r: Route) { site = r.line !== 'C-9' && /^C/.test(r.d.id) ? new Site(await loadJson<Data>('chamartin.json'), r) : null; }
 
 const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Corners of the M-30 carriageways over the line, as (a, d), from north to south. */

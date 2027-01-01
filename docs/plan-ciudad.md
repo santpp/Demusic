@@ -1,6 +1,8 @@
 # Ciudad generada como en Flight Simulator
 
-**Solo proyecto. No hay permiso para empezar.** Escrito el 2026-12-30. Los edificios del juego se quedan como están hasta que el usuario lo diga.
+**Primera prueba autorizada y construida.** La versión de prueba conserva las huellas existentes y el detalle junto al tren. Fuera del corredor de unos 120–180 m simplifica terrazas y azoteas. En las fachadas lejanas las ventanas se funden con el muro a distancia y se iluminan por separado de noche.
+
+En calidad media y alta se generan siluetas en las zonas urbanas de ESA WorldCover fuera de las teselas detalladas, sobre las alturas del relieve. Las posiciones y alturas individuales de estas siluetas son aproximadas. El plan de Overture y PNOA descrito abajo sigue pendiente. Las cifras de edificios, árboles y tamaño son estimaciones de ese plan, no mediciones de esta versión.
 
 El usuario pidió primero bajar la calidad de los edificios y hacerlos más abundantes. Después: «Generalos como hace MSFS, deben tener algo que se pueda replicar. Generan las ciudades muy bien».
 
@@ -33,12 +35,12 @@ Tipos de fachada: chalé, bloque de ladrillo con terrazas y toldos verdes, casco
 
 ## Qué está probado
 
-Se empezó una prueba y se paró a petición del usuario. No está en el juego ni en el repositorio.
+Se empezó una prueba y se paró a petición del usuario. Aquella prueba de Overture no está en el juego ni en el repositorio.
 
 - La generación de los datos funciona.
 - El dibujo en el juego está **sin comprobar**: no se llegó a ver ninguna imagen de esta versión.
 
-## Pasos, cuando haya permiso
+## Pasos de validación pendientes
 
 1. Ver la ciudad nueva en Pozuelo, Vallecas y Las Matas, de día y de noche, y corregir colores y alturas.
 2. Revisar la unión con el terreno actual y con la sierra.

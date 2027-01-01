@@ -4,7 +4,7 @@ import { prepareThroat, throatPlace } from './chamartinthroat';
 import { loadJson } from './load';
 import type { Frame, PlatformRect, StationData } from '../types';
 export interface RouteJson {
-  id: string; line: 'C-7' | 'C-10' | 'C-8a' | 'C-8b' | 'Regional' | 'Línea 2'; from_: string; to: string; step: number; xyz: number[]; ground: number[];
+  id: string; line: 'C-9' | 'C-7' | 'C-10' | 'C-8a' | 'C-8b' | 'Regional' | 'Línea 2'; from_: string; to: string; step: number; xyz: number[]; ground: number[];
   flags: [number, number][]; speeds: [number, number][]; stations: StationData[];
   tracks: { s: [number, number]; t: 0 | 1; /** Metre gauge. */ g?: 1; /** Laid after the photographs, points and all (tools/map/c8s/tracks.py). */ laid?: 1; /** Smoothed there. */ even?: 1; /** Ends at a buffer: at its last point (1) or its first (2). */ stop?: 1 | 2; p: number[] }[]; over: [number, number, number][]; /** Foot crossings at rail level: place, from and to across the track, width, 1 of concrete. */ walks?: number[][];
 }
@@ -34,7 +34,7 @@ export class Route {
     for (let i = 0; i < n; i++) { this.X[i] = d.xyz[i * 3] / 100; this.Z[i] = -d.xyz[i * 3 + 1] / 100; this.Y[i] = d.xyz[i * 3 + 2] / 100; }
     if (!this.metro) { this.even(this.X); this.even(this.Z); }
     this.d = { ...d, tracks: d.tracks.filter(t => !this.crosses(t)) }; // before anything samples the tracks
-    this.stations = d.stations.map(s => ({ ...s, name: NAMES[s.name] ?? s.name, plats: cleanPlatforms(s.plats, this.metro) }));
+    this.stations = d.stations.map(s => ({ ...s, name: NAMES[s.name] ?? s.name, plats: d.line === 'C-9' ? s.plats : cleanPlatforms(s.plats, this.metro) }));
   }
   /** A line on another level that the map gives our own height: it would be drawn straight across the running rails. */
   private crosses({ s, p }: RouteJson['tracks'][number]) {
@@ -68,8 +68,9 @@ export class Route {
   curve(s: number) { const a = this.at(Math.max(0, s - 12)), m = this.at(s), b = this.at(Math.min(this.length, s + 12)), ux = m.x - a.x, uz = m.z - a.z, vx = b.x - m.x, vz = b.z - m.z; return Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz) / 12; }
   private tilt?: Float32Array;
   /** Superelevation in millimetres, positive when the train leans to the right: what the speed of the line asks for less an allowed deficiency, eased in and out. */
+  get halfGauge() { return this.line === 'C-9' ? .535 : HALF; }
   private bank(): Float32Array {
-    const n = Math.ceil(this.length / CS) + 1, t = new Float32Array(n); if (this.metro) return t; const cap = new Float32Array(n).fill(140), hold = new Float32Array(n), G = 2 * HALF * 1000 / 9.81;
+    const n = Math.ceil(this.length / CS) + 1, t = new Float32Array(n); if (this.metro) return t; const cap = new Float32Array(n).fill(this.line === 'C-9' ? 85 : 140), hold = new Float32Array(n), G = 2 * this.halfGauge * 1000 / 9.81;
     for (const st of this.stations) for (const p of st.plats) if (Math.min(Math.abs(p[2]), Math.abs(p[3])) < 3.2) for (let i = Math.max(0, Math.floor(p[0] / CS)); i <= Math.min(n - 1, p[1] / CS); i++) { hold[i] = 1; cap[i] = st.ug ? 60 : 100; }
     for (let i = 0; i < n; i++) { const s = i * CS; if (this.tunnel(s)) cap[i] = Math.min(cap[i], 80); }
     // points beside or in our track: less
@@ -82,7 +83,7 @@ export class Route {
     return t;
   }
   /** Cant of the player's track as a slope across the rails, positive when it falls to the right. The inner rail keeps the height of the route, the outer one is raised. */
-  cant(s: number) { const t = (this.tilt ??= this.bank()), u = Math.max(0, Math.min(t.length - 1.001, s / CS)), i = Math.floor(u); return (t[i] + (t[i + 1] - t[i]) * (u - i)) / (2000 * HALF); }
+  cant(s: number) { const t = (this.tilt ??= this.bank()), u = Math.max(0, Math.min(t.length - 1.001, s / CS)), i = Math.floor(u); return (t[i] + (t[i + 1] - t[i]) * (u - i)) / (2000 * this.halfGauge); }
   /** The same for a track beside it that runs along (tx, tz), positive when it falls to its own right: level again 9 to 14 m off, or on another level. */
   lean(p: { x: number; y: number; z: number; s: number }, tx: number, tz: number) {
     if (!(p.s >= 0 && p.s <= this.length)) return 0; const c = this.cant(p.s); if (!c) return 0; const f = this.frame(p.s), dx = p.x - f.p.x, dz = p.z - f.p.z, h = Math.hypot(f.t.x, f.t.z), k = (tx * f.t.x + tz * f.t.z) / h;

@@ -7,6 +7,7 @@ import type { Route } from '../world/route';
 
 /** Minutes after departure at each stop. Cercanías: Renfe timetable. Metro: running times estimated from distance. */
 const TIMES: Record<string, number[]> = {
+  C9F: [0, 26, 40], C9R: [0, 14, 40],
   C10F: [0, 3, 8, 13, 17, 20, 23, 27, 31, 34, 40, 43, 46, 48, 53, 56, 60, 67],
   C10R: [0, 4, 8, 13, 16, 19, 21, 25, 30, 34, 37, 41, 44, 48, 51, 58, 61, 66],
   C7R: [0, 4, 8, 11, 15, 18, 30, 33, 35, 42, 47, 51, 56, 61, 63, 66, 68, 71, 74, 78, 83, 87, 91, 96],

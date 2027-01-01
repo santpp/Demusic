@@ -3,11 +3,12 @@ import { Fan, fanBed, fanHas, fanIn, fanLines, fanOwn, fanSettle } from './atoch
 import { Throat, throatBed, throatBox, throatLines, throatPlace, throatPortals } from './chamartinthroat';
 import { pioAt, pioKerb, pioReach, pioStreet, pioTrack, PIO_STOREY } from './paseorey';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mountain } from './mountain';
 import type { Quality, RouteId, StationModel } from '../types';
 import { stationInSteps } from '../stations';
 import type { Stage } from './stage';
 import type { Sim } from '../sim/sim';
-import { HALF, Route } from './route';
+import { Route } from './route';
 import type { Terrain } from './terrain';
 import { ballastTex, canvas, concreteTex, normalFrom, rng, slabTex } from './textures';
 import { ML2_AT, roofMast, stationGround } from './pozuelo';
@@ -19,7 +20,7 @@ import { against } from '../stations/cercanias/config';
 const CH = 100, V3 = THREE.Vector3; /** Half the distance between rail middles on the metre gauge of the C-9. */ const METRE = .535;
 type Strip = { p: number[]; n: number[]; u: number[]; i: number[] };
 /** Overhead wires thin out with distance: a line one pixel wide would look like a cable from 200 m on. */
-const thin = () => { const m = new THREE.LineBasicMaterial({ color: 0x35332f, transparent: true, depthWrite: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vFar;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvFar = - mvPosition.z;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vFar;\nvoid main() {').replace('#include <opaque_fragment>', 'diffuseColor.a *= clamp( 34. / max( vFar, 1. ), 0., 1. ) * ( 1. - smoothstep( 170., 330., vFar ) );\n#include <opaque_fragment>'); }; return m; };
+const thin = () => { const m = new THREE.LineBasicMaterial({ color: 0x35332f, transparent: true, depthWrite: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vFar;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvFar = - mvPosition.z;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vFar;\nvoid main() {').replace('#include <opaque_fragment>', 'diffuseColor.a *= clamp( 47. / max( vFar, 1. ), 0., 1. ) * ( 1. - smoothstep( 170., 330., vFar ) );\n#include <opaque_fragment>'); }; return m; };
 const strip = (): Strip => ({ p: [], n: [], u: [], i: [] });
 interface Pt { x: number; y: number; z: number; tx: number; tz: number; s: number }
 /** A neighbouring track as surveyed, piece by piece: other trains run on these. */
@@ -36,7 +37,7 @@ export class Railway {
   readonly nb: Nb[] = []; /** The tracks as they are laid. */ readonly web: Turnouts; private sup: number[]; private ext: Float32Array; private portals: Portal[] = []; private lamps: { i: number; m: THREE.Mesh[]; k: number }[] = [];
   private pave = { value: null as THREE.Texture | null }; private paveAt = { value: new THREE.Vector4(1e9, 1e9, 0, -1e9) }; private gauge: number; readonly wire: number; private top: number; private side: number; private mats; private boxG = new THREE.BoxGeometry(1, 1, 1); private fine: { k: number; im: THREE.Object3D; d: number }[] = []; private tuft = (() => { const l = [0, 1, 2].map(i => { const g = new THREE.PlaneGeometry(.74, .56).translate(0, .28, 0), u = g.attributes.uv, p = g.attributes.position; for (let k = 0; k < 4; k++) { u.setX(k, (i + u.getX(k)) / 4); if (p.getY(k) > .3) p.setZ(k, .1); } return g.translate(0, 0, .05).rotateY(i * 2.1); }), g = mergeGeometries(l)!, n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g; })(); private numTex = new Map<string, THREE.Material>();
   constructor(readonly route: Route, private terrain: Terrain | null, private q: Quality, private sim: Sim) {
-    const m = route.metro; this.sup = this.supports(); this.gauge = m ? .7575 : .87; this.wire = m ? 4.05 : 5.3; this.top = m ? 4.7 : 6.7; this.side = m ? 1.95 : 2.75;
+    const m = route.metro; this.sup = this.supports(); this.gauge = route.line === 'C-9' ? METRE : m ? .7575 : .87; this.wire = m ? 4.05 : 5.3; this.top = m ? 4.7 : 6.7; this.side = m ? 1.95 : 2.75;
     const conc = concreteTex(), bal = ballastTex(), pool = canvas(256, 256, c => { // light pools from wall lamps, repeating every 25 m
       c.fillStyle = m ? '#2a241d' : '#171816'; c.fillRect(0, 0, 256, 256); for (const y of m ? [78, 178] : [48, 208]) for (const x of [0, 256]) { const g = c.createRadialGradient(x, y, 2, x, y, m ? 125 : 74); g.addColorStop(0, m ? 'rgba(255,228,186,.95)' : 'rgba(232,240,232,.8)'); g.addColorStop(.18, m ? 'rgba(214,170,118,.45)' : 'rgba(168,176,166,.4)'); g.addColorStop(.55, m ? 'rgba(120,88,58,.2)' : 'rgba(84,88,82,.16)'); g.addColorStop(1, 'rgba(80,56,34,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
     });
@@ -161,16 +162,18 @@ export class Railway {
   private inShell(s: number) { for (const x of this.stations.values()) if (x.m.shell && s > x.m.shell[0] + .01 && s < x.m.shell[1] - .01) return true; return false; }
   private shells() { return [...this.stations.values()].map(x => x.m.shell).filter((x): x is [number, number] => !!x); }
 
+
   private build(k: number) {
     const R = this.route, s0 = k * CH, s1 = Math.min(R.length, s0 + CH), org = R.at((s0 + s1) / 2), c: Chunk = { k, group: new THREE.Group(), origin: org, own: [] }, M = this.mats;
     this.chunks.set(k, c); c.group.position.subVectors(org, this.origin); this.group.add(c.group);
+    if (R.line === 'C-9') mountain(R, s0, s1, org, c.group, c.own);
     const bed = strip(), slab = strip(), head = strip(), web = strip(), lines: number[] = [];
     const quad = (st: Strip, a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, e: THREE.Vector3, n: THREE.Vector3, u: [number, number, number, number]) => { const i = st.p.length / 3; for (const [v, x, y] of [[a, u[0], u[2]], [b, u[1], u[2]], [d, u[1], u[3]], [e, u[0], u[3]]] as [THREE.Vector3, number, number][]) { st.p.push(v.x, v.y, v.z); st.n.push(n.x, n.y, n.z); st.u.push(x, y); } st.i.push(i, i + 1, i + 2, i, i + 2, i + 3); };
     const at = (p: Pt, d: number, h: number) => new V3(p.x - org.x - p.tz * d, p.y - org.y + h, p.z - org.z + p.tx * d); // right = (-tz, tx)
     const up = new V3(0, 1, 0);
     const W = this.web;
     /** A piece of track: ballast that meets that of the tracks beside it halfway, and the rails with what the points and crossings make of them. */
-    const tilt = (l: Line, p: TP) => (l === W.own ? R.cant(p.d) : l.g === METRE ? 0 : R.lean(p, p.tx, p.tz)), rise = (k: number, d: number) => Math.abs(k) * HALF - k * d; // the inner rail stays, the outer one is raised
+    const tilt = (l: Line, p: TP) => (l === W.own ? R.cant(p.d) : l.g === METRE ? 0 : R.lean(p, p.tx, p.tz)), rise = (k: number, d: number) => Math.abs(k) * R.halfGauge - k * d; // the inner rail stays, the outer one is raised
     const lay = (l: Line, a: TP, b: TP, tun: boolean, len0: number) => {
       const ka = tilt(l, a), kb = tilt(l, b), up_ = (p: TP, d: number, h: number) => at(p, d, h + rise(ka + (kb - ka) * (p.d - a.d) / (b.d - a.d), d));
       const len = b.d - a.d, gt = this.gantry(a.s), deck = !!gt && !gt.full && Math.abs(gt.a) < 100 /* on a deck between platforms the ballast has no shoulders */, st = tun ? slab : bed, w = tun ? 2.3 : deck ? 1.6 : 1.75, v0 = len0 / 4.8, v1 = (len0 + len) / 4.8, nr = new V3(-a.tz, 0, a.tx);
@@ -202,13 +205,35 @@ export class Railway {
     const clearOf = (s: number, d: number) => this.clearOf(s, d);
     // Overhead line
     /** Contact or carrying wire at s: straight from one support to the next, which pull it to either side in turn or to the outside of a curve. */
-    const wire = (s: number, h: number, k0 = -1, u0 = 0) => { const [k, u] = k0 < 0 ? this.phase(s) : [k0, u0], S = this.sup, a = S[k], b = Math.min(R.length, S[k + 1] ?? a + 50), A = at(pt(a), this.pull(k) + R.cant(a) * this.wire, 0), B = at(pt(b), this.pull(k + 1) + R.cant(b) * this.wire, 0); A.lerp(B, u); A.y = R.at(s).y - org.y + h + Math.abs(R.cant(s)) * HALF; return A; }; // over the middle of a train that leans
+    const wire = (s: number, h: number, k0 = -1, u0 = 0) => { const [k, u] = k0 < 0 ? this.phase(s) : [k0, u0], S = this.sup, a = S[k], b = Math.min(R.length, S[k + 1] ?? a + 50), A = at(pt(a), this.pull(k) + R.cant(a) * this.wire, 0), B = at(pt(b), this.pull(k + 1) + R.cant(b) * this.wire, 0); A.lerp(B, u); A.y = R.at(s).y - org.y + h + Math.abs(R.cant(s)) * R.halfGauge; return A; }; // over the middle of a train that leans
     const pio = R.metro ? undefined : R.stations.find(x => x.name === 'Príncipe Pío');
     if (R.metro) { const sw = this.piece(s0, CH, 10); for (let s = s0; s < s1 - .01; s += sw) box(M.steel, pt(s + sw / 2), 0, this.wire + .06, .07, .12, sw + .03); for (let s = s0; s < s1; s += 10) { const p = pt(s + 5); if (!this.inShell(s + 5)) box(M.dark, p, 0, this.wire + .36, .05, .5, .06); } for (const [a, b] of nbs) box(M.steel, { ...a, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, tx: (b.x - a.x), tz: (b.z - a.z) }, 0, this.wire + .06, .07, .12, Math.hypot(b.x - a.x, b.z - a.z)); }
     else {
+      // Share suspension heights across chunk boundaries, including the ramps into tunnels.
+      const enclosed = (k: number) => {
+        if (k < 0 || k >= this.sup.length) return false;
+        const a = this.sup[k], b = Math.min(R.length, this.sup[k+1] ?? a+50);
+        return R.tunnel((a+b)/2) || R.tunnel(a) || R.tunnel(b) || R.covered(a) || R.covered(b);
+      };
       for (let z0 = this.sup.findIndex(x => x >= s0 - .01); z0 >= 0 && this.sup[z0] < s1 - .01; z0++) {
-        const s = this.sup[z0], SP = (this.sup[z0 + 1] ?? s + 50) - s, tun = R.tunnel(s + SP / 2) || R.tunnel(s) || R.covered(s) || R.covered(s + SP), hi = tun ? 5.72 : 6.6, lo = tun ? 5.6 : 5.75, A = pt(s); let prev: THREE.Vector3[] | null = null;
-        const nw = Math.max(8, Math.round(50 / this.piece(s, 50, 6.25) / 2) * 2); for (let i = 0; i <= nw; i++) { const u = i / nw, w = Math.min(R.length, s + SP * u), z = 4 * (u - .5) ** 2, c0 = wire(w, this.wire, z0, u), m0 = wire(w, lo + (hi - lo) * z, z0, u); if (prev) { seg(prev[0], c0); seg(prev[1], m0); } if (i && i < nw && i % (nw >> 3) === 0) seg(c0, m0); prev = [c0, m0]; }
+        const s = this.sup[z0], SP = (this.sup[z0 + 1] ?? s + 50) - s, tun = enclosed(z0), A = pt(s);
+        const hi = tun || enclosed(z0-1) ? 5.72 : 6.6, end = tun || enclosed(z0+1) ? 5.72 : 6.6;
+        const sag = Math.min(hi, end) < 6 ? .12 : .85 * Math.min(1, (SP / 50) ** 2);
+        let prev: THREE.Vector3[] | null = null;
+        const nw = Math.max(4, Math.ceil(SP / 6.5));
+        for (let i = 0; i <= nw; i++) {
+          const u = i / nw, w = Math.min(R.length, s + SP*u), c0 = wire(w, this.wire, z0, u);
+          const m0 = wire(w, hi + (end-hi)*u - sag*4*u*(1-u), z0, u);
+          if (prev) { seg(prev[0], c0); seg(prev[1], m0); }
+          if (i && i < nw && !tun) {
+            seg(c0, m0);
+            if (R.line === 'C-9' && this.q !== 'low') {
+              const grip = c0.clone(); grip.y += .045;
+              seg(grip,c0.clone().lerp(prev![0],.035));
+            }
+          }
+          prev = [c0, m0];
+        }
         if (tun) { if (!this.inShell(s) && (R.tunnel(s) || (R.covered(s) && this.chm(s) > 0 /* not under the motorway */))) box(M.dark, A, 0, 6.1, .08, .9, .08); continue; }
         const near = R.stations.some(x => x.ug && x.plats.some(p => s > p[0] - 10 && s < p[1] + 10)); if (near || this.overMetro(s)) continue;
         const gt = this.gantry(s), hmast = (d: number, f: number) => { const H = 11.9 - f; for (const x of [-.2, .2]) box(M.mast, A, d + x, f + H / 2, .035, H, .4); box(M.mast, A, d, f + H / 2, .4, H, .03); box(M.mast, A, d, 11.92, .56, .06, .52); box(M.mast, A, d, 8.08, .56, .1, .5); if (this.q !== 'low') for (let y = f + 1; y < 11.7; y += 1) box(M.mast, A, d, y, .4, .03, .36); box(M.conc, A, d, f, .8, .24, .8); }; if (gt?.arms) { const T = R.tracksAt(s); // white lattice masts, brown bent arms
@@ -229,8 +254,35 @@ export class Railway {
         { const [a, d0] = pioAt(R.at(s).x, R.at(s).z); if (pio && Math.abs(d0) < 40 && a > -700 && a < 84) { this.pioLine(s, a, d0, A, z0, pio, box); continue; } }
         const lx = R.cant(s) * this.wire, cl = this.cluster(s, 8.2).filter(d => Math.abs(d) < 26), l = clearOf(s, cl[0] - 2.75), r = clearOf(s, cl[cl.length - 1] + 2.75);
         const org = this.origin, wall = (d: number) => { const w = at(A, d, 0); return !!this.terrain?.built(w.x + org.x, w.z + org.z); }, noL = wall(l), noR = wall(r);
-        const mast = (d: number) => { if (d === l ? noL : noR) return; { const w = at(A, d, 0), y = roofMast(w.x + org.x, -(w.z + org.z)); if (y) { box(M.steel, A, d, (y[0] + y[1]) / 2, .16, y[1] - y[0], .16); return; } } box(M.steel, A, d, 3.3, .2, 8.4, .2); box(M.conc, A, d, -.75, .7, .7, .7); };
-        const arm = (d: number, to: number) => { const n = Math.sign(to - d), L = Math.abs(to - d); box(M.steel, A, (d + to) / 2, 6.95, L, .06, .06, -n * .06); box(M.steel, A, (d + to) / 2, 5.95, L, .05, .05, n * .22); box(M.insul, A, d + n * .4, 6.92, .36, .13, .13); box(M.insul, A, d + n * .4, 5.72, .36, .13, .13); };
+        const mast = (d: number) => { if (d === l ? noL : noR) return; { const w = at(A, d, 0), y = roofMast(w.x + org.x, -(w.z + org.z)); if (y) { box(M.steel, A, d, (y[0] + y[1]) / 2, .16, y[1] - y[0], .16); return; } } if (R.line === 'C-9') {
+            // Concrete poles with open rectangular cells as at Cotos.
+            for (const x of [-.122,.122]) box(M.conc,A,d+x,3.54,.071,7.94,.19);
+            for (let j=0;j<=10;j++) box(M.conc,A,d,.26+j*.715,.19,.104,.18);
+            box(M.conc,A,d,.15,.43,1.04,.42);
+            box(M.steel,A,d,5.52,.35,.102,.216);
+            box(M.steel,A,d,7.18,.35,.102,.216);
+          } else if (this.q === 'low') box(M.steel, A, d, 3.3, .2, 8.4, .2);
+          else {
+            for (const x of [-.13,.13]) box(M.steel, A, d+x, 3.3, .055, 8.4, .21);
+            for (let j = 0; j < 11; j++) seg(at(A,d+(j%2 ? .13 : -.13),-.2+j*.69),at(A,d+(j%2 ? -.13 : .13),.49+j*.69));
+            box(M.steel, A, d, 7.47, .32, .06, .22);
+          } box(M.conc, A, d, -.75, .7, .7, .7); };
+        // A triangular cantilever: terminate at the actual staggered contact point.
+        const arm = (d: number, to: number) => {
+          const n = Math.sign(to - d), x = to + (to === lx ? this.pull(z0) : 0);
+          const lift = Math.abs(R.cant(s)) * R.halfGauge, y = this.wire + lift, tip = x - n * .62;
+          const bar = (x0: number, y0: number, x1: number, y1: number, w: number) =>
+            box(M.steel, A, (x0+x1)/2, (y0+y1)/2, Math.hypot(x1-x0,y1-y0), w, w, Math.atan2(y1-y0,x1-x0));
+          bar(d, 7.18, x, hi+lift, .054);
+          bar(d, 5.52, x, hi+lift, .062);
+          bar(tip, y+.22, x, y, .032);
+          bar(tip, y+.22, tip, hi+lift - .62*(hi+lift-5.52)/Math.abs(x-d), .034);
+          for (const base of [7.18,5.52]) {
+            const slope = (hi+lift-base)/(x-d), k = n*.42;
+            box(M.insul, A, d+k, base+k*slope, .38, .11, .11, Math.atan(slope));
+            if (this.q === 'high') for (const u of [-.13,0,.13]) box(M.insul, A, d+k+u, base+(k+u)*slope, .036, .17, .17, Math.atan(slope));
+          }
+        };
         if (cl.length <= 2) { if (cl.length === 1) { const d = noL ? r : noR || Math.abs(l) <= Math.abs(r) ? l : r; mast(d); arm(d, cl[0] + lx); } else { mast(l); mast(r); arm(noL && !noR ? r : l, cl[0] + lx); arm(noR && !noL ? l : r, cl[1] + lx); } }
         else { mast(l); mast(r); for (const h of [7.3, 7.9]) box(M.steel, A, (l + r) / 2, h, r - l, .09, .09); for (let d = l + 1; d < r; d += 1.6) box(M.steel, A, d, 7.6, .05, .72, .05, (Math.round((d - l) / 1.6) % 2 ? 1 : -1) * .7); for (const d of cl) { box(M.steel, A, d + .5, 6.6, .06, 1.4, .06); box(M.steel, A, d + .15, 5.75, .7, .04, .04); box(M.insul, A, d + .5, 6.9, .14, .3, .14); } }
       }
@@ -296,7 +348,7 @@ export class Railway {
   private overMetro(s: number) { const k = this.route.d.id, f = k === 'C10F' ? 1 : k === 'C7R' ? -1 : 0, a = f && f * (s - this.route.stations.find(t => t.name.endsWith('Príncipe Pío'))!.s) - 20.5; return !!f && a > 84 && a < 165; }
   private viaduct(s: number) { const g = this.gantry(s); return !!g && !g.plain; }
   /** Where the overhead line hangs: every 50 m, except beside portals whose places are known. */
-  private supports() { const R = this.route, own: number[] = [], span: [number, number][] = []; for (const st of R.stations) { const g = GANTRY[st.name]; if (!g?.at) continue; const n0 = own.length; const rv = against(st.name, R.d.id), o = rv && g.rev ? g.rev[0] : 0; for (const a of g.at) own.push(st.s + (a - o) * (rv ? -1 : 1)); const q = own.slice(n0); if (q.length) span.push([Math.min(...q) - 22, Math.max(...q) + 22]); } own.sort((x, y) => x - y); const out: number[] = []; for (let s = 0, S = 50; s <= R.length; s += S) { let c = 0; if (!R.metro) for (let x = s; x <= s + 50; x += 10) c = Math.max(c, Math.abs(R.curve(Math.min(R.length, x)))); /* closer together in curves, so that the wire stays over the pantograph */ S = c < 1 / 1100 ? 50 : c < 1 / 620 ? 40 : c < 1 / 330 ? 30 : 20; if (!span.some(q => s >= q[0] && s <= q[1])) out.push(s); } return out.concat(own.filter(s => s > 0 && s < R.length)).sort((x, y) => x - y); }
+  private supports() { const R = this.route, own: number[] = [], span: [number, number][] = []; for (const st of R.stations) { const g = GANTRY[st.name]; if (!g?.at) continue; const n0 = own.length; const rv = against(st.name, R.d.id), o = rv && g.rev ? g.rev[0] : 0; for (const a of g.at) own.push(st.s + (a - o) * (rv ? -1 : 1)); const q = own.slice(n0); if (q.length) span.push([Math.min(...q) - 22, Math.max(...q) + 22]); } own.sort((x, y) => x - y); const out: number[] = []; for (let s = 0, S = 50; s <= R.length; s += S) { let c = 0; if (!R.metro) for (let x = s; x <= s + 50; x += 10) c = Math.max(c, Math.abs(R.curve(Math.min(R.length, x)))); /* closer together in curves, so that the wire stays over the pantograph */ S = c < 1 / 1100 ? 50 : c < 1 / 620 ? 40 : c < 1 / 330 ? 30 : 20; if (R.line === 'C-9') S = Math.min(35,S,Math.sqrt(2.4/Math.max(c,.0001))); if (!span.some(q => s >= q[0] && s <= q[1])) out.push(s); } return out.concat(own.filter(s => s > 0 && s < R.length)).sort((x, y) => x - y); }
   /** Sideways pull of support k on the wire, metres right of the track. */
   private pull(k: number) { const s = this.sup[k]; if (s === undefined) return 0; const c = this.route.curve(s); return Math.abs(c) > 1 / 1400 ? -Math.sign(c) * .2 : (k % 2 ? 1 : -1) * .2; }
   /** Number of the span at s and how far along it, 0..1. */

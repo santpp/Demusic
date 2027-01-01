@@ -8,13 +8,13 @@ from concurrent.futures import ProcessPoolExecutor
 R, J = sys.argv[1].rstrip('/'), sys.argv[2].rstrip('/'); D = R + '/public/data'; Image.MAX_IMAGE_PIXELS = None; Q = int(os.environ.get('Q', 24)) # 16 for the woods of the C-8b: everything has to fit in 256 MB
 def rail():
     s = set()
-    for r in ('C7F', 'C7R', 'C8F', 'C8R', 'C8BF', 'C8BR', 'C8SF', 'C8SR', 'MSF', 'MSR', 'C10F', 'C10R'):
+    for r in ('C9F',) if os.environ.get('C9_ONLY') else ('C7F', 'C7R', 'C8F', 'C8R', 'C8BF', 'C8BR', 'C8SF', 'C8SR', 'MSF', 'MSR', 'C10F', 'C10R'):
         for x, y in line(json.load(open(f'{D}/{r}.json'))):
             for a in (-160, 0, 160):
                 for b in (-160, 0, 160): s.add((int((x + a) // 512), int((y + b) // 512)))
     return s
 def line(d): q = d['xyz']; return [(q[i] / 100, q[i + 1] / 100) for i in range(0, len(q), 24)]
-def webp(im, q): b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=5); return b.getvalue()
+def webp(im, q): b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=3 if os.environ.get('C9_ONLY') else 5); return b.getvalue()
 def trees(a, house, seed):
     """Dark, rough, green spots of 2 to 9 m: [x, y, radius] in tile metres."""
     f = a.astype(np.float32); r, g, b = (nd.uniform_filter(f[..., i], 3) for i in range(3)); l = .3 * r + .59 * g + .11 * b

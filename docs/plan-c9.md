@@ -1,8 +1,29 @@
 # C-9: Cercedilla – Puerto de Navacerrada – Cotos
 
-**Solo proyecto. No hay nada construido ni permiso para empezar.** Escrito el 2026-12-30.
+**Prototipo jugable autorizado.** Recreación de la línea anterior a las obras. El resto del documento recoge el objetivo original.
+
+- La entrada C-9 Preview permite subir o bajar, con parada intermedia en Puerto de Navacerrada. Camorritos se ve de paso. Hay enlace con Cercedilla al terminar la C-8b.
+- El [generador cartográfico](../tools/map/c9/README.md) sigue el eje de vía métrica de OpenStreetMap. Se han añadido 179 cuadrículas con relieve del IGN y ortofotos PNOA. Se utiliza el mismo sistema de terreno que en la C-8b. El perfil ferroviario está suavizado y adaptado en estaciones y túnel. Son aproximados los apartaderos, las velocidades, la rasante y los edificios.
+- Referencias recibidas en conversación: Cercedilla (1 foto), Camorritos (2), Puerto de Navacerrada (3), Cotos (5). Las estaciones se modelan en código y el pinar se distribuye con ayuda de la ortofoto. La carrocería admite también un paquete privado opcional. Se han añadido la quitanieves rotativa, postes de hormigón calados y el modo Snow de la C-9. Este modo simula copos y aclara el terreno. No calcula acumulación. Faltan medidas de la cabina, curvas de tracción contrastadas y otros apeaderos. Se conserva el audio del simulador.
+- Para reproducir la prueba, abrir `?line=C9&train=s442&res=1080&q=medium&fps=1`, añadir `&rev=1` para la bajada o `&start=1` para el Puerto. Con Vite en el puerto 5173 y Playwright, `node dev/check-c9.mjs` prueba la geometría en puntos de control y la conducción automática en ambos sentidos. No mide la fluidez en una tableta.
 
 El usuario la quiere «lo más realista posible», con ortofoto y con todos los mecanismos que ya tiene el juego. Es la línea más pintoresca: vía estrecha, curvas cerradas entre pinos y subida de unos 700 m.
+
+## 442 opcional para uso local
+
+El ZIP «UT 442 Cercanias» contiene un repintado de KakashiAngel sobre material suizo de Sjoerd Lafeber y colaboradores. Consultar LEEME.txt y Equipment Table.pdf del original. Conservar los archivos fuera de Git. Vite copia todo public/ al compilar, así que retirar el GLB antes de distribuir el juego.
+
+Con Python 3, NumPy y Pillow instalados, desde la raíz del proyecto:
+
+```sh
+python3 tools/convert442.py "/ruta/UT 442 Cercanias.zip" /tmp/UT442.glb --interior
+mkdir -p public/private
+cp /tmp/UT442.glb public/private/UT442.glb
+```
+
+La C-9 carga el GLB local al iniciar el viaje. Si falta o no es compatible, utiliza el modelo generado. Para probar ambas variantes sin copiar el archivo a public/, arrancar Vite y ejecutar `node dev/check-442.mjs /tmp/UT442.glb` con Playwright, como en la prueba de la línea.
+
+El conversor admite las formas binarias M y C de la composición 442-001 y sus texturas ACE. Con `--interior` añade los dos salones FreightAnim, recorta los testeros suizos y abre dos accesos laterales adicionales por lado y coche. Omite los paneles de destino suizos porque falta destinations2.ace en el remolque. Conserva los bogies y puertas como grupos independientes, agrupa la geometría estática por material y limita las texturas a 1024 px. El GLB no incluye sonido, controles ni las animaciones MSTS. El simulador adapta la escala al gálibo y a los 18,3 m por coche, gira los bogies y desplaza las puertas centrales. Las puertas de los extremos del modelo ampliado se desplazan a partir de las hojas centrales. Las posiciones y detalles del frontal son aproximados. El pupitre de cab442.ts se basa en la vista 442frontal del paquete. Los indicadores de intensidad y tensión son estimaciones, con alimentación nominal de 1500 V en la C-9. La prueba dev/check-analogue.mjs comprueba las zonas táctiles de las tres cabinas a 1080p.
 
 ## La línea real
 

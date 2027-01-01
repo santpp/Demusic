@@ -1,6 +1,6 @@
 # Fotos que faltan
 
-## Prioridad 1: línea de Segovia (nada construido todavía)
+## Prioridad 1: línea de Segovia (trazado construido, estaciones genéricas)
 
 1. Tablada
 2. Gudillos
@@ -26,9 +26,9 @@
 | Collado Mediano | Entrada y salida de la estación, vistas desde el tren |
 | Sevilla (Metro L2) | Andén |
 
-## Para más adelante: C-9 (solo proyecto)
+## C-9 (versión de prueba)
 
-Lista en [plan-c9.md](plan-c9.md): Puerto de Navacerrada, Cotos, Camorritos, el tren 442 y un vídeo desde la ventanilla anterior a la obra.
+Recibidas 11 fotos de Puerto de Navacerrada, Cotos, Cercedilla y Camorritos. Faltan el interior y la cabina de la 442, los demás apeaderos y un vídeo con sonido desde la ventanilla anterior a las obras. Véase [plan-c9.md](plan-c9.md).
 
 ## Qué fotografiar en cada una
 

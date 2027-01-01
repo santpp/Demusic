@@ -16,6 +16,7 @@ export const recordings = {
 /** Character of each drive. Harmonics are orders of motor speed at `ref` km/h. */
 const VOICE = {
   civia465: { steps: [[0, 420], [9, 420], [9.1, 300], [22, 640], [22.1, 330], [42, 640], [42.1, 260], [120, 720]], carrier: .5, gear: 13.2, gearGain: .16, horn: [370, 466], beep: 1960, joint: .25, hum: 100 },
+  s442: { steps: [[0, 110], [15, 225], [50, 520]], carrier: .12, gear: 22, gearGain: .38, horn: [330, 414], beep: 1100, joint: .64, hum: 150 },
   s446: { steps: [[0, 300], [100, 300]], carrier: .34, gear: 17.5, gearGain: .34, horn: [311, 370], beep: 1240, joint: .5, hum: 300 },
   m6000: { steps: [[0, 700], [12, 700], [12.1, 420], [30, 860], [30.1, 440], [110, 1080]], carrier: .4, gear: 18, gearGain: .22, horn: [392, 494], beep: 2100, joint: .35, hum: 150 },
   m3400: { steps: [[0, 760], [14, 760], [14.1, 380], [34, 900], [34.1, 420], [80, 980]], carrier: .4, gear: 21, gearGain: .22, horn: [440, 554], beep: 2350, joint: .35, hum: 150 },

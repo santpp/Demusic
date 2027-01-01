@@ -4,7 +4,7 @@ Simulador de tren (Cercanías Madrid y Metro L2) para uso personal. Three.js + T
 
 Antes de modelar, texturizar, tocar sonido o interfaz, lee **[docs/DISENO.md](docs/DISENO.md)**: es el estándar. Fotos que faltan: [docs/FOTOS-PENDIENTES.md](docs/FOTOS-PENDIENTES.md).
 
-Proyectos sin construir: [C-9 a Cotos](docs/plan-c9.md), [Media Distancia](docs/plan-media-distancia.md), [ciudad como en Flight Simulator](docs/plan-ciudad.md).
+Planes y estado de las ampliaciones: [C-9 a Cotos](docs/plan-c9.md), [Media Distancia](docs/plan-media-distancia.md), [ciudad como en Flight Simulator](docs/plan-ciudad.md).
 
 ## Reglas de trabajo
 

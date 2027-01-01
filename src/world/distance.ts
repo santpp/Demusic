@@ -21,8 +21,23 @@ export class Distance {
   /** One material per photographed square; they share a program. */
   private make(photo: THREE.Texture | null) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
-      s.uniforms.uGlow = this.glow; if (photo) s.uniforms.uPhoto = { value: photo }; s.vertexShader = `attribute float lit; varying float vLit; varying vec2 vP;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit; vP = vec2(position.x, -position.z) / 2048.;');
-      s.fragmentShader = `uniform float uGlow; varying float vLit; varying vec2 vP;${photo ? `uniform sampler2D uPhoto;${SPRING}` : ''}\n${s.fragmentShader}`.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .72, .4) * step(.9, vLit) * uGlow * .16;'); if (photo) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if (vLit > .1 && vLit < .4) diffuseColor.rgb = spring(texture2D(uPhoto, vP).rgb, .5) * vec3(.617, .578, .491); else {\n#include <color_fragment>\n}');
+      s.uniforms.uGlow = this.glow; if (photo) s.uniforms.uPhoto = { value: photo };
+      // Wall coordinates in metres stay fixed when the floating origin moves.
+      const vary = 'varying float vLit; varying vec2 vP; varying vec2 vBay;\n';
+      s.vertexShader = 'attribute float lit; ' + vary + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLit = lit; vP = vec2(position.x, -position.z) / 2048.;
+        vBay = vec2(dot(position.xz, vec2(normal.z,-normal.x)),position.y) / 3.2;`);
+      s.fragmentShader = `uniform float uGlow; ${vary}${photo ? `uniform sampler2D uPhoto;${SPRING}` : ''}\n${s.fragmentShader}`.replace('#include <emissivemap_fragment>', `
+        vec2 footprint = fwidth(vBay);
+        if (vLit > .9) {
+          float fade = 1. - smoothstep(.26, .95, max(footprint.x, footprint.y));
+          vec2 pane = abs(fract(vBay) - .5);
+          vec2 win = 1. - smoothstep(vec2(.23,.27) - footprint*.5, vec2(.23,.27) + footprint*.5 + .001, pane);
+          float glass = win.x * win.y;
+          float seed = fract(dot(floor(vBay), vec2(.38197, .71351)) + vP.x * 17.);
+          diffuseColor.rgb *= 1. - .48 * mix(.25, glass, fade);
+          totalEmissiveRadiance += vec3(1.,.69,.34) * uGlow * mix(.012, .22 * glass * step(.78, seed), fade);
+        }`); if (photo) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if (vLit > .1 && vLit < .4) diffuseColor.rgb = spring(texture2D(uPhoto, vP).rgb, .5) * vec3(.617, .578, .491); else {\n#include <color_fragment>\n}');
     }; m.customProgramCacheKey = () => (photo ? 'far+' : 'far'); return m;
   }
   private get(x: number, y: number): Promise<{ b: Baked | null; map: THREE.Texture | null }> {

@@ -8,26 +8,24 @@ import { lesson } from './ui/lesson';
 import { report } from './ui/report';
 import { calm, during, hold as holding, over, tap } from './ui/touch';
 
-type LineKey = 'C10' | 'C7' | 'C8' | 'C8S' | 'C8B' | 'MS' | 'L2';
+type LineKey = 'C9' | 'C10' | 'C7' | 'C8' | 'C8S' | 'C8B' | 'MS' | 'L2';
 const LINES: Record<LineKey, { badge: string; color: string; ends: [string, string]; km: string; trains: TrainId[] }> = {
   C10: { badge: 'C-10', color: '#bccf00;--on:#1a1d00', ends: ['Villalba', 'Chamartín'], km: '53 km, 18 stations', trains: ['civia465', 's446'] },
   C7: { badge: 'C-7', color: '#e5202a;--on:#fff', ends: ['Alcalá de Henares', 'Príncipe Pío'], km: '80 km, 24 stations', trains: ['civia465', 's446'] },
   C8: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'El Escorial'], km: '50 km, 12 stations', trains: ['civia465', 's446'] },
   C8S: { badge: 'C-8a', color: '#868584;--on:#fff', ends: ['Chamartín', 'Santa María'], km: '72 km, 15 stations', trains: ['civia465', 's446'] },
   C8B: { badge: 'C-8b', color: '#868584;--on:#fff', ends: ['Chamartín', 'Cercedilla'], km: '58 km, 14 stations', trains: ['civia465', 's446'] },
-  MS: { badge: 'R', color: '#5b5f66;--on:#fff', ends: ['Chamartín', 'Segovia'], km: '101 km, 23 stations', trains: ['s446', 'civia465'] },
+  C9: { badge: 'C-9', color: '#f39926', ends: ['Cercedilla', 'Cotos'], km: '18.2 km, 3 stations · Preview', trains: ['s442'] },
+  MS: { badge: 'R', color: '#5b5f66;--on:#fff', ends: ['Chamartín', 'Segovia'], km: '101 km, 23 stations · Preview', trains: ['s446', 'civia465'] },
   L2: { badge: 'L2', color: '#d8232a;--on:#fff', ends: ['Las Rosas', 'Cuatro Caminos'], km: '13 km, 20 stations', trains: ['m3400', 'm6000'] },
 };
 /** Lines that go on where this one ends: the same train carries on, as the Regional does at Cercedilla. */
 const ONWARD: Partial<Record<RouteId, RouteId>> = { C8BF: 'MSF', C8F: 'C8SF' };
 /** Lines not offered yet: Segovia waits for its real stations. Still reachable by ?line=MS, for tests. */
-const SOON: LineKey[] = ['MS'], open = (id: RouteId) => !SOON.includes(id.slice(0, -1) as LineKey);
-/** The journeys that can begin where one ends: the way back first, then the lines one can change to. */
-const NEXT: Record<string, RouteId[]> = {
-  'Villalba de Guadarrama': ['C10F', 'C8F', 'C8SF', 'C8BF', 'MSF', 'C8R', 'C8BR'], 'Madrid-Chamartín-Clara Campoamor': ['C10R', 'C8F', 'C8SF', 'C8BF', 'MSF', 'C7F', 'C7R'], 'Alcalá de Henares': ['C7F'], 'Madrid-Príncipe Pío': ['C7R', 'C10F', 'C10R'],
-  'El Escorial': ['C8R', 'C8SF'], Cercedilla: ['C8BR', 'MSF'], Segovia: ['MSR'], 'Santa María de la Alameda-Peguerinos': ['C8SR'], 'Las Rosas': ['L2F'], 'Cuatro Caminos': ['L2R'],
-};
-const TRAIN: Record<TrainId, string> = { civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400', m6000: 'Serie 6000' };
+const SOON: LineKey[] = import.meta.env.VITE_SEGOVIA_PREVIEW === '1' ? [] : ['MS'], open = (id: RouteId) => !SOON.includes(id.slice(0, -1) as LineKey);
+// Match the original station names. Display names can be abbreviated.
+declare const __DEPARTURES__: Record<string, RouteId[]>;
+const TRAIN: Record<TrainId, string> = { s442: 'Serie 442', civia465: 'Civia 465', s446: 'Serie 446', m3400: 'Serie 3400', m6000: 'Serie 6000' };
 /** Trains that exist only as a private pack are offered once it is found. */
 let has6000 = false; const offered = (l: LineKey) => LINES[l].trains.filter(t => t !== 'm6000' || has6000);
 const ui = document.querySelector<HTMLDivElement>('#ui')!, view = () => document.querySelector<HTMLCanvasElement>('#view')!;
@@ -37,7 +35,7 @@ function modest() {
   if (!matchMedia('(pointer:coarse)').matches) return false; let n = ''; try { const g = document.createElement('canvas').getContext('webgl2')!, e = g.getExtension('WEBGL_debug_renderer_info'); n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* unknown */ }
   return !(/Adreno \(TM\) (7[3-9]\d|8[2-9]\d)|Apple|Mali-G7[12]\d|Immortalis/.test(n) && devicePixelRatio >= 2);
 }
-const S = { line: 'C10' as LineKey, rev: false, start: 0, train: 'civia465' as TrainId, hour: 9, double: false, weekend: false, trouble: false, auto: false, cold: false, learn: false, rain: false, textures: undefined as unknown as Quality, res: 'auto' as 'auto' | '720' | '1080', fps: false, quality: (modest() ? 'medium' : 'high') as Quality, ...saved };
+const S = { line: 'C10' as LineKey, rev: false, start: 0, train: 'civia465' as TrainId, hour: 9, double: false, weekend: false, trouble: false, auto: false, cold: false, learn: false, snow: false, rain: false, textures: undefined as unknown as Quality, res: 'auto' as 'auto' | '720' | '1080', fps: false, quality: (modest() ? 'medium' : 'high') as Quality, ...saved };
 if (!(S.line in LINES) || SOON.includes(S.line)) S.line = 'C10'; if (!(saved as { tuned?: number }).tuned && !new URLSearchParams(location.search).has('line') && modest()) Object.assign(S, { quality: 'medium', textures: 'medium', res: 'auto' }); /* once: earlier versions put some tablets on High */ (S as { tuned?: number }).tuned = 1; S.textures ??= S.quality;
 const remember = () => { try { localStorage.setItem('setup', JSON.stringify(S)); } catch { /* private mode */ } };
 const cache = new Map<string, Promise<Route>>(), routeId = () => (S.line + (S.rev ? 'R' : 'F')) as RouteId, getRoute = (id: string) => { let r = cache.get(id); if (!r) { r = Route.load(id); r.catch(() => cache.delete(id)); cache.set(id, r); } return r; };
@@ -53,7 +51,7 @@ async function menu() {
   ui.replaceChildren(h('main', { class: 'menu', style: `--c:${L.color}` },
     h('nav', { class: 'lines', 'aria-label': 'Line' }, h('h1', {}, 'Cabina Madrid'), ...(Object.keys(LINES) as LineKey[]).filter(k => !SOON.includes(k)).map(k => h('button', { class: 'ln', 'aria-pressed': k === S.line, onclick: () => { if (S.line !== k) { S.line = k; S.start = 0; scroll = 0; } void menu(); } }, h('span', { class: 'badge', style: `--c:${LINES[k].color}` }, LINES[k].badge), h('span', {}, LINES[k].ends.join(' – '), h('small', {}, LINES[k].km)))), h('button', { class: 'btn', style: 'margin-top:auto', onclick: sounds }, 'Sounds and credits'), h('small', { class: 'muted' }, '© OpenStreetMap contributors')),
     h('section', { class: 'trip' }, h('div', { class: 'row head' }, h('h2', {}, `To ${ends[1]}`), h('button', { class: 'btn', onclick: () => { S.rev = !S.rev; S.start = 0; void menu(); } }, 'Reverse direction'), h('button', { class: 'btn go', onclick: () => start() }, 'Start')), strip,
-      h('div', { class: 'opts' }, ...(trains.length > 1 ? [seg('Train', trains.map(t => [t, TRAIN[t]]), S.train, v => (S.train = v))] : []), ...(S.line === 'C10' ? [seg('Day', [[false, 'Weekday (double)'], [true, 'Weekend']], S.weekend, v => (S.weekend = v))] : []), ...(!/^C[78]/.test(S.line) ? [] : [seg('Length', [[false, 'Single'], [true, 'Double']], S.double, v => (S.double = v))]), ...(S.line === 'L2' ? [] : [seg('Time', [[8, 'Dawn'], [13, 'Day'], [19.75, 'Dusk'], [22.5, 'Night']], S.hour, v => (S.hour = v))]), ...(S.line === 'L2' ? [] : [seg('Weather', [[false, 'Dry'], [true, 'Rain']], S.rain, v => (S.rain = v))]), seg('Incidents', [[false, 'Off'], [true, 'On']], S.trouble, v => (S.trouble = v)), seg('Driving', [[0, 'Ready'], [1, 'Cold start'], [3, 'Tutorial'], [2, 'Autopilot']], S.auto ? 2 : S.learn ? 3 : S.cold ? 1 : 0, v => { S.auto = v === 2; S.learn = v === 3; S.cold = v === 1; }), seg('Graphics', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, v => (S.quality = v)), seg('Textures', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.textures, v => (S.textures = v)), seg('Resolution', [['auto', 'Automatic (700p or more)'], ['720', '720p'], ['1080', '1080p']], S.res, v => (S.res = v)), seg('Frame rate', [[false, 'Hidden'], [true, 'Shown']], S.fps, v => (S.fps = v))), ...(S.train === 'm6000' ? [h('small', { class: 'muted' }, 'Serie 6000 · line 9 train, shortened to three cars for line 2.')] : []))), h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
+      h('div', { class: 'opts' }, ...(trains.length > 1 ? [seg('Train', trains.map(t => [t, TRAIN[t]]), S.train, v => (S.train = v))] : []), ...(S.line === 'C10' ? [seg('Day', [[false, 'Weekday (double)'], [true, 'Weekend']], S.weekend, v => (S.weekend = v))] : []), ...(!/^C[78]/.test(S.line) ? [] : [seg('Length', [[false, 'Single'], [true, 'Double']], S.double, v => (S.double = v))]), ...(S.line === 'L2' ? [] : [seg('Time', [[8, 'Dawn'], [13, 'Day'], [19.75, 'Dusk'], [22.5, 'Night']], S.hour, v => (S.hour = v))]), ...(S.line === 'L2' ? [] : [seg<string>('Weather', S.line === 'C9' ? [['dry','Dry'],['rain','Rain'],['snow','Snow']] : [['dry','Dry'],['rain','Rain']], S.line === 'C9' && S.snow ? 'snow' : S.rain ? 'rain' : 'dry', v => { S.rain = v === 'rain'; S.snow = v === 'snow'; })]), seg('Incidents', [[false, 'Off'], [true, 'On']], S.trouble, v => (S.trouble = v)), seg('Driving', [[0, 'Ready'], [1, 'Cold start'], [3, 'Tutorial'], [2, 'Autopilot']], S.auto ? 2 : S.learn ? 3 : S.cold ? 1 : 0, v => { S.auto = v === 2; S.learn = v === 3; S.cold = v === 1; }), seg('Graphics', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.quality, v => (S.quality = v)), seg('Textures', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.textures, v => (S.textures = v)), seg('Resolution', [['auto', 'Automatic (700p or more)'], ['720', '720p'], ['1080', '1080p']], S.res, v => (S.res = v)), seg('Frame rate', [[false, 'Hidden'], [true, 'Shown']], S.fps, v => (S.fps = v))), ...(S.train === 'm6000' ? [h('small', { class: 'muted' }, 'Serie 6000 · line 9 train, shortened to three cars for line 2.')] : []))), h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
   ui.querySelector('.strip')!.scrollLeft = scroll; if (![8, 13, 19.75, 22.5].includes(S.hour)) { S.hour = 13; void menu(); }
 }
 
@@ -81,7 +79,7 @@ async function start(test = false) {
   remember(); calm(); unlockAudio(); addEventListener('pointerdown', () => unlockAudio(), during());
   const L = LINES[S.line as LineKey], bar = h('i'), txt = h('p', { role: 'status' }, 'Loading'); ui.replaceChildren(h('div', { class: 'load', style: `--c:${L.color}` }, txt, h('div', {}, bar)));
   if (!test && !navigator.userAgent.includes('CabinaApp') && matchMedia('(pointer:coarse)').matches) { try { await document.documentElement.requestFullscreen?.(); await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape'); } catch { /* not supported, e.g. iPhone */ } }
-  const setup: Setup = { route: routeId(), train: S.train, start: S.start, clock: S.hour * 3600, auto: S.auto, cold: S.cold || S.learn, rain: S.rain, quality: S.quality, textures: S.textures, res: S.res, double: S.line === 'C10' ? !S.weekend : S.line !== 'MS' && S.double, weekend: S.line === 'C10' && S.weekend, trouble: S.trouble && !S.learn ? Date.now() % 1e9 : undefined }; const g = new Game(view(), S.quality, S.res); (window as unknown as { game: Game }).game = g;
+  const setup: Setup = { route: routeId(), train: S.train, start: S.start, clock: S.hour * 3600, auto: S.auto, cold: S.cold || S.learn, rain: S.rain, snow: S.line === 'C9' && S.snow, quality: S.quality, textures: S.textures, res: S.res, double: S.line === 'C10' ? !S.weekend : S.line !== 'MS' && S.line !== 'C9' && S.double, weekend: S.line === 'C10' && S.weekend, trouble: S.trouble && !S.learn ? Date.now() % 1e9 : undefined }; const g = new Game(view(), S.quality, S.res); (window as unknown as { game: Game }).game = g;
   try { await g.load(setup, (p, t) => { bar.style.transform = `scaleX(${p})`; txt.textContent = t; }); } catch (e) { console.error(e); try { g.dispose(); } catch { /* partly built */ } ui.replaceChildren(h('div', { class: 'load' }, h('p', {}, "Couldn't start this journey. Check your connection or try lower graphics."), h('button', { class: 'btn', style: 'align-self:flex-start', onclick: () => location.reload() }, 'Back to menu'))); return; }
   let lock: { release(): Promise<void> } | undefined; const wake = async () => { try { lock = await (navigator as unknown as { wakeLock?: { request(t: string): Promise<typeof lock> } }).wakeLock?.request('screen'); } catch { /* optional */ } }; void wake(); hud(g, L); if (S.fps) { const e = h('div', { class: 'fps' }), i = setInterval(() => { if (!e.isConnected) return clearInterval(i); e.textContent = g.rate; }, 500); ui.append(e); } g.run();
   document.addEventListener('visibilitychange', () => { if (document.hidden) g.paused = true; else void wake(); void lock; }, during());
@@ -89,9 +87,12 @@ async function start(test = false) {
 
 /** Leave this train and start another journey at the same station, a few minutes later. */
 async function onward(g: Game, id: RouteId, from: string) {
+  const next = await getRoute(id);
+  const startIndex = next.d.stations.findIndex(x => x.name === from);
+  if (startIndex < 0 || startIndex >= next.stations.length - 1) throw Error('Station unavailable');
   const time = g.sim.time; ui.replaceChildren(h('div', { class: 'load' }, h('p', { role: 'status' }, ONWARD[g.route.d.id as RouteId] === id ? `Continuing to ${LINES[id.slice(0, -1) as LineKey].ends[1]}` : 'Changing trains'))); over(); g.dispose(); const old = view(), fresh = old.cloneNode() as HTMLCanvasElement; g.renderer.forceContextLoss(); old.replaceWith(fresh); // a new canvas gives back all the graphics memory
   S.line = id.slice(0, -1) as LineKey; S.rev = id.endsWith('R'); S.cold = S.learn = false; S.hour = (time / 3600 + .1) % 24; if (!offered(S.line).includes(S.train)) S.train = offered(S.line)[0];
-  try { S.start = Math.max(0, (await getRoute(id)).stations.findIndex(x => x.name === from)); } catch { location.reload(); return; } await start();
+  S.start = startIndex; await start();
 }
 function hud(g: Game, L: (typeof LINES)[LineKey]) {
   const name = h('strong'), sub = h('small'), clk = h('div', { class: 'clk' }), spd = h('b'), lim = h('span', { class: 'lim' }), sd = h('small', { class: 'sd' }), gs = h('b'), sig = h('span', { class: 'sig', role: 'img' }), sp = h('div', { class: 'spd' }, sig, sd, h('span', {}, spd, ' ', h('small', {}, 'km/h')), lim, h('span', { class: 'gs' }, h('small', {}, 'Guide'), gs)), msg = h('div', { class: 'msg', role: 'status' });
@@ -110,6 +111,10 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
   const group = (t: string, ...c: HTMLElement[]) => h('section', {}, h('h3', {}, t), h('div', {}, ...c)), dir = (t: string, w: 1 | 0 | -1, a = '') => { const e = tile(t, () => { const no = Y.setWay(w); if (no) say(no); }, () => [Y.reverser === w ? 'Selected' : '', Y.reverser === w]); if (a) e.dataset.act = a; return e; }, door = (i: 0 | 1) => (): [string, boolean] => [g.sim.doors[i] === 0 ? 'Closed' : g.sim.doors[i] === 1 ? 'Open' : 'Moving', g.sim.doors[i] > 0];
   const three = (v: number, a: string[]): [string, boolean] => [a[v], v > 0];
   const panel = h('div', { class: 'panel', id: 'panel', hidden: true },
+    ...(g.cabPanel && !S.learn ? [group('Cab view', tile('Civia', () => {
+      g.cabPanel!.enabled = !g.cabPanel!.enabled;
+      g.setView(0);
+    }, () => [g.cabPanel!.enabled ? 'Open Rails' : '3D', g.cabPanel!.enabled]))] : []),
     group('Power', tile('Battery', act('battery'), () => [onOff(Y.battery), Y.battery]), tile('Pantograph', act('panto'), () => [Y.pantoUp > .98 ? 'Raised' : Y.pantoUp < .02 ? 'Lowered' : 'Moving', Y.panto]), tile('Main breaker', act('breaker'), () => [Y.breaker ? 'Closed' : 'Open', Y.breaker]), tile('Compressor', act('compressor'), () => [`${Y.mainRes.toFixed(1)} bar${Y.compressorRunning ? ', filling' : ''}`, Y.compressor, Y.mainRes < 5])),
     group('Direction', dir('Forward', 1, 'reverser'), dir('Neutral', 0), dir('Reverse', -1), tile('Parking brake', act('parking'), () => [Y.parking ? 'Applied' : 'Released', Y.parking])),
     group('Driving', tile('Hold speed', act('cruise'), () => [Y.cruise === null ? 'Off' : `${Y.cruise} km/h`, Y.cruise !== null]), tile('Electric brake', act('dynamic'), () => [onOff(Y.dynamic), Y.dynamic]), tile('Sand', () => (Y.sand = true), () => [Y.slipping ? 'Wheels slipping' : 'Hold to use', Y.sand, Y.slipping], () => (Y.sand = false)), tile('Emergency brake', act('emergency'), () => [g.sim.emergency || Y.tripped ? 'Applied' : 'Ready', false, g.sim.emergency || Y.tripped])),
@@ -122,19 +127,79 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
   const cam = () => { veil.classList.remove('go'); void veil.offsetWidth; veil.classList.add('go'); g.setView(g.viewing + 1); say(`${VIEWS[g.viewing][0]} view`, 1.4); };
   const pause = () => { g.paused = true; letGo(); haptics.stop(); const d = h('dialog', { 'aria-label': 'Paused' }) as HTMLDialogElement, b = (t: string, f: () => void) => h('button', { class: 'btn', onclick: () => { f(); d.close(); } }, t); d.append(h('h2', {}, 'Paused'), h('div', { class: 'row', style: 'flex-wrap:wrap' }, b('Resume', () => {}), b(g.sim.auto ? 'Drive yourself' : 'Use autopilot', () => { g.sim.auto = !g.sim.auto; letGo(); root.classList.toggle('auto', g.sim.auto); }), b(g.audio?.muted ? 'Turn sound on' : 'Turn sound off', () => { if (g.audio) g.audio.muted = !g.audio.muted; }), b(root.classList.contains('clean') ? 'Show controls' : 'Hide controls', () => root.classList.toggle('clean')), b(feel.motion ? 'Turn cab movement off' : 'Turn cab movement on', () => { feel.motion = !feel.motion; saveFeel(); }), b(feel.haptics ? 'Turn phone vibration off' : 'Turn phone vibration on', () => { feel.haptics = !feel.haptics; if (!feel.haptics) haptics.stop(); saveFeel(); }), b('Emergency brake', () => g.sim.setEmergency()), h('button', { class: 'btn', onclick: () => { d.onclose = () => d.remove(); d.close(); summary(); } }, 'End journey')), h('p', { class: 'muted' }, 'Drag to look around and pinch to zoom. In the cab, tap switches on the desk, or open the train controls at the top. Keyboard: T opens the train controls, hold W to accelerate and S to brake, D doors, H horn, C view, P pause.')); d.onclose = () => { d.remove(); g.paused = false; }; document.body.append(d); d.showModal(); };
   /** The journey in figures, and each stop of it. */
+  let watching = false, endTimer = 0;
+  const outside = VIEWS.findIndex(v => v[1] === 1);
+  const watch = () => {
+    watching = true;
+    root.classList.remove('clean', 'open');
+    root.classList.add('watching');
+    panel.hidden = true;
+    g.setView(outside);
+    g.paused = false;
+  };
   const summary = () => {
-    g.paused = true; letGo(); haptics.stop(); const r = report(g.sim), n = (v: string, t: string) => h('div', {}, h('b', {}, v), h('small', {}, t)), d = h('dialog', { class: 'sum', 'aria-label': 'Journey summary' }) as HTMLDialogElement, end = g.route.stations[g.route.stations.length - 1].name, back = (g.route.d.id.slice(0, -1) + (g.route.d.id.endsWith('R') ? 'F' : 'R')) as RouteId, go = ONWARD[g.route.d.id as RouteId], rank = (k: RouteId) => (k === go ? 2 : k === back ? 1 : 0), on = r.done ? (NEXT[end] ?? []).filter(open).sort((a, b) => rank(b) - rank(a)) : [];
+    clearTimeout(endTimer);
+    g.paused = true; letGo(); haptics.stop(); const r = report(g.sim), n = (v: string, t: string) => h('div', {}, h('b', {}, v), h('small', {}, t)), d = h('dialog', { class: 'sum', 'aria-label': 'Journey summary' }) as HTMLDialogElement, end = g.route.stations[g.route.stations.length - 1].name;
+    const station = g.route.d.stations[g.route.stations.length - 1].name;
+    const id = g.route.d.id as RouteId, back = (id.slice(0, -1) + (id.endsWith('R') ? 'F' : 'R')) as RouteId;
+    const rank = (k: RouteId) => k === back ? 0 : k === ONWARD[id] ? 1 : 2;
+    const on = r.done ? (__DEPARTURES__[station] ?? []).filter(k => k === back || open(k)).sort((a,b) => rank(a) - rank(b)) : [];
+    const error = h('p', { role: 'alert', hidden: true });
+    let changing = false;
+    const choose = async (target: RouteId) => {
+      if (changing) return;
+      changing = true;
+      d.querySelectorAll('button').forEach(b => b.disabled = true);
+      try {
+        await onward(g, target, station);
+        d.onclose = null;
+        d.remove();
+      } catch {
+        changing = false;
+        d.querySelectorAll('button').forEach(b => b.disabled = false);
+        error.hidden = false;
+        error.textContent = 'Could not load this route. Try another departure.';
+      }
+    };
     d.append(h('h2', {}, r.done ? 'End of the line' : 'Journey summary'), h('div', { class: 'figs' }, n(String(r.score), 'score'), ...(r.punctual === null ? [] : [n(`${r.punctual}%`, 'on time, within 3 min')]), n(`${r.perfect} of ${r.stops}`, 'perfect stops'), ...(r.mean === null ? [] : [n(`${r.mean.toFixed(1)} m`, 'from the mark on average')]), n(`${r.km.toFixed(1)} km`, `in ${r.min} min`), n(String(r.carried), r.left ? `boarded, ${r.left} left behind` : 'passengers boarded'), ...(r.solved ? [n(String(r.solved), r.solved === 1 ? 'incident solved' : 'incidents solved')] : [])),
       r.rows.length ? h('div', { class: 'tab', tabindex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, ...['Station', 'Due', 'Arrived', 'Punctuality', 'Stop'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, ...r.rows.map(x => h('tr', {}, h('td', {}, x.name), h('td', {}, x.due), h('td', {}, x.at || '–'), h('td', { class: x.late > 2 || x.state === 'Passed' ? 'bad' : '' }, x.state), h('td', { class: x.error !== null && Math.abs(x.error) < 1 ? 'good' : '' }, x.error === null ? '–' : `${Math.abs(x.error).toFixed(1)} m ${x.error >= 0 ? 'short' : 'long'}`)))))) : h('p', { class: 'muted' }, 'No stations reached yet.'),
-      ...(on.length ? [h('h3', {}, `Next journey from ${end}`), h('div', { class: 'onward' }, ...on.map((id, i) => { const l = LINES[id.slice(0, -1) as LineKey], to = l.ends[id.endsWith('R') ? 0 : 1]; return h('button', { class: `btn${i ? '' : ' go'}`, autofocus: !i, onclick: () => { d.onclose = null; d.close(); d.remove(); void onward(g, id, end); } }, h('span', { class: 'badge', style: `--c:${l.color}` }, l.badge), id === go ? `Continue to ${to}` : id === back ? `Drive back to ${to}` : `To ${to}`); }))] : []),
-      h('div', { class: 'row' }, ...(r.done ? [] : [h('button', { class: 'btn', autofocus: true, onclick: () => d.close() }, 'Keep driving')]), h('button', { class: `btn${on.length ? '' : ' go'}`, autofocus: r.done && !on.length, onclick: () => location.reload() }, 'Back to menu')));
-    d.onclose = () => { d.remove(); g.paused = false; }; document.body.append(d); d.showModal();
+      ...(r.done ? [
+        h('button', { class: 'btn go outside', autofocus: true, onclick: () => d.close() }, 'Continue · Outside view'),
+        h('h3', {}, `Next journey from ${end}`),
+        h('div', { class: 'onward' }, ...on.map(target => {
+          const line = LINES[target.slice(0, -1) as LineKey], to = line.ends[target.endsWith('R') ? 0 : 1];
+          return h('button', { class: 'btn', 'data-route': target, onclick: () => void choose(target) },
+            h('span', { class: 'badge', style: `--c:${line.color}` }, line.badge),
+            target === back ? `Drive back to ${to}` : `To ${to}`);
+        })), error,
+      ] : []),
+      h('div', { class: 'row' }, ...(r.done ? [] : [h('button', { class: 'btn', autofocus: true, onclick: () => d.close() }, 'Keep driving')]), h('button', { class: 'btn', onclick: () => location.reload() }, 'Back to menu')));
+    d.oncancel = e => { if (changing) e.preventDefault(); };
+    d.onclose = () => { d.remove(); if (r.done) watch(); else g.paused = false; };
+    document.body.append(d);
+    d.showModal();
   };
   const ct = h('span', { role: 'status' }), cn = h('small'), skip = h('button', { class: 'btn' }, 'Skip'), card = h('div', { class: 'card', hidden: true }, h('div', {}, cn, ct), skip), ring = h('div', { class: 'ring', hidden: true, 'aria-hidden': 'true' });
   const ib = h('span'), is = h('b'), info = h('div', { class: 'asfa', hidden: true, role: 'status' }, ib, is);
-  const root = h('div', { class: 'hud' + (g.sim.auto ? ' auto' : ''), style: `--c:${L.color}` }, h('div', { class: 'next' }, h('span', { class: 'badge' }, L.badge), h('div', { style: 'min-width:0' }, name, sub)), info, h('div', { class: 'top' }, clk, ctl, btn({ class: 'ic', 'aria-label': 'Change view' }, () => cam(), icon('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>')), btn({ class: 'ic', 'aria-label': 'Pause' }, () => pause(), icon('<path d="M9 5v14M15 5v14"/>'))), pin, guide, ...zones, bk, pw, sp, h('div', { class: 'act' }, need, doors), panel, msg, ring, card); ui.replaceChildren(veil, root, h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
-  addEventListener('keydown', e => { if (document.querySelector('dialog') || e.repeat) return; const k = e.key.toLowerCase(); if (k === 'd') g.doors(); else if (k === 't') ctl.click(); else if (k === ' ') g.action(Y.asfaAlert ? 'asfaAck' : 'pedal'); else if (k === 'c') cam(); else if (k === 'p' || k === 'escape') pause(); else if (k === 'h') g.setHorn(true); else if (k === 'arrowup' || k === 'arrowdown') { press(k === 'arrowup' ? 1 : -1, true); e.preventDefault(); } else if (k === 'w' || k === 's') press(k === 'w' ? 1 : -1, true); }, during()); addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'h') g.setHorn(false); if (k === 'w' || k === 'arrowup') press(1, false); else if (k === 's' || k === 'arrowdown') press(-1, false); }, during()); drive();
-  g.onEvent = e => { const n = e.stop?.st.name; if (e.type === 'doorsOpen') { const c = Math.abs(e.stop!.error ?? 0); const w = `${c.toFixed(1)} m ${e.stop!.error! > 0 ? 'short' : 'long'}`, k = g.sim.streak; say(`${n}. ${c < 1 ? `Perfect stop, ${w}${k > 1 ? `. ${k} in a row` : ''}` : c < 3 ? `Good stop, ${w}` : `Stopped ${w}`}`, 4.5); if (c < 1 && !g.sim.auto) haptics.tick(60); } else if (e.type === 'doorsReady' && !g.sim.auto) say('Everyone is on. Close the doors'); else if (e.type === 'doorHeld') say('Someone is holding a door'); else if (e.type === 'leftBehind') say(`${e.count} ${e.count === 1 ? 'passenger' : 'passengers'} left on the platform`, 4); else if (e.type === 'radio') say(e.text!, 6); else if (e.type === 'missed') say(`You passed ${n}`); else if (e.type === 'overspeed') say('Too fast. Brake now'); else if (e.type === 'emergency') say('Emergency brake'); else if (e.type === 'spad') say('Signal passed at danger'); else if (e.type === 'wrongSide') say('Doors opened away from the platform'); else if (e.type === 'end') { say('End of the line', 4); setTimeout(() => { if (root.isConnected && !document.querySelector('dialog')) summary(); }, 3500); } };
+  const root = h('div', { class: 'hud' + (g.sim.auto ? ' auto' : ''), style: `--c:${L.color}` }, h('div', { class: 'next' }, h('span', { class: 'badge' }, L.badge), h('div', { style: 'min-width:0' }, name, sub)), info, h('div', { class: 'top' }, clk, ctl, btn({ class: 'ic', 'aria-label': 'Change view' }, () => cam(), icon('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>')), btn({ class: 'ic', 'aria-label': 'Pause' }, () => pause(), icon('<path d="M9 5v14M15 5v14"/>'))), pin, guide, ...zones, bk, pw, sp, h('div', { class: 'act' }, need, doors), panel, msg, ring, card); root.append(h('div', { class: 'departures' },
+    h('button', { class: 'btn', onclick: () => g.setView(g.viewing === outside ? outside + 1 : outside) }, 'Change view'),
+    h('button', { class: 'btn go', onclick: summary }, 'Next journey')));
+  ui.replaceChildren(veil, root, h('div', { class: 'turn' }, 'Turn your phone sideways to drive.'));
+  addEventListener('keydown', e => { if (document.querySelector('dialog') || e.repeat) return; const k = e.key.toLowerCase(); if (watching) {
+      if (k === 'c') g.setView(g.viewing === outside ? outside + 1 : outside);
+      if (k === 'escape' || k === 'p') summary();
+      return;
+    }
+    if (k === 'd') g.doors(); else if (k === 't') ctl.click(); else if (k === ' ') g.action(Y.asfaAlert ? 'asfaAck' : 'pedal'); else if (k === 'c') cam(); else if (k === 'p' || k === 'escape') pause(); else if (k === 'h') g.setHorn(true); else if (k === 'arrowup' || k === 'arrowdown') { press(k === 'arrowup' ? 1 : -1, true); e.preventDefault(); } else if (k === 'w' || k === 's') press(k === 'w' ? 1 : -1, true); }, during()); addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'h') g.setHorn(false); if (k === 'w' || k === 'arrowup') press(1, false); else if (k === 's' || k === 'arrowdown') press(-1, false); }, during()); drive();
+  g.onEvent = e => { const n = e.stop?.st.name; if (e.type === 'doorsOpen') { const c = Math.abs(e.stop!.error ?? 0); const w = `${c.toFixed(1)} m ${e.stop!.error! > 0 ? 'short' : 'long'}`, k = g.sim.streak; say(`${n}. ${c < 1 ? `Perfect stop, ${w}${k > 1 ? `. ${k} in a row` : ''}` : c < 3 ? `Good stop, ${w}` : `Stopped ${w}`}`, 4.5); if (c < 1 && !g.sim.auto) haptics.tick(60); } else if (e.type === 'doorsReady' && !g.sim.auto) say('Everyone is on. Close the doors'); else if (e.type === 'doorHeld') say('Someone is holding a door'); else if (e.type === 'leftBehind') say(`${e.count} ${e.count === 1 ? 'passenger' : 'passengers'} left on the platform`, 4); else if (e.type === 'radio') say(e.text!, 6); else if (e.type === 'missed' && !g.sim.finished) say(`You passed ${n}`); else if (e.type === 'overspeed') say('Too fast. Brake now'); else if (e.type === 'emergency') say('Emergency brake'); else if (e.type === 'spad') say('Signal passed at danger'); else if (e.type === 'wrongSide') say('Doors opened away from the platform'); else if (e.type === 'end' || (e.type === 'missed' && g.sim.finished)) {
+      say('End of the line', 4);
+      const show = () => {
+        if (!root.isConnected || watching) return;
+        if (document.querySelector('dialog')) endTimer = window.setTimeout(show, 500);
+        else summary();
+      };
+      endTimer = window.setTimeout(show, 3500);
+    } };
   const teach = S.learn && !g.sim.auto ? lesson(g, { card, text: ct, count: cn, ring, tile: a => panel.querySelector<HTMLElement>(`[data-act=${a}]`) ?? undefined, power: pw, brake: bk, doors, panel: o => { if (panel.hidden === o) ctl.click(); }, panelOpen: () => !panel.hidden, said: () => haptics.tick(30) }) : null; root.classList.toggle('learning', !!teach); skip.onclick = () => { teach?.stop(); root.classList.remove('learning'); };
   if (S.cold && !S.learn && !g.sim.auto) { ctl.click(); say('Start with the battery', 5); } let stuck = 0;
   const coach = () => {
@@ -144,7 +209,8 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
     gd.textContent = `${abs < 10 ? d.toFixed(1) : Math.round(d)} m`; gt.textContent = cue; const x = -Math.sign(e) * Math.min(1, Math.sqrt(Math.abs(e) / 60)); ga.style.left = `${50 + x * 48}%`; guide.className = `guide${Math.abs(e) < 1 ? ' good' : cue === 'Brake now' || cue === 'Keep braking' ? ' hot' : ''}`;
   };
   let acc = 1; g.onFrame = (_, dt) => {
-    const s = g.sim, v = s.v * 3.6; if (g.paused && !document.querySelector('dialog')) pause(); if (mt > 0 && (mt -= dt) <= 0) msg.classList.remove('on');
+    const s = g.sim, v = s.v * 3.6; if (g.paused && !document.hidden && !document.querySelector('dialog')) { if (watching) g.paused = false; else pause(); }
+    if (watching) return; if (mt > 0 && (mt -= dt) <= 0) msg.classList.remove('on');
     pw.style.setProperty('--f', String(Math.max(0, s.effort))); bk.style.setProperty('--f', String(Math.max(0, -s.effort)));
     { const at = guide.hidden || s.distance < 5 ? null : g.markAt(); pin.hidden = !at; if (at) { pin.style.transform = `translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px)`; pin.textContent = `${Math.round(s.distance)} m`; } }
     teach?.frame(); if ((acc += dt) < .1) return; teach?.tick(acc); if (teach && !teach.live) root.classList.remove('learning'); acc = 0; const st = s.stopNow, d = s.distance; if (!panel.hidden) paint(); coach(); if (s.lever > .1 && s.v < .05 && !s.auto) { if ((stuck += .1) > .6 && Y.blocker) { say(Y.blocker, 1.2); } } else stuck = 0; const want = s.auto ? '' : ask()[1]; need.hidden = !want; need.textContent = want; { const f = s.asfa; info.hidden = s.auto || !f.info || f.info === 'Vía libre'; if (!info.hidden) { ib.textContent = f.info; is.textContent = f.control === null ? '' : `${Math.round(f.control)} km/h`; info.classList.toggle('over', f.control !== null && v > f.control + 3); } } name.textContent = st ? st.st.name : 'End of the line'; const late = st ? Math.round((s.time + Math.max(0, d) / Math.max(s.v, 14) - (st.due - 25)) / 60) : 0;
@@ -154,4 +220,4 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
   };
 }
 const qp = new URLSearchParams(location.search);
-if (qp.has('line')) { Object.assign(S, { line: qp.get('line'), rev: qp.get('rev') === '1', start: Number(qp.get('start') ?? 0), train: qp.get('train') ?? S.train, hour: Number(qp.get('hour') ?? 13), auto: qp.get('auto') === '1', cold: qp.get('cold') === '1', learn: qp.get('learn') === '1', rain: qp.get('rain') === '1', double: qp.get('double') === '1', weekend: qp.get('weekend') === '1', trouble: qp.get('trouble') === '1', quality: qp.get('q') ?? 'high', textures: qp.get('tex') ?? qp.get('q') ?? 'high', res: qp.get('res') ?? 'auto', fps: qp.get('fps') === '1' }); { const t = LINES[S.line as LineKey]?.trains; if (t && !t.includes(S.train)) S.train = t[0]; } void start(true); } else void menu();
+if (qp.has('line')) { Object.assign(S, { line: qp.get('line'), rev: qp.get('rev') === '1', start: Number(qp.get('start') ?? 0), train: qp.get('train') ?? S.train, hour: Number(qp.get('hour') ?? 13), auto: qp.get('auto') === '1', cold: qp.get('cold') === '1', learn: qp.get('learn') === '1', rain: qp.get('rain') === '1', snow: qp.get('snow') === '1', double: qp.get('double') === '1', weekend: qp.get('weekend') === '1', trouble: qp.get('trouble') === '1', quality: qp.get('q') ?? 'high', textures: qp.get('tex') ?? qp.get('q') ?? 'high', res: qp.get('res') ?? 'auto', fps: qp.get('fps') === '1' }); { const t = LINES[S.line as LineKey]?.trains; if (t && !t.includes(S.train)) S.train = t[0]; } void start(true); } else void menu();

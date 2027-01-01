@@ -107,16 +107,76 @@ class Woods {
   dispose() { for (const a of this.at.values()) this.drop(a); this.at.clear(); this.quad.dispose(); this.tex.dispose(); this.mask.dispose(); this.mat.dispose(); }
 }
 
+/** Distant silhouettes only. WorldCover identifies urban areas, not individual houses.
+ * Never overlap the surveyed tiles. Batch 12 x 12 land-cover cells per draw. */
+class Towns {
+  readonly group = new THREE.Group();
+  private geo = new THREE.BoxGeometry(1, 1, 1);
+  private mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private blocks = new Map<number, THREE.InstancedMesh | null>();
+  private last = NaN;
+  constructor(private parts: Hills[], private tiles: Set<string>, private radius: number) {
+    const n = this.geo.attributes.normal, colors = [];
+    for (let i = 0; i < n.count; i++) colors.push(...(n.getY(i) > 0 ? [.68,.61,.58] : [1,1,1]));
+    this.geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  }
+  private build(a: number, b: number) {
+    const dummy = new THREE.Object3D(), tint = new THREE.Color();
+    const matrices: THREE.Matrix4[] = [], colors: THREE.Color[] = [];
+    let seed = (a * 7919 + b * 104729) | 0;
+    const random = () => ((seed = Math.imul(1664525, seed) + 1013904223 | 0) >>> 0) / 4294967296;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+      const x = a*1800 + i*150 + 75, y = b*1800 + j*150 + 75;
+      if (coverAt(x, y) !== 5) continue;
+      const theta = random() * 1.57, c = Math.cos(theta), s = Math.sin(theta);
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+        const X = x + (u*c - v*s)*37, Y = y + (u*s + v*c)*37;
+        const tx = Math.floor(X/512), ty = Math.floor(Y/512);
+        if (this.tiles.has(tx+'_'+ty) || Math.abs(X-tx*512-256)>236 || Math.abs(Y-ty*512-256)>236) continue;
+        let h = NaN;
+        for (const p of this.parts) { h = p.height(X,Y); if (Number.isFinite(h)) break; }
+        if (!Number.isFinite(h) || h > 1170) continue;
+        const urban = h < 800 && Math.abs(X) < 18000, height = 6 + 3 * Math.floor(random()*(urban ? 7 : 2));
+        dummy.scale.set(12 + random()*13, height+6, 10 + random()*10);
+        dummy.position.set(X-a*1800, h + (height-6)/2, b*1800-Y);
+        dummy.rotation.y = theta; dummy.updateMatrix();
+        matrices.push(dummy.matrix.clone());
+        colors.push(tint.set(random()<.5 ? 0xb3927e : 0xc3b7a5).multiplyScalar(.68 + random()*.29).clone());
+      }
+    }
+    if (!matrices.length) return null;
+    const m = new THREE.InstancedMesh(this.geo, this.mat, matrices.length);
+    matrices.forEach((v,i)=>{m.setMatrixAt(i,v); m.setColorAt(i,colors[i]);});
+    m.position.set(a*1800,0,-b*1800); this.group.add(m); return m;
+  }
+  update(x: number, z: number) {
+    const cx = Math.floor(x/1800), cy = Math.floor(-z/1800), key = cx*65536+cy;
+    if (key === this.last) return;
+    let next = Infinity, job: number[] = [];
+    for (const [k,m] of this.blocks) {
+      const a = Math.round(k/65536), b = k-a*65536;
+      if (Math.hypot(a-cx,b-cy) > this.radius+1) { m?.removeFromParent(); m?.dispose(); this.blocks.delete(k); }
+    }
+    for (let a = cx-4; a <= cx+4; a++) for (let b = cy-4; b <= cy+4; b++) {
+      const d = Math.hypot(a-cx,b-cy);
+      if (d <= this.radius && d < next && !this.blocks.has(a*65536+b)) { next=d; job=[a,b]; }
+    }
+    if (job.length) this.blocks.set(job[0]*65536+job[1],this.build(job[0],job[1]));
+    else this.last = key;
+  }
+  dispose() { for (const m of this.blocks.values()) m?.dispose(); this.geo.dispose(); this.mat.dispose(); }
+}
+
 /** All of it. Terrain makes one, tells it which tiles are shown, and leaves its own coarse mesh out wherever `covers` says so. */
 export class Sierra {
-  readonly group = new THREE.Group(); private hills: Hills[]; private mat: THREE.Material; private woods: Woods;
-  constructor(parts: Part[], tiles: [number, number][], q: Quality) { for (const p of parts) if (p.cover) eastCover(p.cover); this.mat = sierraMaterial(q); const T = new Set(tiles.map(([x, y]) => `${x}_${y}`)); this.hills = parts.map(p => new Hills(p, T, this.mat)); this.woods = new Woods(this.hills, tiles, q); this.group.add(...this.hills.map(h => h.group), this.woods.group); }
+  readonly group = new THREE.Group(); private hills: Hills[]; private mat: THREE.Material; private woods: Woods; private towns?: Towns;
+  constructor(parts: Part[], tiles: [number, number][], q: Quality) { for (const p of parts) if (p.cover) eastCover(p.cover); this.mat = sierraMaterial(q); const T = new Set(tiles.map(([x, y]) => `${x}_${y}`)); this.hills = parts.map(p => new Hills(p, T, this.mat)); if (q !== 'low') { this.towns = new Towns(this.hills, T, q === 'high' ? 3.6 : 2.8); this.group.add(this.towns.group); } this.woods = new Woods(this.hills, tiles, q); this.group.add(...this.hills.map(h => h.group), this.woods.group); }
   static async load(q: Quality) { const l = q === 'low' ? '_low' : ''; return (await Promise.all([`sierra${l}`, `sierra_e${l}`, 'sierra_n', 'sierra_s'].map(n => loadJson<Part>(n + '.json').catch(() => null)))).filter(p => p !== null); }
   /** Whether a square, by its west, south, east and north sides in world metres, lies on these meshes. */
   static covers(parts: Part[], w: number, s: number, e: number, n: number) { return parts.some(p => w >= p.x0 && e <= p.x0 + p.n * p.step && s >= p.y0 && n <= p.y0 + p.n * p.step); }
-  rebase(o: THREE.Vector3) { for (const h of this.hills) h.group.position.set(-o.x, -o.y, -o.z); this.woods.rebase(o); }
+  rebase(o: THREE.Vector3) { for (const h of this.hills) h.group.position.set(-o.x, -o.y, -o.z); this.woods.rebase(o); this.towns?.group.position.copy(o).negate(); }
   /** x and z of the train in world metres; `shown` has the tiles by "x_y", with something false while they load. */
-  update(shown: Map<string, unknown>, x: number, z: number, all = false) { for (const h of this.hills) h.update(shown); this.woods.update(shown, x, z, all); }
-  dispose() { for (const h of this.hills) h.dispose(); this.woods.dispose(); this.mat.dispose(); this.group.removeFromParent(); }
+  update(shown: Map<string, unknown>, x: number, z: number, all = false) { for (const h of this.hills) h.update(shown); this.woods.update(shown, x, z, all); this.towns?.update(x,z); }
+  dispose() { for (const h of this.hills) h.dispose(); this.woods.dispose(); this.towns?.dispose(); this.mat.dispose(); this.group.removeFromParent(); }
 }
 export type SierraParts = Part[];

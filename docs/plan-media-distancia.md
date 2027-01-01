@@ -51,3 +51,9 @@ Los MB de las líneas nuevas son estimación, a partir de los cuadros de la sier
 - Fotos de las estaciones, sobre todo San Rafael, El Espinar, Segovia, Las Navas del Marqués y Ávila.
 - Confirmar qué serie hace hoy cada servicio.
 - Comprobar en la fotografía aérea los apartaderos de cruce de la vía única.
+
+## Prueba de la vía a Segovia
+
+Con `VITE_SEGOVIA_PREVIEW=1 npm run dev` o `VITE_SEGOVIA_PREVIEW=1 npm run build` aparece el Regional en el menú, marcado como Preview. La compilación normal mantiene la línea oculta hasta completar las estaciones. Se puede probar la salida desde Cercedilla con `?line=MS&train=s446&start=13&res=1080&q=medium&fps=1` y la vuelta desde Segovia con `?line=MS&train=s446&rev=1&res=1080&q=medium&fps=1`.
+
+Con Vite en el puerto 5173 y Playwright instalado, `node dev/check-routes.mjs` comprueba la secuencia de paradas, el espacio para una 446 en las nueve estaciones nuevas y la geometría de líneas en los tramos muestreados. Quedan por validar la conducción completa, las fotos de las estaciones y la fluidez en tableta.

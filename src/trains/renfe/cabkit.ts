@@ -15,7 +15,7 @@ export const lampSty = (k: number, on: number): Style => st(on, .45, 0, k, 1);
 export class CabKit {
   o = new Build(); d = new Build(); gl = new Build(); atlas: Atlas; group = new THREE.Group(); screens: Screen[] = [];
   private needles: Needle[] = []; private grips: Grip[] = []; private gripMesh?: THREE.InstancedMesh; private movers: ((s: CabState, k: number) => void)[] = []; private mat?: THREE.MeshStandardMaterial; private inst?: THREE.InstancedMesh; private hitMat = new THREE.MeshBasicMaterial({ visible: false }); private frame = 0;
-  constructor(public u: Uni, public q: Quality) { const N = 2048; /* buttons and dials must be readable whatever the graphics */ this.atlas = new Atlas(new Paint(N, N), N / 1400); this.group.name = 'cab'; this.o.hdiv = q === 'high' ? 14 : 6; }
+  constructor(public u: Uni, public q: Quality, private screenScale = 1.75) { const N = 2048; /* buttons and dials must be readable whatever the graphics */ this.atlas = new Atlas(new Paint(N, N), N / 1400); this.group.name = 'cab'; this.o.hdiv = q === 'high' ? 14 : 6; }
   /** Runs f with the origin on a tilted panel: x right, y up the slope, z towards the driver. */
   panel(x: number, y: number, z: number, tilt: number, yaw: number, f: (pose: THREE.Matrix4) => void) {
     const m = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeRotationX(-tilt)); this.o.with(m, () => this.d.with(m, () => this.gl.with(m, () => f(m))));
@@ -31,20 +31,50 @@ export class CabKit {
   legend(t: string, x: number, y: number, w: number, h: number, c = '#e8e8e4', bg = '#17181a', k: number = E.dial, z = .003) {
     const S = 1200, W = Math.round(w * S), H = Math.round(h * S), L = t.split('\n'); this.label(x, y, w, h, this.atlas.add(W, H, g => { g.fillStyle = bg; g.fillRect(0, 0, W, H); L.forEach((l, i) => text(g, l, W / 2, H * (i + .5) / L.length + 1, Math.min(H / L.length * .82, 34), c, { w: 700, max: W - 8 })); }), k, z);
   }
+  private moving = new Set<(dt: number) => void>();
+  private positions!: THREE.BufferAttribute;
+  private labels!: THREE.BufferAttribute;
+  /** Push a range of vertices along the local panel normal, including its printed legend.
+   * Keep the pedestal and touch target stationary. Upload only the moving ranges. */
+  spring(hit: THREE.Object3D, labelStart: number, travel = .007, bodyStart = this.o.pos.length) {
+    const body = Float32Array.from(this.o.pos.slice(bodyStart));
+    const label = Float32Array.from(this.d.pos.slice(labelStart));
+    const axis = new THREE.Vector3(0,0,travel).applyQuaternion(hit.quaternion);
+    let depth = 0, held = 0, minimum = 0;
+    const move = (positions: THREE.BufferAttribute, rest: Float32Array, start: number) => {
+      if (!rest.length) return;
+      for (let i=0; i<rest.length; i+=3)
+        positions.setXYZ((start+i)/3,rest[i]-axis.x*depth,rest[i+1]-axis.y*depth,rest[i+2]-axis.z*depth);
+      positions.addUpdateRange(start,rest.length);
+      positions.needsUpdate = true;
+    };
+    const animate = (dt: number) => {
+      if (!dt) return;
+      depth = held || minimum > 0 ? Math.min(1,depth+dt*26) : Math.max(0,depth-dt*14);
+      minimum -= dt;
+      move(this.positions,body,bodyStart);
+      move(this.labels,label,labelStart);
+      if (depth === 0 || (depth === 1 && held)) this.moving.delete(animate);
+    };
+    hit.userData.depress = () => {
+      held++; minimum = .075; this.moving.add(animate);
+      return () => { held--; this.moving.add(animate); };
+    };
+  }
   /** Push button with its legend on the cap and, when it switches something on, a lamp bar that shows the state. */
   push(pose: THREE.Matrix4, x: number, y: number, w: number, h: number, t: string, action: CabAction, o: { led?: number; color?: number; cap?: string } = {}) {
-    const cap = o.cap ?? '#c9cdcf'; this.o.rbox(x, y, .005, w + .012, h + .012, .012, .005, st(0x0f1012, .5, 0, E.cab), 2); this.o.rbox(x, y, .013, w, h, .014, .005, st(new THREE.Color(cap).getHex(), .5, 0, E.cab), 2);
+    const cap = o.cap ?? '#c9cdcf'; this.o.rbox(x, y, .005, w + .012, h + .012, .012, .005, st(0x0f1012, .5, 0, E.cab), 2); const body = this.o.pos.length, label = this.d.pos.length; this.o.rbox(x, y, .013, w, h, .014, .005, st(new THREE.Color(cap).getHex(), .5, 0, E.cab), 2);
     this.legend(t, x, y - (o.led ? h * .1 : 0), w * .9, h * (o.led ? .6 : .78), '#141618', cap, E.dial, .0205); if (o.led) this.o.rbox(x, y + h * .36, .0205, w * .5, h * .11, .003, .0015, lampSty(o.led, o.color ?? 0x3ee06a), 1);
-    this.hit(pose, x, y, .02, Math.max(w * 1.12, .08), Math.max(h * 1.12, .08), .05, action);
+    this.spring(this.hit(pose, x, y, .02, Math.max(w * 1.12, .08), Math.max(h * 1.12, .072), .05, action),label,.006,body);
   }
   /** Square illuminated cap with its legend engraved underneath. */
   cap(pose: THREE.Matrix4, x: number, y: number, w: number, h: number, t: string, action: CabAction, kind: number, color: number) {
-    this.o.rbox(x, y, .006, w + .014, h + .014, .012, .004, st(0x0c0d0e, .5, 0, E.cab), 1); this.o.rbox(x, y, .014, w, h, .014, .004, lampSty(kind, color), 2); this.legend(t, x, y - h / 2 - .017, w * 1.5, .016); this.hit(pose, x, y - .01, .02, Math.max(w * 1.5, .08), Math.max(h + .04, .08), .05, action);
+    this.o.rbox(x, y, .006, w + .014, h + .014, .012, .004, st(0x0c0d0e, .5, 0, E.cab), 1); const body = this.o.pos.length; this.o.rbox(x, y, .014, w, h, .014, .004, lampSty(kind, color), 2); this.legend(t, x, y - h / 2 - .017, w * 1.5, .016); this.spring(this.hit(pose, x, y - .01, .02, Math.max(w * 1.5, .08), Math.max(h + .04, .08), .05, action),this.d.pos.length,.006,body);
   }
   /** Round illuminated push button in a pale ring, with its legend engraved beside it. */
   ring(pose: THREE.Matrix4, x: number, y: number, r: number, t: string, action: CabAction, kind: number | null, color: number, ly = -1) {
-    const n = this.q === 'high' ? 28 : 14; this.o.cyl(x, y, .003, r * 1.42, .006, 'z', C.darkSteel, n); this.o.cyl(x, y, .009, r * 1.3, .012, 'z', st(0xd9d8d2, .4, 0, E.cab), n, r * 1.2); this.o.cyl(x, y, .014, r, .012, 'z', kind === null ? st(color, .4, 0, E.cab) : lampSty(kind, color), n, r * .9);
-    if (t) this.legend(t, x, y + ly * (r * 1.42 + (t.includes('\n') ? .0125 : .008)), Math.min(.078, .012 + .0085 * Math.max(...t.split('\n').map(l => l.length))), t.includes('\n') ? .023 : .013, '#eceae2', '#3a4045', E.dial, .0015); this.hit(pose, x, y, .02, .078, .078, .05, action);
+    const n = this.q === 'high' ? 28 : 14; this.o.cyl(x, y, .003, r * 1.42, .006, 'z', C.darkSteel, n); this.o.cyl(x, y, .009, r * 1.3, .012, 'z', st(0xd9d8d2, .4, 0, E.cab), n, r * 1.2); const body = this.o.pos.length; this.o.cyl(x, y, .014, r, .012, 'z', kind === null ? st(color, .4, 0, E.cab) : lampSty(kind, color), n, r * .9);
+    if (t) this.legend(t, x, y + ly * (r * 1.42 + (t.includes('\n') ? .0125 : .008)), Math.min(.078, .012 + .0085 * Math.max(...t.split('\n').map(l => l.length))), t.includes('\n') ? .023 : .013, '#eceae2', '#3a4045', E.dial, .0015); this.spring(this.hit(pose, x, y, .02, .078, .078, .05, action),this.d.pos.length,.005,body);
   }
   /** Plain indicator lamp. */
   round(x: number, y: number, r: number, kind: number, color: number, h = .012) { this.o.cyl(x, y, .004, r * 1.3, .008, 'z', C.darkSteel, 16); this.o.cyl(x, y, h / 2 + .006, r, h, 'z', lampSty(kind, color), 16, r * .85); }
@@ -64,7 +94,7 @@ export class CabKit {
     const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.hitMat); e.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); e.userData.action = action; e.name = `hit-${action}`; parent.add(e); return e;
   }
   screen(pose: THREE.Matrix4, x: number, y: number, w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number, s: CabState) => void, bezel: Style = st(0x141517, .45, 0, E.cab), b = .018) {
-    this.o.rbox(x, y, .01, w + b * 2, h + b * 2, .03, .012, bezel, 2); const s = new Screen(px, Math.round(px * h / w), draw, 1.75), m = near(new THREE.Mesh(new THREE.PlaneGeometry(w, h), s.mat)); m.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, .0265))); this.group.add(m); this.screens.push(s); return s;
+    this.o.rbox(x, y, .01, w + b * 2, h + b * 2, .03, .012, bezel, 2); const s = new Screen(px, Math.round(px * h / w), draw, this.screenScale), m = near(new THREE.Mesh(new THREE.PlaneGeometry(w, h), s.mat)); m.applyMatrix4(pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, .0265))); this.group.add(m); this.screens.push(s); return s;
   }
   /** Emergency mushroom button: stays pushed in until the brake is rearmed. */
   mushroom(pose: THREE.Matrix4, x: number, y: number, r = .032) {
@@ -80,8 +110,11 @@ export class CabKit {
       this.inst = near(new THREE.InstancedMesh(n.geometry(), mat, this.needles.length)); this.inst.frustumCulled = false; const c = new THREE.Color(); this.needles.forEach((n, i) => this.inst!.setColorAt(i, c.set(n.red ? 0xff5030 : 0xffffff))); this.group.add(this.inst);
     }
     if (this.grips.length) { const g = new Build(); g.rbox(0, 0, 0, .012, .04, .018, .004, st(0x34383c, .45, 0, E.cab), 2); g.cbox(0, .011, .0095, .003, .016, .002, st(0xf4f4f0, .5, 0, E.dial, .6)); this.gripMesh = near(new THREE.InstancedMesh(g.geometry(), mat, this.grips.length)); this.gripMesh.frustumCulled = false; this.group.add(this.gripMesh); }
+    this.positions = a.geometry.getAttribute('position') as THREE.BufferAttribute;
+    this.labels = b.geometry.getAttribute('position') as THREE.BufferAttribute;
   }
   tick(dt: number, s: CabState) {
+    for (const animate of this.moving) animate(dt);
     if (this.inst) { const t = new THREE.Matrix4(), k = 1 - Math.exp(-dt * 7); this.needles.forEach((n, i) => { n.cur += (THREE.MathUtils.clamp(n.val(s), -.02, 1.03) - n.cur) * k; this.inst!.setMatrixAt(i, t.makeRotationZ(n.a0 + (n.a1 - n.a0) * n.cur).premultiply(n.m)); }); this.inst.instanceMatrix.needsUpdate = true; }
     if (this.gripMesh) { const t = new THREE.Matrix4(), k = 1 - Math.exp(-dt * 16); this.grips.forEach((g, i) => { g.cur += (g.at(s.sys) - g.cur) * k; this.gripMesh!.setMatrixAt(i, t.makeRotationZ(g.cur).premultiply(g.m)); }); this.gripMesh.instanceMatrix.needsUpdate = true; }
     const ease = 1 - Math.exp(-dt * 14); this.movers.forEach(f => f(s, ease)); if (!s.sys.battery) { this.screens.forEach(x => { x.age = Infinity; x.mat.color.setScalar(0); }); return; }

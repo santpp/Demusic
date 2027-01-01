@@ -217,7 +217,7 @@ export const civia465: TrainDef = {
     const LEN = [LE, LM, LM, LM, LE], piv: V2[] = [[-6.55, LE / 2], [-LM / 2, LM / 2], [-LM / 2, LM / 2], [-LM / 2, LM / 2], [-LE / 2, 6.55]];
     bufs.forEach((b, i) => { const group = carMeshes(b, mats, `civia-${i + 1}`), bg = [...(i === 0 ? [bogieMesh(be, mats, piv[0][0])] : []), bogieMesh(i === 4 ? be : i === 1 || i === 2 ? bj : bjm, mats, piv[i][1])]; bg.forEach(x => group.add(x.group)); cars.push({ group, length: LEN[i], pivots: piv[i], bogies: bg }); });
     const cab = cab465(u, q), panto = pantographArm(cars[1].group, mats, 6.3, 3.95, 1, q); cars[0].group.add(cab.group);
-    return finish({ u, cars, cab, panto, mats, textures: [paint.tex, np.tex], eye: new THREE.Vector3(0, 2.72, FRONT + 2.35), pax: { car: 1, pos: new THREE.Vector3(.02, FL + 1.5, 8.2) }, wheelR: .425,
+    return finish({ u, cars, cab, panto, mats, textures: [paint.tex, np.tex], eye: new THREE.Vector3(0, 2.74, FRONT + 2.57), pax: { car: 1, pos: new THREE.Vector3(.02, FL + 1.5, 8.2) }, wheelR: .425,
       dest: (line, t) => { at.paint(...dr, (g, w, h) => { g.fillStyle = '#0a0b0c'; g.fillRect(0, 0, w, h); ledText(g, `${line} ${t}`.toUpperCase(), w, h, '#ff9a1f'); }); at.paint(...mr, (g, w, h) => lineMap(g, w, h, line, t)); paint.tex.needsUpdate = true; },
       next: s => { at.paint(...tr, (g, w, h) => monitor(g, w, h, s)); paint.tex.needsUpdate = true; } });
   },

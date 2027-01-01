@@ -7,7 +7,7 @@ import { C, sideSurf } from './parts';
 import { U446, cabWin446, geo446, nose446, prof446, screen446 } from './s446';
 
 export function cab446(u: Uni, q: Quality): Cab {
-  const K = new CabKit(u, q), { FRONT: F, ZB, BULK, FL } = geo446, o = K.o, P = prof446, DX = -.42;
+  const K = new CabKit(u, q, q === 'low' ? .9 : q === 'medium' ? 1.2 : 1.5), { FRONT: F, ZB, BULK, FL } = geo446, o = K.o, P = prof446, DX = -.42;
   const wall = st(0xc9c6b8, .7, 0, E.cab), wall2 = st(0x8f8d83, .75, 0, E.cab), desk = st(0x55595a, .75, 0, E.cab), top = st(0x26282a, .85, 0, E.cab), face = st(0x3a3d3f, .65, 0, E.cab), black = st(0x141517, .6, 0, E.cab);
   // lining: nose, sides, roof, bulkhead, floor
   const vs = [...lin(P.vy(FL), P.vy(3.3), 12), ...lin(P.vy(3.3), P.len, q === 'high' ? 20 : 8)], hs = [screen446, cabWin446(-1), cabWin446(1)];
@@ -27,7 +27,13 @@ export function cab446(u: Uni, q: Quality): Cab {
   K.panel(DX, cy, cz, tilt, 0, m => {
     const spd = dialFace(A, { px: 300, max: 120, step: 20, minor: 5, label: 'km/h', red: 100 }), man = dialFace(A, { max: 12, step: 2, minor: .5, label: 'bar', sub: 'T.F.A. / T.D.P.', num: .1 }), cyl = dialFace(A, { max: 6, step: 1, minor: .25, label: 'bar', sub: 'CILINDROS', num: .1 });
     const kv = dialFace(A, { max: 4, step: 1, minor: .2, label: 'kV', sub: 'LÍNEA', num: .11, red: 3.6 }), amp = dialFace(A, { max: 600, step: 200, minor: 50, label: 'A', sub: 'TRACCIÓN', num: .1 }), br = dialFace(A, { max: 600, step: 200, minor: 50, label: 'A', sub: 'FRENO', num: .1 });
-    for (const [x, r] of [[0, .1], [-.185, .068], [-.335, .068], [.185, .068], [.335, .068], [.485, .068]] as [number, number][]) o.rbox(x, .02, .002, r * 2.35, r * 2.35, .012, .012, black, 2);
+    for (const [x, r] of [[0, .1], [-.185, .068], [-.335, .068], [.185, .068], [.335, .068], [.485, .068]] as [number, number][]) {
+      o.rbox(x,.02,.002,r*2.35,r*2.35,.012,.012,black,2);
+      const trim = st(0x87847a,.42,.42,E.cab);
+      o.geo(new THREE.TorusGeometry(r*1.1,.003,4,q === 'low' ? 20 : 36),trim,x,x===0?.03:.02,.011);
+      for(const d of [-1,1]) for(const k of [-1,1])
+        o.cyl(x+d*r*.94,.02+k*r*.95,.009,.004,.005,'z',trim,6);
+    }
     K.dial(m, 0, .03, .1, spd, [{ val: s => el(s) * s.speed / 120 }]); K.dial(m, -.185, .02, .066, cyl, [{ val: s => s.brakeCyl / 6 }]);
     K.dial(m, -.335, .02, .066, man, [{ val: s => s.brakePipe / 12 }, { val: s => s.sys.mainRes / 12 }]); K.dial(m, .185, .02, .066, kv, [{ val: s => s.lineVolts / 4000 }]);
     K.dial(m, .335, .02, .066, amp, [{ val: s => s.lineVolts && s.sys.breaker ? Math.max(0, s.effort) * .8 : 0 }]); K.dial(m, .485, .02, .066, br, [{ val: s => el(s) && s.sys.dynamic && s.speed > 8 ? Math.max(0, -s.effort) * .8 : 0 }]);
@@ -37,6 +43,9 @@ export function cab446(u: Uni, q: Quality): Cab {
     const row: [string, CabAction, number, number][] = [['PANTÓGRAFO', 'panto', E.lPan, 0x2fbf4a], ['DISYUNTOR', 'breaker', E.lBrkr, 0x2fbf4a], ['COMPRESOR', 'compressor', E.lComp, 0xf0ead8], ['F. ESTAC.', 'parking', E.lPark, 0xe6261a], ['F. ELÉCTR.', 'dynamic', E.lDyn, 0x2fbf4a], ['VEL. FIJA', 'cruise', E.lCruise, 0x3f8fe0], ['ARENA', 'sand', E.lSand, 0xffb020]];
     row.forEach(([t, a, k, c], i) => K.cap(m, -.4 + i * .128, -.112, .078, .042, t, a, k, c));
   });
+  // Ribbed knee grille, controller gate and demister rail.
+  for(let i=0;i<16;i++) o.cbox(DX,yB-.14-i*.025,zB+.068,.91,.012,.018,top);
+  for(let i=0;i<18;i++) o.cbox(-1.09+i*.126,yT+.024,zT-.025,.083,.005,.018,black);
   // left wing: doors, horns, dead-man button, light and wiper selectors
   K.panel(-1.05, cy, cz, tilt, 0, m => {
     o.rbox(0, .012, -.004, .4, .37, .012, .012, black, 2); const Y = '#e9b04a';
@@ -66,6 +75,7 @@ export function cab446(u: Uni, q: Quality): Cab {
   // master controller pedestal right of the driver: pull back to brake, push for power
   const lv = new THREE.Group(), LX = DX + .56, LZ = zB + .02, LY = yB + .03; lv.position.set(LX, LY - .06, LZ);
   o.rbox(LX, yB + .02, LZ + .02, .15, .09, .3, .03, black, 3); K.d.quad([LX + .025, yB + .067, LZ + .16], [LX + .07, yB + .067, LZ + .16], [LX + .07, yB + .067, LZ - .12], [LX + .025, yB + .067, LZ - .12], st(0xffffff, .5, 0, E.dial), A.add(48, 256, (g, w, h) => { g.fillStyle = '#15161a'; g.fillRect(0, 0, w, h); ['T4', 'T3', 'T2', 'T1', '0', 'F1', 'F2', 'F3', 'E'].forEach((t, i) => text(g, t, w / 2, 16 + i * 28, 20, i < 4 ? '#6fe08a' : i === 4 ? '#fff' : i === 8 ? '#ff5a48' : '#ffc04a', { w: 700 })); }));
+  for(let i=0;i<10;i++) o.cbox(LX-.057,yB+.067,LZ-.085+i*.024,.022,.005,.003,i===4?C.steel:wall2);
   const lb = new Build(); lb.rod([-.02, .02, 0], [-.02, .22, 0], .012, C.steel, 8); lb.rbox(-.02, .25, 0, .13, .04, .045, .018, st(0x0f1011, .35, 0, E.cab), 3); const lm = new THREE.Mesh(lb.geometry(), uber(u)); lv.add(lm); K.group.add(lv);
   K.hit(new THREE.Matrix4(), -.02, .25, 0, .17, .1, .12, 'lever', lv);
   // reverser: drum with a handle that swings to forward, neutral or reverse
