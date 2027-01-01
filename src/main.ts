@@ -48,6 +48,48 @@ const art = {
   C7:'Alcalá de Henares', C8:'El Escorial', C8S:'Santa María de la Alameda',
   C8B:'Cercedilla', C9:'Cotos', C10:'Chamartín', MS:'Segovia', L2:'Cuatro Caminos',
 };
+const places: Record<LineKey, [string,string]> = {
+  C7:['Príncipe Pío','Atocha'], C8:['Jardines del monasterio','Villalba'],
+  C8S:['Robledo de Chavela','Zarzalejo'], C8B:['Los Molinos','Siete Picos'],
+  C9:['Puerto de Navacerrada','Cercedilla'], C10:['Manzanares','El Retiro'],
+  MS:['Alcázar de Segovia','San Rafael'], L2:['Sol','Ventas'],
+};
+let rotation: number | undefined;
+let rotate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function gallery(key: LineKey, prepare: () => void) {
+  const titles = [art[key], ...places[key]];
+  const images = titles.map((alt,i) => h('img',{
+    alt, class:i ? '' : 'current',
+    src:import.meta.env.BASE_URL+'carteles/'+key+(i ? '-'+(i+1) : '')+'.webp'
+  }) as HTMLImageElement);
+  const title = h('b',{},titles[0]);
+  const count = h('small',{},'01 / 03');
+  let i = 0;
+  function advance() {
+    const next = (i+1)%images.length;
+    if (document.hidden || !images[next].naturalWidth) return;
+    images[i].classList.remove('current');
+    images[next].classList.add('current');
+    i = next;
+    title.textContent = titles[i];
+    count.textContent = '0'+(i+1)+' / 03';
+  }
+  const pause = h('button',{class:'rotate',onclick:()=>{ rotate=!rotate; schedule(); }});
+  function schedule() {
+    clearInterval(rotation);
+    if (rotate) rotation=window.setInterval(advance,7000);
+    pause.replaceChildren(icon(rotate ? '<path d="M9 5v14M15 5v14"/>' : '<path d="M6 4l13 8-13 8z"/>'));
+    pause.setAttribute('aria-label', rotate ? 'Pausar carteles' : 'Reanudar carteles');
+  }
+  schedule();
+  return h('section',{class:'gallery'},
+    h('button',{class:'poster',onclick:prepare},
+      h('div',{class:'prints'},...images),
+      h('span',{},title,h('strong',{},'Preparar viaje  →'))),
+    h('div',{class:'edition'},count,pause,h('button',{'aria-label':'Siguiente cartel',onclick:advance},'→')));
+}
+
 let editing = false, drawId = 0;
 const km = (s:number) => (s / 1000).toFixed(1).replace('.', ',') + ' km';
 
@@ -62,17 +104,18 @@ function profile(r:Route, first:number) {
   box.append(h('div', {class:'label'}, `Perfil de vía   /   ${km(span)}   /   ${delta > 0 ? '+' : ''}${delta} m   /   Media ${(1000 * delta / span).toFixed(1).replace(".",",")} ‰`));
   const graph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   graph.setAttribute('viewBox','-6 0 720 150');
-  graph.innerHTML = `<defs><pattern id="ink" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#60767c"/></pattern></defs>
+  graph.innerHTML = `<defs><pattern id="ink" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#91a796"/></pattern></defs>
     <path d="M0 13H640M0 73H640M0 133H640" stroke="#50616a" stroke-dasharray="3 4"/>
     <polygon points="0,144 ${points} 640,144" fill="url(#ink)"/>
-    <polyline points="${points}" fill="none" stroke="#ffbf47" stroke-width="3"/>
-    ${stops.map(st => `<circle cx="${640 * (st.s-from)/span}" cy="${y(r.at(st.s).y)}" r="4" fill="#ffbf47"/>`).join('')}
-    <g fill="#e1e4dc" font-size="16"><text x="650" y="19">${high} m</text><text x="650" y="138">${low} m</text></g>`;
+    <polyline points="${points}" fill="none" stroke="#a43620" stroke-width="3"/>
+    ${stops.map(st => `<circle cx="${640 * (st.s-from)/span}" cy="${y(r.at(st.s).y)}" r="4" fill="#a43620"/>`).join('')}
+    <g fill="#28443d" font-size="16"><text x="650" y="19">${high} m</text><text x="650" y="138">${low} m</text></g>`;
   box.append(graph);
   return box;
 }
 
 async function menu() {
+  clearInterval(rotation);
   const id = ++drawId;
   await packs;
   if (id !== drawId) return;
@@ -96,9 +139,7 @@ async function menu() {
       }}, h('span',{class:'badge',style:`--c:${line.color}`},line.badge),
       h('span',{},line.ends.join(' – '),h('small',{},line.km.split(' ·')[0].replace('stations','estaciones').replace('.',',')))));
     }
-    const pic = h('img',{src:`${import.meta.env.BASE_URL}carteles/${key}.webp`,alt:''});
-    page.append(nav,h('button',{class:'poster',onclick:()=>go(true)},pic,
-      h('span',{},h('b',{},art[key]),h('strong',{},'Preparar viaje  →'))));
+    page.append(nav,gallery(key,()=>go(true)));
     ui.replaceChildren(page);
     nav.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
     return;
@@ -138,7 +179,7 @@ async function menu() {
   list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
 /** Authors of the optional private packs in this copy, if any. */
-const credits: string[] = ['Aerial photography: PNOA © Instituto Geográfico Nacional, CC BY 4.0 scne.es.'], packs = Promise.all([['civia/credits.json', 'Civia model'], ['s102/credits.json', 'S-102 model'], ['m6000/credits.json', '6000 model'], ['m6000-sound/index.json', '6000 sounds'], ['s446-sound/index.json', '446 sounds'], ['megafonia/index.json', 'Station announcements'], ['civia465-sound/index.json', 'Civia sounds']].map(async ([f, t]) => { try { const r = await fetch(`${import.meta.env.BASE_URL}private/${f}`); if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) return `${t}: ${(await r.json()).credit}.`; } catch { /* none */ } return ''; })).then(l => { credits.push(...l.filter(Boolean)); has6000 = l.some(x => x.startsWith('6000 model')); });
+const credits: string[] = ['Aerial photography: PNOA © Instituto Geográfico Nacional, CC BY 4.0 scne.es.'], packs = Promise.all([['civia/credits.json', 'Civia model'], ['s102/credits.json', 'S-102 model'], ['m6000/credits.json', '6000 model'], ['m6000-sound/index.json', '6000 sounds'], ['s442-sound/index.json', 'Sonidos de la 442'], ['s446-sound/index.json', '446 sounds'], ['megafonia/index.json', 'Station announcements'], ['civia465-sound/index.json', 'Civia sounds']].map(async ([f, t]) => { try { const r = await fetch(`${import.meta.env.BASE_URL}private/${f}`); if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) return `${t}: ${(await r.json()).credit}.`; } catch { /* none */ } return ''; })).then(l => { credits.push(...l.filter(Boolean)); has6000 = l.some(x => x.startsWith('6000 model')); });
 /** Recorded announcements: files are matched to stations by their names. */
 function voices(have: string[], draw: () => Promise<void>) {
   const n = have.filter(k => k.startsWith('voice/')).length, inp = h('input', { type: 'file', accept: 'audio/*', multiple: true, 'aria-label': 'Choose announcement recordings' }) as HTMLInputElement;
@@ -297,7 +338,7 @@ function hud(g: Game, L: (typeof LINES)[LineKey]) {
     { const at = guide.hidden || s.distance < 5 ? null : g.markAt(); pin.hidden = !at; if (at) { pin.style.transform = `translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px)`; pin.textContent = `${Math.round(s.distance)} m`; } }
     teach?.frame(); if ((acc += dt) < .1) return; teach?.tick(acc); if (teach && !teach.live) root.classList.remove('learning'); acc = 0; const st = s.stopNow, d = s.distance; if (!panel.hidden) paint(); coach(); if (s.lever > .1 && s.v < .05 && !s.auto) { if ((stuck += .1) > .6 && Y.blocker) { say(Y.blocker, 1.2); } } else stuck = 0; const want = s.auto ? '' : ask()[1]; need.hidden = !want; need.textContent = want; { const f = s.asfa; info.hidden = s.auto || !f.info || f.info === 'Vía libre'; if (!info.hidden) { ib.textContent = f.info; is.textContent = f.control === null ? '' : `${Math.round(f.control)} km/h`; info.classList.toggle('over', f.control !== null && v > f.control + 3); } } name.textContent = st ? st.st.name : 'Fin de línea'; const late = st ? Math.round((s.time + Math.max(0, d) / Math.max(s.v, 14) - (st.due - 25)) / 60) : 0;
     sub.textContent = !st ? '' : s.atPlatform ? (s.incidents.door ? 'Puerta sin bloquear' : s.doorsClosed ? `Abre puertas · ${st.side < 0 ? 'izquierda' : 'derecha'}` : s.riders.off ? `${s.riders.off} bajan, ${s.riders.on} esperan` : s.riders.on ? `${s.riders.on} por subir` : s.ready ? 'Cierra las puertas' : 'Puertas abiertas') : `${d > 950 ? `${(d / 1000).toFixed(1)} km` : d < 0 ? `${Math.round(-d)} m de exceso` : `${Math.round(d)} m`}${late > 1 ? `, ${late} min de retraso` : ', en hora'}`;
-    clk.textContent = g.clock; spd.textContent = String(Math.round(v)); lim.textContent = String(s.limit); { const x = s.signal, m = x ? Math.max(0, x.s - s.s) : -1; sd.textContent = m < 0 ? '' : m > 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`; const t = Math.max(0, Math.min(s.target, Math.floor(s.asfa.control ?? 999))); gs.textContent = s.atPlatform && !s.leaving ? '–' : String(t); gs.parentElement!.classList.toggle('slow', v > t + 3); } sp.classList.toggle('over', v > s.limit + 4); const a = s.aspect; sig.style.background = { green: '#4bd08b', yellow: '#ffbf47', red: '#ff4a3d' }[a]; sig.setAttribute('aria-label', `Next signal ${a}`);
+    clk.textContent = g.clock; spd.textContent = String(Math.round(v)); lim.textContent = String(s.limit); { const x = s.signal, m = x ? Math.max(0, x.s - s.s) : -1; sd.textContent = m < 0 ? '' : m > 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`; const t = Math.max(0, Math.min(s.target, Math.floor(s.asfa.control ?? 999))); gs.textContent = s.atPlatform && !s.leaving ? '–' : String(t); gs.parentElement!.classList.toggle('slow', v > t + 3); } sp.classList.toggle('over', v > s.limit + 4); const a = s.aspect; sig.style.background = { green: '#4bd08b', yellow: '#a43620', red: '#ff4a3d' }[a]; sig.setAttribute('aria-label', `Next signal ${a}`);
     const open = Math.max(...s.doors) > 0; doors.disabled = !open && (!s.atPlatform || !Y.battery); doors.textContent = open ? 'Cerrar puertas' : 'Abrir puertas'; doors.classList.toggle('ready', s.atPlatform && Y.battery && (!open || s.ready));
   };
 }

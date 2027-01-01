@@ -48,6 +48,7 @@ async function bytes(w: Wav): Promise<ArrayBuffer> {
 }
 export class SmsPlayer {
   private wavs: Record<string, Wav> = {}; private sets: Record<string, Stream[]> = {}; private live: Stream[] = []; private view = ''; private prev: Record<string, number> = {}; private queue: Wav[] = []; private t = 0; private held = new Map<number, number>(); private dead = false;
+  private preload = false;
   /** Lower rate on phones: decoded sound is kept in memory. */
   private decoder: BaseAudioContext;
   private constructor(private ctx: AudioContext, private out: AudioNode, private base: string, private idx: Index, light: boolean) { this.decoder = light ? new OfflineAudioContext(1, 1, 24000) : ctx; for (const [k, f] of Object.entries(idx.files)) this.wavs[k] = { url: base + f.u, bin: f.b && [base + f.b[0], f.b[1], f.b[2]], size: f.s, rate: f.r ?? 44100, cue: f.c }; }
@@ -56,7 +57,15 @@ export class SmsPlayer {
     try {
       const base = `${import.meta.env.BASE_URL}private/${train}-sound/`, r = await fetch(`${base}index.json`); if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null; const idx = await r.json() as Index, p = new SmsPlayer(ctx, out, base, idx, light);
       for (const [view, l] of Object.entries(idx.sms)) { p.sets[view] = []; for (const f of l) { const b = await (await fetch(base + f)).arrayBuffer(), u = new Uint8Array(b, 0, 2); p.sets[view].push(...streams(new TextDecoder(u[0] === 255 ? 'utf-16le' : u[0] === 254 ? 'utf-16be' : 'windows-1252').decode(b)).filter(s => !skip || !s.trigs.some(t => t.act.files.some(f => skip.test(f))))); } }
-      p.setView('cab'); void p.pump(); void p.pump(); return p;
+      p.preload = train === 's442';
+      p.setView('cab');
+      if (p.preload) {
+        // Keep the small 442 pack decoded across camera changes, including door one-shots.
+        p.queue = Object.values(p.wavs).filter(w => !w.buf && !w.busy);
+        await Promise.all([p.pump(), p.pump()]);
+        if (!p.wav('motori0.wav')?.buf || !p.wav('442-bocina.wav')?.buf) return null;
+      } else { void p.pump(); void p.pump(); }
+      return p;
     } catch { return null; }
   }
   get credit() { return this.idx.credit; }
@@ -65,7 +74,7 @@ export class SmsPlayer {
   setView(v: string) {
     if (v === this.view || !this.sets[v]) return; this.view = v; for (const s of this.live) this.stop(s, .15); this.live = this.sets[v]; this.prev = {}; this.queue = [];
     const need = new Set<Wav>(); for (const s of this.live) { s.set = 1; s.g = this.ctx.createGain(); s.g.gain.value = 0; s.g.connect(this.out); for (const t of s.trigs) { if (t.type === 'random') t.due = this.t + 2 + Math.random() * t.delay![1]; for (const f of t.act.files) { const w = this.wav(f); if (w && !w.bad) need.add(w); } } }
-    for (const w of Object.values(this.wavs)) if (!need.has(w)) w.buf = undefined; this.queue = [...need].filter(w => !w.buf).sort((a, b) => a.size - b.size); void this.pump();
+    for (const w of Object.values(this.wavs)) if (!this.preload && !need.has(w)) w.buf = undefined; this.queue = [...need].filter(w => !w.buf).sort((a, b) => a.size - b.size); if (!this.preload) void this.pump();
     for (const s of this.live) for (const t of s.trigs) if (t.type === 'start') this.run(s, t.act); for (const id of this.held.keys()) this.dispatch(id, true);
   }
   private async pump() { while (this.queue.length && !this.dead) { const w = this.queue.shift()!; if (w.buf || w.busy) continue; w.busy = true; try { const b = await this.decoder.decodeAudioData(await bytes(w)), c = Object.entries(CLEAN).find(([k]) => w.url.toLowerCase().includes(k)); w.buf = c ? seamless(this.ctx, b, ...c[1]) : b; } catch { w.bad = true; } w.busy = false; } }
