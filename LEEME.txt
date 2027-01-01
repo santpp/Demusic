@@ -1,0 +1,1 @@
+Extrae todo el ZIP en una carpeta. En ZArchiver abre CabinaMadrid.7z.001 y pulsa Extraer aquí. Introduce la contraseña recibida en el chat. No es necesario abrir las partes .002 y .003.
