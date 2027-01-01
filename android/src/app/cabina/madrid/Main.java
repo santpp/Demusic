@@ -101,6 +101,7 @@ public class Main extends Activity {
       case "svg": return "image/svg+xml";
       case "png": return "image/png";
       case "webp": return "image/webp";
+      case "ttf": return "font/ttf";
       case "jpg": return "image/jpeg";
       case "wav": return "audio/wav";
       case "mp3": return "audio/mpeg";
