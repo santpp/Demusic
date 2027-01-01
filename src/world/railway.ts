@@ -53,8 +53,8 @@ export class Railway {
       M.ground = (...a) => cut(make(...a)); terrain.group.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.customProgramCacheKey?.().startsWith('ground')) cut(m); });
     }
     for (const t of route.d.tracks) {
-      const pts: Pt[] = [], lo = Math.max(0, Math.floor(t.s[0] / 10) - 3), hi = Math.min(route.n - 2, Math.ceil(t.s[1] / 10) + 3), P = t.p, m0 = P.length / 3;
-      const put = (x: number, y: number, z: number) => { let b = 1e18, s = 0; for (let j = lo; j <= hi; j++) { const ux = route.X[j + 1] - route.X[j], uz = route.Z[j + 1] - route.Z[j], k = Math.max(0, Math.min(1, ((x - route.X[j]) * ux + (z - route.Z[j]) * uz) / (ux * ux + uz * uz))), d = (route.X[j] + ux * k - x) ** 2 + (route.Z[j] + uz * k - z) ** 2; if (d < b) { b = d; s = (j + k) * 10; } } pts.push({ x, y, z, s, tx: 0, tz: 0 }); };
+      const pts: Pt[] = [], lo = Math.max(0, Math.floor(t.s[0] / route.d.step) - 3), hi = Math.min(route.n - 2, Math.ceil(t.s[1] / route.d.step) + 3), P = t.p, m0 = P.length / 3;
+      const put = (x: number, y: number, z: number) => { let b = 1e18, s = 0; for (let j = lo; j <= hi; j++) { const ux = route.X[j + 1] - route.X[j], uz = route.Z[j + 1] - route.Z[j], k = Math.max(0, Math.min(1, ((x - route.X[j]) * ux + (z - route.Z[j]) * uz) / (ux * ux + uz * uz))), d = (route.X[j] + ux * k - x) ** 2 + (route.Z[j] + uz * k - z) ** 2; if (d < b) { b = d; s = (j + k) * route.d.step; } } pts.push({ x, y, z, s, tx: 0, tz: 0 }); };
       for (let i = 0; i < m0; i++) {
         const y = P[i * 3 + 2] / 100; put(P[i * 3] / 100, y, -P[i * 3 + 1] / 100); if (i + 1 >= m0) break;
         const [ax, az] = Route.bend(P, i, .02), [bx, bz] = Route.bend(P, i, 0), [cx, cz] = Route.bend(P, i, .98), [ex, ez] = Route.bend(P, i, 1), L = Math.hypot(ex - bx, ez - bz), turn = Math.abs(Math.atan2((ax - bx) * (ez - cz) - (az - bz) * (ex - cx), (ax - bx) * (ex - cx) + (az - bz) * (ez - cz))), n = Math.max(1, Math.min(8, Math.ceil(L / Railway.chord(L / Math.max(1e-6, turn), 12, q))));
@@ -63,13 +63,13 @@ export class Railway {
       const n = pts.length;
       pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; });
       // Follow the player's track height wherever the tracks run side by side.
-      if (!t.g /* the metre gauge climbs away on its own */) for (const p of pts) { const h = route.at(p.s).y; if (p.s > .5 && p.s < route.length - .5 && Math.abs(h - p.y) < 3) p.y = h; } // but not past its end
+      if (route.line !== 'C-9' && !t.g /* the metre gauge climbs away on its own */) for (const p of pts) { const h = route.at(p.s).y; if (p.s > .5 && p.s < route.length - .5 && Math.abs(h - p.y) < 3) p.y = h; } // but not past its end
       { const st = route.stations.find(x => x.name === 'Príncipe Pío'); if (st) { const y0 = route.at(st.s).y; for (const p of pts) p.y = pioTrack(route.d.id, p.x, -p.z, p.y, y0, route.at(p.s).y); } } // two levels of tracks
       this.nb.push({ pts, tunnel: !!t.t, narrow: !!t.g, sure: !!t.laid });
     }
     this.stops = route.d.tracks.filter(t => t.stop).map(t => { const i = t.stop === 1 ? t.p.length - 3 : 0; return [t.p[i] / 100, -t.p[i + 1] / 100]; });
     this.web = new Turnouts(route, this.gauge, q !== 'low'); const inFan = (p: Pt) => !m && fanHas(p.x, p.z); /* laid by the fan at Atocha */
-    for (const t of this.nb) { const P = t.pts, F = P.map(p => !t.tunnel && inFan(p)); for (let i = 0, a = -1; i < P.length; i++) { const on = i + 1 < P.length && !(F[i] && F[i + 1]); if (on && a < 0) a = i; if (!on && a >= 0) { this.web.add(P.slice(a, i + 1), t.narrow ? METRE : this.gauge, t.tunnel, RAILWAY, [a > 0, i + 1 < P.length], -1, t.sure); a = -1; } } }
+    for (const t of this.nb) { const P = t.pts, F = P.map(p => !t.tunnel && inFan(p)); for (let i = 0, a = -1; i < P.length; i++) { const on = i + 1 < P.length && !(F[i] && F[i + 1]); if (on && a < 0) a = i; if (!on && a >= 0) { this.web.add(P.slice(a, i + 1), t.narrow ? METRE : route.line === 'C-9' ? .87 : this.gauge, t.tunnel, RAILWAY, [a > 0, i + 1 < P.length], -1, t.sure); a = -1; } } }
     if (!m) { throatLines(this.web); fanLines(this.web); } this.web.solve(); if (!m) fanSettle(this.web);
     if (!m) { this.throat = Throat.make(q, this.web); if (this.throat) this.group.add(this.throat.group); this.fan = Fan.make(q, this.mats, this.sup, this.web); if (this.fan) this.group.add(this.fan.group); }
     // Tunnel extents (left, right) every 20 m, widened then smoothed so the bore always clears each track.
@@ -115,9 +115,16 @@ export class Railway {
   prepare() { this.trams(false); }
   private trams(on: boolean) { const st = this.route.stations.find(x => x.name === 'Aravaca'); if (!st || !this.terrain) return; const o = this.route.at(st.s); if (!this.ml2) { const t = this.terrain; this.ml2 = new Ml2(this.q, o.y - ML2_AT.rail, (x, z) => { const h = t.height(x, z); return h === null ? null : h; }); this.ml2.rebase(this.origin); this.group.add(this.ml2.group); } this.ml2.group.visible = on; }
   private *addStation(i: number, all: boolean): Generator<void, void> {
-    const st = this.route.stations[i], o = this.route.at(st.s), base = this.route;
+    const { base, index } = this.route.stationSite(i);
+    const st = base.stations[index], o = base.at(st.s), shared = base !== this.route;
     if (st.name === 'Aravaca') this.trams(true);
-    const steps = stationInSteps({ station: st, line: base.line, route: base.d.id as RouteId, index: i, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, rush: this.sim.rush, stop: this.sim.stops[i].stop, frame: s => base.frame(s, o), tunnel: s => !!base.tunnel(Math.max(0, Math.min(base.length, s))), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } }); let r = steps.next(), t = performance.now(); while (!r.done) { if (!all && performance.now() - t > 2.5) { yield; t = performance.now(); } r = steps.next(); } const m = r.value; if (!all) yield;
+    const steps = stationInSteps({ station: st, line: base.line, route: base.d.id as RouteId, index, count: base.stations.length, stationNames: base.stations.map(x => x.name), quality: this.q, due: shared ? undefined : j => this.sim.stops[j].due, train: this.sim.train.id, coaches: this.sim.coaches, rush: this.sim.rush, stop: shared ? undefined : this.sim.stops[i].stop, frame: s => base.frame(s, o), tunnel: s => !!base.tunnel(Math.max(0, Math.min(base.length, s))), tracksAt: s => base.tracksAt(s), groundAt: (s, d) => { const f = base.frame(s), h = this.terrain?.height(f.p.x + f.r.x * d, f.p.z + f.r.z * d); return h == null ? -.9 : h - f.p.y; } }); let r = steps.next(), t = performance.now(); while (!r.done) { if (!all && performance.now() - t > 2.5) { yield; t = performance.now(); } r = steps.next(); } const m = r.value;
+    if (shared) {
+      // The C-8b passengers must not board through the doors of the 442.
+      const update = m.update;
+      m.update = (dt, state) => update(dt, { ...state, open: 0, doors: [], trainS: st.s + state.trainS - this.route.stations[i].s });
+    }
+    if (!all) yield;
     m.group.position.subVectors(o, this.origin); this.group.add(m.group); if (!all) this.stage?.enter(m.group); this.stations.set(i, { m, o, pave: this.plan(m) });
   }
   /** Plan of a station's paved areas, white on black, w metres across. */

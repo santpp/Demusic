@@ -9,6 +9,12 @@
 
 El usuario la quiere «lo más realista posible», con ortofoto y con todos los mecanismos que ya tiene el juego. Es la línea más pintoresca: vía estrecha, curvas cerradas entre pinos y subida de unos 700 m.
 
+## Cercedilla compartida
+
+La C-9 toma el recinto de C8BF al cargar la ruta. El modelo de la estación, los talleres y las zonas despejadas se colocan en el sistema de referencia de la C-8b. El tren del jugador sustituye a la 442 decorativa de la primera vía métrica. La segunda conserva la unidad estacionada y la quitanieves. El cambio de servicio desde el resumen del viaje carga el otro tren en su andén.
+
+Los primeros 70 m siguen el borde del andén y enlazan con la vía métrica cartografiada en C8BF. A 340 m se recupera el eje de la C-9 sin cambiar la posición de las demás estaciones. El sentido de bajada recorre el mismo eje invertido. Al modificar estas vías hay que comprobar ambas direcciones con `dev/check-c9.mjs`, que también verifica la posición lateral del andén y el lado de apertura de las puertas.
+
 ## 442 opcional para uso local
 
 El ZIP «UT 442 Cercanias» contiene un repintado de KakashiAngel sobre material suizo de Sjoerd Lafeber y colaboradores. Consultar LEEME.txt y Equipment Table.pdf del original. Conservar los archivos fuera de Git. Vite copia todo public/ al compilar, así que retirar el GLB antes de distribuir el juego.

@@ -136,7 +136,7 @@ export function mountain(r: Route, a: number, b: number, o: T.Vector3, group: T.
     B(0x494848, 12, 5, -10, 8, 4, 10, 0, 0.8, 0, new T.ConeGeometry(1, 1, 4));
     kit.finish();
   }
-  if (a === 0 || b === r.length) {
+  if (rev ? a === 0 : b === r.length) {
     const end = a === 0 ? 0 : r.length,
       f = r.frame(end, o),
       forward = end === 0 ? -1 : 1;
@@ -213,7 +213,7 @@ export function mountainStation(ctx: StationCtx): StationModel {
       B(nav ? red : green, 5.71, h, i, 0.08, 1.48, 0.06);
     }
   }
-  if (nav || cotos) {
+  {
     for (let i = -1; i <= 1; i++) {
       for (let j = 0; j < 14; j++) {
         const t = (j * Math.PI) / 13;
@@ -261,36 +261,6 @@ export function mountainStation(ctx: StationCtx): StationModel {
       B(roof, 10, 3.5, 16, 9, 0.2, 7, 0.16);
       for (const x of [6, 10, 14]) B(stone, x, 1.38, 19, 0.5, 3.4, 0.5);
       B(stone, 8, 9, 10, 0.88, 4, 0.9);
-    }
-  } else {
-    B(0xa8adb1, -13, 4, 0, 10, 9, 60);
-    B(0xb58a75, -2.15, 0.14, 0, 1.4, 0.64, 78);
-    B(0xe4b929, -2.84, 0.48, 0, 0.14, 0.02, 78);
-    for (let z = -25; z <= 25; z += 6) B(0x455b67, -7.95, 5, z, 0.1, 3, 2);
-    // Cercedilla rotary plough parked by the workshop.
-    B(0x202723,-4.3,.57,13,2.38,.49,9.3);
-    B(green,-4.3,1.52,13,2.46,1.59,8.94);
-    B(green,-4.3,2.85,10.48,2.44,1.31,3.8);
-    B(0x19312b,-4.3,3.56,10.48,2.59,.16,4.05);
-    for(const d of [-1,1]){
-      const x=-4.3+d*.57;
-      B(0x4c6769,x,2.93,8.54,.99,.83,.07);
-      B(0x232925,x,3.71,8.74,.22,.21,.22,Math.PI/2,0,0,pole);
-      B(0xffeed1,x,3.71,8.62,.165,.04,.165,Math.PI/2,0,0,pole);
-      for(const z of [9.4,10.62,11.84]) B(0x435f62,-4.3+1.23*d,2.93,z,.04,.86,.98);
-      for(const z of [10,11,15,16]) B(0x232522,-4.3+.55*d,.36,z,.74,.15,.74,0,0,Math.PI/2,pole);
-      B(0x0b4132,x,1.32,8.31,1.32,2.18,.44);
-      B(0x141f1b,x,1.26,7.99,1.23,.32,1.23,Math.PI/2,0,0,pole);
-      for(let j=0;j<6;j++){
-        const t=j*Math.PI/3;
-        B(0x198155,x+.334*Math.cos(t),1.26+.334*Math.sin(t),7.68,.56,.091,.53,0,d*.28,t);
-      }
-      B(0x225a40,x,1.26,7.57,.29,.62,.29,Math.PI/2,0,0,pole);
-      B(0x0e714b,-4.3+1.18*d,1.5,7.97,.1,2.5,1.1,0,-d*.19,d*.14);
-    }
-    for(const z of [-20,0,20]) {
-      B(0x39464e,-7.87,2.22,z,.23,4.48,6.1);
-      for(let j=0;j<12;j++) B(0x758080,-7.71,.23+j*.36,z,.06,.035,6);
     }
   }
   if (nav) {
@@ -370,4 +340,37 @@ export function mountainStation(ctx: StationCtx): StationModel {
       own.forEach((o) => o.dispose());
     },
   };
+}
+
+/** The rotary plough stands behind the parked railcar on the workshop track. */
+export function addPlough(parent: T.Group, position: T.Vector3, heading: number) {
+  const group = new T.Group(), own: Owned = [];
+  group.name = 'Cercedilla · Quitanieves';
+  group.position.copy(position);
+  group.rotation.y = heading;
+  parent.add(group);
+  const { box, finish, pole } = batch(group, own), green = 0x154335;
+  const B: typeof box = (color, x, y, z, ...size) => box(color, x, y, z - 13, ...size);
+  B(0x202723,0,.57,13,2.38,.49,9.3);
+  B(green,0,1.52,13,2.46,1.59,8.94);
+  B(green,0,2.85,10.48,2.44,1.31,3.8);
+  B(0x19312b,0,3.56,10.48,2.59,.16,4.05);
+  for(const d of [-1,1]){
+    const x=0+d*.57;
+    B(0x4c6769,x,2.93,8.54,.99,.83,.07);
+    B(0x232925,x,3.71,8.74,.22,.21,.22,Math.PI/2,0,0,pole);
+    B(0xffeed1,x,3.71,8.62,.165,.04,.165,Math.PI/2,0,0,pole);
+    for(const z of [9.4,10.62,11.84]) B(0x435f62,0+1.23*d,2.93,z,.04,.86,.98);
+    for(const z of [10,11,15,16]) B(0x232522,0+.55*d,.36,z,.74,.15,.74,0,0,Math.PI/2,pole);
+    B(0x0b4132,x,1.32,8.31,1.32,2.18,.44);
+    B(0x141f1b,x,1.26,7.99,1.23,.32,1.23,Math.PI/2,0,0,pole);
+    for(let j=0;j<6;j++){
+      const t=j*Math.PI/3;
+      B(0x198155,x+.334*Math.cos(t),1.26+.334*Math.sin(t),7.68,.56,.091,.53,0,d*.28,t);
+    }
+    B(0x225a40,x,1.26,7.57,.29,.62,.29,Math.PI/2,0,0,pole);
+    B(0x0e714b,0+1.18*d,1.5,7.97,.1,2.5,1.1,0,-d*.19,d*.14);
+  }
+  finish();
+  return () => own.forEach(o => o.dispose());
 }

@@ -1,3 +1,5 @@
+import { addPlough } from '../world/mountain';
+import { secondMetreTrack } from '../world/cercedilla';
 import { crisp } from '../world/crisp';
 import { fine } from '../world/texq';
 import { codeOf, platOf } from '../world/screens';
@@ -105,6 +107,13 @@ export function* stationSteps(c: StationCtx): Generator<void, StationModel> {
   yield;
   const noShadow = new Set(['glass', 'ao', 'sign', 'led', 'ads', 'edge', 'pave', 'gran', 'gap', 'vfl', 'vsg']); yield; const own2 = lazily(() => e.own?.(u)) ?? {}; yield; for (const m of yield* b.meshes(k => (k === 'gap' ? gapMat : own2[k] ?? mats.get(k)), k => !ug && !noShadow.has(k))) { if (m.name === 'ao') m.renderOrder = 1; if (m.name === 'glass') m.renderOrder = 3; if (/^(sign|led|vsg)$|sign|word|screen|tv/.test(m.name)) crisp(m); group.add(m); }
   yield;
+  let disposePlough: (() => void) | undefined;
+  if (st.name === 'Cercedilla') {
+    const f = c.frame(S + tf.a(0));
+    const point = (a: number) => f.p.clone().addScaledVector(f.t, tf.s * a).addScaledVector(f.r, tf.d(secondMetreTrack(a)));
+    const direction = point(-46).sub(point(-44));
+    disposePlough = addPlough(group, point(-45), Math.atan2(-direction.x, -direction.z));
+  }
   const yard = e.yard.length ? new Standing(e.yard, sp, c.quality, u.uNight) : null; if (yard) group.add(yard.group);
   yield;
   const roofed = ug && b.inside ? (a: number) => b.inside!(a, 2) : ug, crowd = new Crowd(sp, spots, u, r, q, roofed), folk = e.folk?.length ? new Crowd(sp, e.folk, u, r, Math.min(q, 1), roofed) : null; for (const w of [crowd, folk]) if (w) { group.add(...w.meshes, ...w.blobs); if (ug) w.meshes.forEach(m => (m.castShadow = false)); }
@@ -120,7 +129,7 @@ export function* stationSteps(c: StationCtx): Generator<void, StationModel> {
   return {
     group, shell: e.shell ? [S + e.shell[0], S + e.shell[1]] : null,
     update(dt, o) { u.uTime.value = (u.uTime.value + dt) % 3600; u.uNight.value = o.night; yard?.update(); const away = Math.abs(o.trainS - S) > 260; if (Math.abs(o.trainS - S) < 800) board.set(o.clock, o.eta); const doors = o.doors?.map(s => s - S) ?? []; crowd.update(dt, o.open, away, r, doors); folk?.update(dt, o.open, away, r, []); },
-    dispose() { yard?.dispose(); for (const m of group.children) (m as THREE.Mesh).geometry?.dispose(); crowd.dispose(); folk?.dispose(); mats.dispose(); atlas.dispose(); board.tex.dispose(); gapTex?.dispose(); gapMat?.dispose(); for (const m of Object.values(own2)) m.dispose(); group.clear(); },
+    dispose() { disposePlough?.(); yard?.dispose(); for (const m of group.children) (m as THREE.Mesh).geometry?.dispose(); crowd.dispose(); folk?.dispose(); mats.dispose(); atlas.dispose(); board.tex.dispose(); gapTex?.dispose(); gapMat?.dispose(); for (const m of Object.values(own2)) m.dispose(); group.clear(); },
   };
 }
 
