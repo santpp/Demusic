@@ -37,6 +37,15 @@ def prepare(pack):
     index.write_text(json.dumps(data, ensure_ascii=False), encoding='utf8')
 
 
+def prepare_446(pack):
+    index = pack / 'index.json'
+    data = json.loads(index.read_text())
+    # Serie_446 uses percent for Variable2, but a fraction for Variable3.
+    if 'Serie_446_Cab.sms' in data['sms']['cab']:
+        data['units'].update(force=100, dyn=1)
+        index.write_text(json.dumps(data, ensure_ascii=False), encoding='utf8')
+
+
 if __name__ == '__main__':
     dest = Path(sys.argv[1]) / 'private'
     if len(sys.argv) > 2:
@@ -47,3 +56,5 @@ if __name__ == '__main__':
     pack = dest / 'civia465-sound'
     if pack.is_dir():
         prepare(pack)
+    if (dest / 's446-sound').is_dir():
+        prepare_446(dest / 's446-sound')

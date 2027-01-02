@@ -13,6 +13,9 @@ def check(apk, train):
         for script in index['sms'][view]:
             apk.getinfo(base + script)
     files = index['files']
+    if train == 's446' and 'Serie_446_Cab.sms' in index['sms']['cab']:
+        if index['units']['force'] != 100 or index['units']['dyn'] != 1:
+            raise ValueError('Incorrect 446 traction or braking scale')
     if train == 'civia465':
         for name in ('voice-pull.wav', 'voice-brake.wav'):
             if name not in files:

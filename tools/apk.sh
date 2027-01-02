@@ -10,3 +10,6 @@ sh android/build.sh dist "$K" "$O"
 if [ -n "${TRAIN_SOUNDS:-}" ] || [ -d public/private/civia465-sound ]; then
     python3 tools/sound/check_apk.py "$O" civia465
 fi
+if [ -d dist/private/s446-sound ]; then
+    python3 tools/sound/check_apk.py "$O" s446
+fi
