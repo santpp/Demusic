@@ -62,3 +62,9 @@ The computer draws the game and sends it to the phone as 1080p video; the phone 
 3. Open that address on the phone, press **Play**, then press **Start sending** on the computer.
 
 Add `?stats` to the phone's address to see size, frames per second and delay. The code is new each time the program starts. The game itself is only served to the computer; the phone gets the video.
+
+### Android builds with recorded traction
+
+Set `TRAIN_SOUNDS` to the private directory containing `civia465-sound/index.json` and optionally `s446-sound/index.json` when running `tools/apk.sh`. The CIVIA pack needs the two processed inverter tracks or the indexed R463 InicioCAF and FrenadoCAF recordings. The build uses FFmpeg, NumPy and SciPy to prepare missing tracks with `tools/sound/voice.py`. Set `UT442_ZIP` independently for the 442. Keep the packs outside Git.
+
+Verify all three packs in a signed build with `python3 tools/sound/check_apk.py app.apk civia465 s446 s442`. A build without private packs uses synthesized fallback audio and cannot serve as a listening reference for the recorded trains.

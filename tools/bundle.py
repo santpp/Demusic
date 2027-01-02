@@ -7,9 +7,13 @@ for d in sorted(os.listdir(R)):
     x=json.load(open(j));V=[v for v in x['files'].values() if 'b' not in v];size={v['u']:os.path.getsize(p+v['u']) for v in V};small=sorted(u for u in size if size[u]<8e5);at={};bins=[bytearray()]
     for u in small:
         if len(bins[-1])+size[u]>4e6: bins.append(bytearray())
-        b=bins[-1];data=open(p+u,'rb').read();at[u]=[f's{len(bins)-1}.bin',len(b),len(data)];b+=data
+        b=bins[-1];data=open(p+u,'rb').read();at[u]=[len(bins)-1,len(b),len(data)];b+=data
     if not small: continue
-    for i,b in enumerate(bins): open(f'{p}s{i}.bin','wb').write(b)
+    # Never overwrite the original bundles when adding processed inverter tracks.
+    base=0
+    while any(os.path.exists(f'{p}s{base+i}.bin') for i in range(len(bins))): base+=1
+    for i,b in enumerate(bins): open(f'{p}s{base+i}.bin','wb').write(b)
+    for u in at: at[u][0]=f's{base+at[u][0]}.bin'
     for u,(n,o,l) in at.items(): assert open(p+n,'rb').read()[o:o+l]==open(p+u,'rb').read()
     for v in V:
         if v['u'] in at: v['b']=at[v['u']]

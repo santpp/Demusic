@@ -10,7 +10,7 @@ def one(f):
 for d in sorted(os.listdir(R)):
     p=f'{R}{d}/';j=p+'index.json'
     if not d.endswith('-sound') or not os.path.exists(j): continue
-    x=json.load(open(j));F={v['u'] for v in x['files'].values() if v['u'].lower().endswith('.wav')}
+    x=json.load(open(j));F={v['u'] for v in x['files'].values() if 'b' not in v and v['u'].lower().endswith('.wav')}
     with ThreadPoolExecutor(4) as e: G=dict(zip(sorted(F),e.map(lambda u:one(p+u),sorted(F))))
     for v in x['files'].values():
         if G.get(v['u']): v['u']=v['u'][:-4]+'.flac'
